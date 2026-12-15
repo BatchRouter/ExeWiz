@@ -465,6 +465,12 @@ impl Desktop {
                 Some("lua" | "wasi") => "Program output appears here after the run ends.",
                 _ => "Run opens the app with your account's permissions.",
             });
+            if can_use && info.format == "exewiz-4" {
+                ui.label(format!(
+                    "Available for {}",
+                    packager::target_list(&info.targets)
+                ));
+            }
             egui::CollapsingHeader::new("Details").show(ui, |ui| {
                 ui.label(format!("ID · {}", info.id));
                 ui.label(format!("Builds · {}", packager::target_list(&info.targets)));

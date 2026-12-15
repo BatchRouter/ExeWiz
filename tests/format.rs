@@ -307,6 +307,59 @@ fn universal() -> Vec<u8> {
 }
 
 #[test]
+fn limited_native_packages_are_explicit_and_never_relax_legacy_coverage() {
+    let temp = tempdir().unwrap();
+    let root = temp.path();
+    let mut recipe = website(&root.join("web"));
+    let output = root.join("game.ewz");
+    let limited = |r: &Recipe| package::pack_for_platforms(r, &output, None, false, true);
+    assert!(limited(&recipe).is_err());
+    recipe.sources.clear();
+    assert!(limited(&recipe).is_err());
+    let windows = root.join("win");
+    fs::create_dir(&windows).unwrap();
+    fs::write(windows.join("game.exe"), pe(0x8664)).unwrap();
+    let source = Source {
+        target: "windows-x64".into(),
+        root: windows,
+        entry: "game.exe".into(),
+    };
+    recipe.sources.push(source.clone());
+    assert!(package::pack(&recipe, &output, None).is_err());
+    recipe.sources.push(source);
+    assert!(limited(&recipe).is_err());
+    recipe.sources.pop();
+    recipe.sources[0].target = "windows-arm64".into();
+    assert!(limited(&recipe).is_err());
+    recipe.sources[0].target = "windows-x64".into();
+    let (info, _) = limited(&recipe).unwrap();
+    assert_eq!(info.format, "exewiz-4");
+    assert_eq!(info.minimum_launcher(), "0.5.0");
+    assert_eq!(info.targets, ["windows-x64"]);
+    assert_eq!(test_package(&output).unwrap().results.len(), 1);
+    let report = exewiz::doctor::inspect(&output).unwrap();
+    assert!(report.passed());
+    assert!(report.to_string().contains("unsupported"));
+    assert_eq!(
+        exewiz::target(&info).is_ok(),
+        cfg!(all(target_os = "windows", target_arch = "x86_64"))
+    );
+    let legacy = root.join("legacy.ewz");
+    rewrite(&output, &legacy, "manifest.json", |bytes| {
+        *bytes = String::from_utf8(bytes.clone())
+            .unwrap()
+            .replace("exewiz-4", "exewiz-3")
+            .into_bytes();
+    });
+    assert!(package::inspect(&legacy).is_err());
+    let signed = root.join("signed.ewz");
+    let (info, _) =
+        package::pack_for_platforms(&recipe, &signed, Some(&[27; 32]), true, true).unwrap();
+    assert!(info.signer.is_some());
+    assert_eq!(package::inspect(&signed).unwrap(), info);
+}
+
+#[test]
 fn native_coverage_and_real_header_fields_checked_for_all_targets() {
     let temporary = tempdir().unwrap();
     let root = temporary.path();

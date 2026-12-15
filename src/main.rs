@@ -107,6 +107,9 @@ enum Operation {
     /// Pack the build folders in a JSON recipe, relative to its location.
     Pack {
         recipe: PathBuf,
+        /// Publish only the one to five native targets in this recipe (requires ExeWiz 0.5.0+).
+        #[arg(long)]
+        platform_specific: bool,
         #[arg(short, long)]
         output: PathBuf,
         /// Sign with the local publisher key. Always enabled for update sources.
@@ -186,9 +189,11 @@ fn package(
     sign: bool,
     test: bool,
     compression: Compression,
+    platform_specific: bool,
 ) -> Result<()> {
     let zipwiz = matches!(compression, Compression::Zipwiz);
-    let (info, original) = exewiz::build_with_compression(&recipe, &output, sign, zipwiz)?;
+    let (info, original) =
+        exewiz::build_for_platforms(&recipe, &output, sign, zipwiz, platform_specific)?;
     let actual = fs::metadata(&output)?.len();
     println!(
         "Built {} {} at {} ({actual} bytes)",
@@ -451,7 +456,7 @@ fn main() -> Result<ExitCode> {
                     entry,
                 }],
             };
-            package(recipe, output, sign, test, compression)?;
+            package(recipe, output, sign, test, compression, false)?;
         }
         Operation::Init { recipe, native } => {
             let mut file = fs::File::create_new(&recipe)?;
@@ -481,11 +486,19 @@ fn main() -> Result<ExitCode> {
         }
         Operation::Pack {
             recipe,
+            platform_specific,
             output,
             sign,
             compression,
             test,
-        } => package(recipe_at(&recipe)?, output, sign, test, compression)?,
+        } => package(
+            recipe_at(&recipe)?,
+            output,
+            sign,
+            test,
+            compression,
+            platform_specific,
+        )?,
         Operation::Inspect { package } => println!(
             "{}",
             serde_json::to_string_pretty(&exewiz::package::inspect(&package)?)?

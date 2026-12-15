@@ -4,29 +4,29 @@
 
 **One file to play a game, run an app or keep an installed copy.** ExeWiz combines your existing desktop builds, runs portable Lua and WebAssembly commands, or opens a browser game from one `.ewz` file. Recipients use an ExeWiz launcher for their operating system. Authors keep their own interface, engine and build tools.
 
-**[Download the 0.4.1 developer preview](https://github.com/BatchRouter/ExeWiz/releases/tag/v0.4.1)** · [Website](https://batchrouter.github.io/ExeWiz/) · [BatchRouter](https://batchrouter.com)
+**[Download the 0.5.0 developer preview](https://github.com/BatchRouter/ExeWiz/releases/tag/v0.5.0)** · [Website](https://batchrouter.github.io/ExeWiz/) · [BatchRouter](https://batchrouter.com)
 
 ## Install
 
-Choose the kit for your computer. Each download contains the desktop launcher, the terminal builder, four examples and the offline handbook. You can try it without administrator rights or a background service. Windows and Linux preview binaries are unsigned. The macOS apps are ad-hoc signed, and Gatekeeper may block the downloads. Interactive Finder launch and file association still need review on both Mac architectures. Check the [release checksums](https://github.com/BatchRouter/ExeWiz/releases/download/v0.4.1/SHA256SUMS) before opening any kit and keep your system's security checks enabled.
+Choose the kit for your computer. Each download contains the desktop launcher, the terminal builder, four examples and the offline handbook. You can try it without administrator rights or a background service. Windows and Linux preview binaries are unsigned. The macOS apps are ad-hoc signed, and Gatekeeper may block the downloads. Interactive Finder launch and file association still need review on both Mac architectures. Check the [release checksums](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.0/SHA256SUMS) before opening any kit and keep your system's security checks enabled.
 
 | Operating system | Preview downloads |
 |---|---|
-| Windows | [x64 ZIP](https://github.com/BatchRouter/ExeWiz/releases/download/v0.4.1/ExeWiz-0.4.1-windows-x64.zip) · [ARM64 ZIP](https://github.com/BatchRouter/ExeWiz/releases/download/v0.4.1/ExeWiz-0.4.1-windows-arm64.zip) |
-| Linux | [x64 tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.4.1/ExeWiz-0.4.1-linux-x64.tar.gz) · [ARM64 tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.4.1/ExeWiz-0.4.1-linux-arm64.tar.gz) |
-| macOS 13 or later | [Intel tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.4.1/ExeWiz-0.4.1-macos-x64.tar.gz) · [Apple silicon tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.4.1/ExeWiz-0.4.1-macos-arm64.tar.gz) |
+| Windows | [x64 ZIP](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.0/ExeWiz-0.5.0-windows-x64.zip) · [ARM64 ZIP](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.0/ExeWiz-0.5.0-windows-arm64.zip) |
+| Linux | [x64 tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.0/ExeWiz-0.5.0-linux-x64.tar.gz) · [ARM64 tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.0/ExeWiz-0.5.0-linux-arm64.tar.gz) |
+| macOS 13 or later | [Intel tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.0/ExeWiz-0.5.0-macos-x64.tar.gz) · [Apple silicon tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.0/ExeWiz-0.5.0-macos-arm64.tar.gz) |
 
 **Windows**. Open PowerShell in your download folder. Substitute your archive name in the commands if you downloaded the ARM64 kit. Compare the hash with its entry in `SHA256SUMS`.
 
 ```powershell
-Get-FileHash .\ExeWiz-0.4.1-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\ExeWiz-0.5.0-windows-x64.zip -Algorithm SHA256
 ```
 
 Extract the ZIP to a new folder and launch the desktop app.
 
 ```powershell
-Expand-Archive .\ExeWiz-0.4.1-windows-x64.zip -DestinationPath .\ExeWiz-0.4.1
-Set-Location .\ExeWiz-0.4.1
+Expand-Archive .\ExeWiz-0.5.0-windows-x64.zip -DestinationPath .\ExeWiz-0.5.0
+Set-Location .\ExeWiz-0.5.0
 .\ewiz.exe --version
 .\ExeWiz.exe
 ```
@@ -34,10 +34,10 @@ Set-Location .\ExeWiz-0.4.1
 **Linux**. In Bash, download the tarball and `SHA256SUMS` to the same folder. Substitute your archive name in the commands if you downloaded the ARM64 kit. The desktop launcher requires a graphical session.
 
 ```sh
-grep -F '  ExeWiz-0.4.1-linux-x64.tar.gz' SHA256SUMS | sha256sum --check - &&
-  mkdir ExeWiz-0.4.1 &&
-  tar -xzf ExeWiz-0.4.1-linux-x64.tar.gz -C ExeWiz-0.4.1 &&
-  cd ExeWiz-0.4.1 &&
+grep -F '  ExeWiz-0.5.0-linux-x64.tar.gz' SHA256SUMS | sha256sum --check - &&
+  mkdir ExeWiz-0.5.0 &&
+  tar -xzf ExeWiz-0.5.0-linux-x64.tar.gz -C ExeWiz-0.5.0 &&
+  cd ExeWiz-0.5.0 &&
   ./ewiz --version &&
   ./ExeWiz
 ```
@@ -187,7 +187,7 @@ Open **Pack**, select the package type and enter the name, version and default a
 | Linux | `linux-x64` and `linux-arm64` | Matching little-endian 64-bit ELF executables |
 | macOS | `macos-x64` and `macos-arm64` | App bundle metadata and matching Mach-O code. One universal bundle can fill both slots. |
 
-A native package must supply **all six native targets**. A portable package supplies exactly one of `web`, `lua` or `wasi`. Validation checks the archive, payload hashes, declared builds, entry headers and any signature. `ewiz test` also extracts each build temporarily and checks the result. It never launches the payload.
+A universal native package needs all six native builds. For a smaller set use [platform-specific packaging](docs/packaging.md#platform-specific-releases) with ExeWiz 0.5.0 or later. A portable package supplies exactly one of `web`, `lua` or `wasi`. Validation checks the archive, payload hashes, declared builds, entry headers and any signature. `ewiz test` also extracts each build temporarily and checks the result. It never launches the payload.
 
 Real app behavior depends on the OS, libraries, browser, graphics drivers and hardware. Test each release on the machines you intend to support. Version 0.4 uses portable ASCII paths and regular files. Bundles dependent on symlinks, including many Mac frameworks, need a different distribution route until the format supports them.
 
