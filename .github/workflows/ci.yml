@@ -1,0 +1,182 @@
+name: ExeWiz CI
+
+on:
+  pull_request:
+    branches: [dev, test, main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: exewiz-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  native:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            kit: windows-x64
+          - name: Linux x64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            kit: linux-x64
+    env:
+      CARGO_TERM_COLOR: always
+      RUSTUP_TOOLCHAIN: stable
+      EXEWIZ_BUILD_MANUAL: "1"
+    steps:
+      - name: Check out the selected revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Linux desktop build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libxkbcommon-dev libwayland-dev \
+            libx11-dev libxcursor-dev libxi-dev libxrandr-dev libgl1-mesa-dev libegl-dev
+
+      - name: Check the native Rust toolchain
+        id: rust
+        shell: pwsh
+        env:
+          EXPECTED_TARGET: ${{ matrix.target }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+          $version = rustc -vV
+          $version | Write-Output
+          if ($version -notcontains "host: $env:EXPECTED_TARGET") {
+            throw "Expected the native $env:EXPECTED_TARGET toolchain"
+          }
+          $commitHash = ($version | Select-String '^commit-hash: ').Line.Substring(13)
+          "compiler=$commitHash" >> $env:GITHUB_OUTPUT
+
+          $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME '.cargo' }
+          $rustFlags = @(
+            "--remap-path-prefix=$HOME=/src/runner"
+            "--remap-path-prefix=$($HOME.Replace('\', '/'))=/src/runner"
+            "--remap-path-prefix=$cargoHome=/src/cargo"
+            "--remap-path-prefix=$($cargoHome.Replace('\', '/'))=/src/cargo"
+            "--remap-path-prefix=$env:GITHUB_WORKSPACE=/src/ExeWiz"
+            "--remap-path-prefix=$($env:GITHUB_WORKSPACE.Replace('\', '/'))=/src/ExeWiz"
+          ) | Select-Object -Unique
+          "CARGO_ENCODED_RUSTFLAGS=$($rustFlags -join [char]31)" >> $env:GITHUB_ENV
+
+      - name: Set up Python for the offline manual
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the manual generator's dependency
+        run: python -m pip install markdown-it-py==4.0.0
+
+      - name: Restore Rust build cache
+        id: rust-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/release
+          key: exewiz-release-v1-${{ matrix.runner }}-${{ matrix.target }}-${{ steps.rust.outputs.compiler }}-${{ hashFiles('Cargo.toml', 'Cargo.lock') }}
+
+      - name: Rebuild ExeWiz from the checked-out source
+        if: steps.rust-cache.outputs.cache-hit == 'true'
+        run: cargo clean --locked --release -p exewiz
+
+      - name: Check formatting and lint all targets
+        if: runner.os == 'Linux'
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --locked --release --all-targets -- -D warnings
+
+      - name: Build, test and package the Windows preview
+        if: runner.os == 'Windows'
+        run: ./packaging/preview.ps1 -Manual
+
+      - name: Build, test and package the Linux preview
+        if: runner.os == 'Linux'
+        run: bash packaging/preview.sh
+
+      - name: Verify the extracted kit and write its checksum
+        shell: bash
+        env:
+          KIT: ${{ matrix.kit }}
+        run: |
+          python - <<'PY'
+          import hashlib
+          import os
+          from pathlib import Path
+          import shutil
+          import subprocess
+          import tempfile
+          import tomllib
+
+          version = tomllib.loads(Path("Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
+          windows = os.name == "nt"
+          extension = ".zip" if windows else ".tar.gz"
+          binary_extension = ".exe" if windows else ""
+          dist = Path("dist")
+          archive = dist / f"ExeWiz-{version}-{os.environ['KIT']}{extension}"
+          with tempfile.TemporaryDirectory(prefix="ExeWiz kit ") as directory:
+              kit = Path(directory)
+              shutil.unpack_archive(archive, kit)
+              cli = kit / f"ewiz{binary_extension}"
+              gui = kit / f"ExeWiz{binary_extension}"
+              manual = kit / "ExeWiz-Manual.html"
+              for file in (cli, gui, manual, kit / "LICENSE", kit / "NOTICE"):
+                  if not file.stat().st_size:
+                      raise SystemExit(f"Empty kit file: {file.name}")
+              for executable in (cli, gui):
+                  binary = executable.read_bytes().lower().replace(b"\\", b"/")
+                  for root in (Path.home(), Path(os.environ["GITHUB_WORKSPACE"])):
+                      if root.as_posix().encode().lower() in binary:
+                          raise SystemExit(f"Runner path embedded in {executable.name}")
+              actual_version = subprocess.check_output([cli, "--version"], cwd=kit, text=True).split()[-1]
+              if actual_version != version:
+                  raise SystemExit(f"Expected version {version}, got {actual_version}")
+              for example in ("Orbit.ewz", "Orbit-Setup.ewz", "VisitCounter.ewz", "HelloWasi.ewz"):
+                  subprocess.run([cli, "test", example], cwd=kit, check=True)
+              shutil.copyfile(manual, dist / manual.name)
+          with archive.open("rb") as file:
+              digest = hashlib.file_digest(file, "sha256").hexdigest()
+          (dist / "SHA256SUMS").write_bytes(f"{digest}  {archive.name}\n".encode("ascii"))
+          print(f"{digest}  {archive.name}")
+          PY
+
+      - name: Upload the verified kit
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ExeWiz-${{ matrix.kit }}
+          path: |
+            dist/ExeWiz-*-${{ matrix.kit }}.*
+            dist/ExeWiz-Manual.html
+            dist/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 7
+
+      # Manually dispatch for dev after merging a new lockfile to prime both promotion PRs.
+      - name: Save Rust build cache on a trusted branch
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && steps.rust-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/release
+          key: ${{ steps.rust-cache.outputs.cache-primary-key }}

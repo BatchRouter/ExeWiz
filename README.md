@@ -1,2 +1,227 @@
-# ExeWiz
-Build, run and install cross-platform apps and games from one .ewz file. Desktop and terminal tools for Windows and Linux.
+# <img src="site/assets/exewiz.svg" width="36" height="36" alt=""> ExeWiz
+
+**One file to play a game, run an app or keep an installed copy.** ExeWiz combines your existing desktop builds, runs portable Lua and WebAssembly commands, or opens a browser game from one `.ewz` file. Recipients use an ExeWiz launcher for their operating system. Authors keep their own interface, engine and build tools.
+
+**[Download the 0.4.0 developer preview](https://github.com/BatchRouter/ExeWiz/releases/tag/v0.4.0)** · [Website](https://batchrouter.github.io/ExeWiz/) · [BatchRouter](https://batchrouter.com)
+
+## Install
+
+Choose the kit for your computer. Each download contains the desktop launcher, the terminal builder, four examples and the offline handbook. You can try it without administrator rights or a background service. These preview binaries are unsigned. Check the [release checksums](https://github.com/BatchRouter/ExeWiz/releases/download/v0.4.0/SHA256SUMS) before opening them and keep your system's security checks enabled.
+
+**[Windows x64 ZIP](https://github.com/BatchRouter/ExeWiz/releases/download/v0.4.0/ExeWiz-0.4.0-windows-x64.zip)** · Open PowerShell in your download folder. Compare the hash with the Windows entry in `SHA256SUMS`.
+
+```powershell
+Get-FileHash .\ExeWiz-0.4.0-windows-x64.zip -Algorithm SHA256
+```
+
+Extract the ZIP to a new folder and launch the desktop app.
+
+```powershell
+Expand-Archive .\ExeWiz-0.4.0-windows-x64.zip -DestinationPath .\ExeWiz-0.4.0
+Set-Location .\ExeWiz-0.4.0
+.\ewiz.exe --version
+.\ExeWiz.exe
+```
+
+**[Linux x64 tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.4.0/ExeWiz-0.4.0-linux-x64.tar.gz)** · In Bash, download the tarball and `SHA256SUMS` to the same folder and run the following. The desktop launcher requires a graphical session.
+
+```sh
+grep -F '  ExeWiz-0.4.0-linux-x64.tar.gz' SHA256SUMS | sha256sum --check - &&
+  mkdir ExeWiz-0.4.0 &&
+  tar -xzf ExeWiz-0.4.0-linux-x64.tar.gz -C ExeWiz-0.4.0 &&
+  cd ExeWiz-0.4.0 &&
+  ./ewiz --version &&
+  ./ExeWiz
+```
+
+Select **Open package** and open `Orbit.ewz` to play. Choose **Enable double-click** if you want to register this version for your account. For the interactive terminal builder, run `./ewiz tui` in the extracted folder. The macOS and ARM64 launcher builds still need native testing.
+
+## Build your first portable app
+
+To try the included demos without compiling, use **Open package** and select `VisitCounter.ewz` (Lua), `HelloWasi.ewz` (WebAssembly), or `Orbit.ewz` (browser game). The command demos show text inside ExeWiz. You can also use `./ewiz run VisitCounter.ewz` from the extracted kit.
+
+Open a terminal in an extracted kit and run the following. On Windows you can use `./ewiz.exe`. The built-in Lua example needs no separate compiler. Use new names if you have tried the example before.
+
+```sh
+./ewiz new Counter --language lua
+./ewiz doctor Counter
+./ewiz dev Counter
+./ewiz build Counter --universal -o Counter.ewz --test
+./ewiz run Counter.ewz
+```
+
+Approve your own example to see a count that survives closing and reopening the same file. The development run uses a separate preview. For a graphical game, try `./ewiz new Arcade --language web` and `./ewiz build Arcade -o Arcade.ewz --test`.
+
+**Trust boundary.** Only use `build`, `dev`, `stage` and `dotnet` on projects you trust. Build systems can download dependencies and execute project scripts. Doctor and package tests do not run the app. A successful static report cannot certify runtime compatibility on a different machine.
+
+## Where to start
+
+If your kit includes `ExeWiz-Manual.html`, open it in a browser to read the entire handbook offline. Search by heading or use the browser's Find command to search the text. The example files are included in the handbook and in the kit.
+
+| I want to… | Go here |
+|---|---|
+| Play the demo or open a file someone sent me | [Open your first package](#open-your-first-package) |
+| Use the keyboard or automate a build | [Terminal guide and command reference](TERMINAL.md) |
+| Create a project or use a compiler | [Build adapters and target collection](docs/build.md) |
+| Diagnose a project before building | [Compatibility Doctor](docs/doctor.md) |
+| Run a Lua or WebAssembly program | [Portable runtime guide](docs/portable.md) |
+| Add saves, settings or desktop services | [Optional SDK and language bindings](docs/sdk.md) |
+| Export from a game engine | [Godot and Unity](docs/engines.md) |
+| Combine builds from different machines | [Self-hosted workflow and manual collection](docs/distributed.md) |
+| Package shared assets and larger games | [ZIP64 and size limits](docs/storage.md) |
+| Create a browser game from an empty folder | [Build a small game with HTML and JSON](docs/packaging.md#build-a-browser-game) |
+| Bundle existing desktop software | [Native targets, example layouts and recipe fields](docs/packaging.md#package-native-builds) |
+| Publish a C# project for all six targets | [Use the optional .NET build command](docs/dotnet.md#optional-publish-helper) |
+| Reduce download size | [Try ZipWiz compression and compare results](docs/compression.md) |
+| Publish signed updates or test two versions locally | [Signing, updates and recovery](docs/updates.md) |
+| Fix a launch, installation or storage problem | [Troubleshooting](docs/troubleshooting.md) |
+| Build ExeWiz itself | [Platform build and distribution notes](packaging/README.md) |
+| Test on a Mac without owning one | [Hosted Mac checks and Finder test plan](docs/macos-testing.md) |
+| Understand what the launcher verifies and stores | [Package format and runtime](ARCHITECTURE.md) |
+
+## Open your first package
+
+If you have the **preview kit**, extract the entire archive into a writable folder. Keep the two executables, sample files, guides and `examples` directory together. If you have the **source code**, [build the tools](#build-from-source) first. A source checkout contains the game source and recipes. The finished sample packages come in the kits.
+
+| System | Desktop launcher | Terminal tool | Preview status |
+|---|---|---|---|
+| Windows x64 | `ExeWiz.exe` | `ewiz.exe` | Windows builds and terminal workflow tested |
+| Linux x64 | `ExeWiz` | `ewiz` | Ubuntu 24.04 under WSL tested. Desktop integration depends on the session |
+| macOS Intel and Apple silicon | `ExeWiz.app` | `ewiz` | Native build scripts and manual test workflow included. No verified Mac kit yet |
+| Windows ARM64 and Linux ARM64 | Build for the target machine | Build for the target machine | Supported package targets. Launcher builds and devices still need verification |
+
+### Try Orbit without installing it
+
+1. Open the **desktop launcher** and choose **Open package**. Select `Orbit.ewz` from the extracted kit. You can also drop a single package on the window.
+2. Check the displayed name, version and selected build. Expand **Details** to see the file path, app ID, digest and, for signed packages, the signing key and fingerprint.
+3. Choose **Play**. Orbit opens in the default HTML application, normally your browser. Select **Start game**. Use **1**, **2** and **3** or the on-screen buttons to switch tracks and catch the signals. The round ends after three misses.
+4. Close the game. ExeWiz keeps a verified working copy for reuse. The original package stays where you put it.
+
+Orbit is an unsigned local example. You can review its [single HTML file](examples/Orbit/index.html) and [recipe](examples/orbit.json) before opening it. For software from other people, check the source independently. A passing package test establishes integrity and extractability. It cannot establish that the code is safe. Native programs run with your account's permissions. Browser apps may access the network.
+
+### Make double-click work
+
+Choose **Enable double-click** from the launcher's welcome screen or **Settings**. This registers the launcher for the current account. If the OS asks which application to use, choose ExeWiz. No persistent service is needed. Use **Settings → Remove association** to disconnect the handler. Existing installations are retained.
+
+The preferred extension is `.ewz`. Earlier `.ewiz` files use exactly the same format. If you already registered the 0.1.0 launcher, open the new launcher and enable double-click again to register both extensions. No repacking is required.
+
+On a first open, review the package. Tick **Remember permission for this package** only if you trust it and want future double-clicks to go straight to the app. Approval is tied to the path and exact package bytes. Moving, renaming or independently replacing a file can trigger another review. To change the decision, open it from **Open package**, adjust the checkbox and choose **Save preferences**.
+
+### Keep an installed copy
+
+Open `Orbit-Setup.ewz` and choose **Install**. The two samples contain the same game and share the ID `org.exewiz.orbit`. Use one as your managed installation. Their default actions differ.
+
+| Action | What changes |
+|---|---|
+| **Play** or **Run** | Opens the selected payload using a verified working folder. The source file remains your portable copy. |
+| **Install** | Keeps a verified copy under your user profile, approves that copy for direct launch and adds a menu shortcut when integration is available. You can move the original afterward. |
+| **Library → Manage** | Reviews the installed copy. You can change launch approval and, when supported, its update preferences. |
+| **Remove… → Remove** | Removes the managed package and its shortcut. ExeWiz preserves your original file and leaves changed or busy runtime files in place. |
+
+Installation in ExeWiz manages a package for one account. If the payload is another installer, running it can make its own system changes. Use that software's own uninstaller for changes outside ExeWiz.
+
+## Create a package
+
+Choose the input that matches your app. A browser project contains a local HTML entry and its assets. A native project contains separate builds for each required operating system and processor. A Windows executable alone cannot supply the Linux and Mac builds.
+
+### Fastest route from a terminal
+
+In the extracted kit, run these commands from PowerShell, Bash or Zsh. Use a fresh output filename each time.
+
+```sh
+./ewiz quick examples/Orbit --id org.example.myorbit -o MyOrbit.ewz --test
+./ewiz quick examples/Orbit --id org.example.myorbit --install -o MyOrbit-Setup.ewz --test
+./ewiz test MyOrbit.ewz --json
+```
+
+The first command makes a run-first file, the second makes an install-first file, and the third produces a machine-readable report. The bundled Orbit game has one web entry, `index.html`. A successful report has `"ok": true`, `"executed": false` and a `web` result. To actually play the copy you just made, use `./ewiz run MyOrbit.ewz` and approve the prompt.
+
+### Smaller downloads
+
+ExeWiz shares identical assets across platform builds automatically. For extra compression, select **Try ZipWiz compression** in the desktop builder, toggle **ZipWiz compression** in the terminal editor or add `--compression zipwiz` to `quick`, `build` or `pack`. The builder compares complete package sizes and keeps the smaller file. The extra pass costs build time and temporary disk space. Check the [launcher version](docs/storage.md) shown by the builder. Shared files, large packages, Lua and WASI require ExeWiz 0.4 even with standard compression.
+
+### C# and other languages
+
+Any language or engine can use the [native recipe](docs/packaging.md#package-native-builds) with its published binaries. No ExeWiz SDK is required. The optional [C# helper](docs/dotnet.md) calls the .NET SDK for each target, prepares unsigned Mac preview bundles and leaves a recipe for review. Only publish projects you trust, as MSBuild can execute project code.
+
+```sh
+./ewiz dotnet examples/dotnet/HelloWiz/HelloWiz.csproj -o dist/hello-publish --id org.exewiz.hellowiz --install
+./ewiz pack dist/hello-publish/recipe.json -o dist/HelloWiz.ewz --compression zipwiz --test
+```
+
+### Guided terminal builder
+
+Start `./ewiz` or double-click `ewiz.exe` in Windows Explorer. To open the example directly, use `./ewiz tui examples/Orbit`.
+
+1. Choose **Browser game or app** or **Native application**. Use **F2** in a folder field to browse.
+2. Move between fields with the arrow keys or **Tab**. Press **Enter** to edit a field or switch the default action. **Ctrl+U** clears a text field.
+3. Set a stable app ID and version. Keep output files outside the source folders. Use **S** to save a JSON recipe for the next release.
+4. Press **C** to check inputs, then **B** to build and test. Read the report for the files and bytes staged for each target.
+5. Press **R** to request a local test run or **I** to request installation. **Y** confirms. **Enter** cancels this prompt. A run from the report uses the exact tested version and preserves normal update settings.
+
+The [terminal guide](TERMINAL.md) covers every command, non-interactive use and JSON output.
+
+### Graphical packager
+
+Open **Pack**, select the package type and enter the name, version and default action. Expand **Package ID and updates** to choose an ID and optionally sign the release. Select the clean release folder and entry for each build. **Check coverage** validates the inputs. **Create .ewz…** writes a new file. The application inside can use any interface.
+
+**Everything under a source folder can ship**, including hidden assets. Package a clean export. Leave out personal data, build caches, private keys, credentials and unrelated files. The [authoring guide](docs/packaging.md) includes complete examples and format limits.
+
+## What runs where
+
+| Input | Required coverage | Checks before launch |
+|---|---|---|
+| Browser | One `web` payload | Local `.html` entry with markup and its packaged files. The browser must support the app's local-file behavior. |
+| Lua | One `lua` payload | Lua 5.4 UTF-8 command with limited libraries, text output and optional saves |
+| WebAssembly | One `wasi` payload | Core module with a WASI Preview 1 command entry, limited memory and text output |
+| Windows | `windows-x64` and `windows-arm64` | Matching 64-bit PE executables |
+| Linux | `linux-x64` and `linux-arm64` | Matching little-endian 64-bit ELF executables |
+| macOS | `macos-x64` and `macos-arm64` | App bundle metadata and matching Mach-O code. One universal bundle can fill both slots. |
+
+A native package must supply **all six native targets**. A portable package supplies exactly one of `web`, `lua` or `wasi`. Validation checks the archive, payload hashes, declared builds, entry headers and any signature. `ewiz test` also extracts each build temporarily and checks the result. It never launches the payload.
+
+Real app behavior depends on the OS, libraries, browser, graphics drivers and hardware. Test each release on the machines you intend to support. Version 0.4 uses portable ASCII paths and regular files. Bundles dependent on symlinks, including many Mac frameworks, need a different distribution route until the format supports them.
+
+## Optional updates
+
+Updates are **off by default** and use separate preferences for a portable file and its installed copy. If the publisher included a signed update source, choose **Check and update** for a one-time update, or select **Update automatically when opening** and save the preference. Automatic checks run on launch. There is no background polling.
+
+The new package must keep the original ID, display name, signing key, mode, update source and supported targets and have higher version precedence. The preview downloads the complete file. If an automatic check fails, the launcher attempts to open the existing verified copy. Unsigned packages cannot offer in-place updates.
+
+For publishers, an update source enables signing with a key stored in your ExeWiz profile. Back it up privately before releasing. The [update walkthrough](docs/updates.md) demonstrates two signed versions locally without requiring a hosting service.
+
+## Storage and recovery
+
+| Platform | Usual ExeWiz profile |
+|---|---|
+| Windows | `%LOCALAPPDATA%\ExeWiz` |
+| Linux | `$XDG_DATA_HOME/ExeWiz` or `~/.local/share/ExeWiz` |
+| macOS | `~/Library/Application Support/ExeWiz` |
+
+The profile contains `apps` for managed copies, `receipts` for approval and update choices, and `runtime` for extracted working folders. When ExeWiz detects a changed working folder, it can move that tree into `saved` before recreating clean files. It does not merge changes into the next version. Authors should keep lasting data in their app's normal user-data folder. Browser storage belongs to the browser.
+
+If a game seems to have lost a save, check the app's own data, the original browser profile, `saved` and any retained `runtime` folder before clearing anything. Publishers must also protect `publisher.ewiz-key`. See [storage and troubleshooting](docs/troubleshooting.md).
+
+## Build from source
+
+Use current stable Rust, Git and native build tools. The desktop uses a pinned revision of [CoreWiz](https://github.com/BatchRouter/CoreWiz). The package builder uses pinned [ZipWiz](https://github.com/BatchRouter/ZipWiz) libraries. A first build needs access to these dependencies. From the source root, run the following.
+
+```sh
+cargo build --release --locked
+cargo test --release --locked
+cargo fmt --all --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo run --release --locked --bin ewiz -- check examples/orbit.json
+```
+
+The executables are in `target/release` unless you override the target directory. To build just the terminal tools, use `cargo build --release --locked --no-default-features --bin ewiz`. To create a native test kit, run `./packaging/preview.ps1` from Windows PowerShell or `bash packaging/preview.sh` from Linux or macOS. See [platform packaging](packaging/README.md) for the offline manual, Finder bridge, dependencies and distribution checks.
+
+The Mac workflow is manually triggered. It is designed to build separate Intel and Apple silicon kits, verify each bundle and exercise the CLI on macOS. A Finder double-click, the user-facing trust prompts and real app behavior still need an interactive Mac session. The [Mac testing guide](docs/macos-testing.md) explains how to record each result separately.
+
+## The Wiz family
+
+Browse the [Wiz catalog](https://batchrouter.github.io/StartWiz/) or explore the shared [CoreWiz](https://github.com/BatchRouter/CoreWiz) desktop components. ExeWiz uses [ZipWiz](https://github.com/BatchRouter/ZipWiz) for optional compression. Read the [compression comparison](docs/compression.md) and [shared storage guide](docs/storage.md) for what the size measurements cover.
+
+## License and support
+
+ExeWiz is available under the [Apache License 2.0](https://github.com/BatchRouter/ExeWiz/blob/main/LICENSE). See [NOTICE](https://github.com/BatchRouter/ExeWiz/blob/main/NOTICE) and the bundled third-party notices. Use [GitHub issues](https://github.com/BatchRouter/ExeWiz/issues) for bugs and the [private reporting form](https://github.com/BatchRouter/ExeWiz/security/advisories/new) for security issues.

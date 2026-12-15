@@ -1,0 +1,13 @@
+{
+  "id": "org.exewiz.orbit",
+  "name": "Orbit",
+  "version": "1.0.0",
+  "mode": "run",
+  "sources": [
+    {
+      "target": "web",
+      "root": "Orbit",
+      "entry": "index.html"
+    }
+  ]
+}
