@@ -417,16 +417,14 @@ fn copy_tree(from: &Path, to: &Path, depth: usize) -> Result<()> {
 }
 
 fn linked(metadata: &fs::Metadata) -> bool {
-    if metadata.file_type().is_symlink() {
-        return true;
-    }
+    let symlink = metadata.file_type().is_symlink();
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
-        metadata.file_attributes() & 0x400 != 0
+        symlink || metadata.file_attributes() & 0x400 != 0
     }
     #[cfg(not(windows))]
-    false
+    symlink
 }
 
 // Many Windows compiler front ends cannot consume Win32 extended path prefixes.
