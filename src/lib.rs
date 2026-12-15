@@ -54,7 +54,8 @@ impl Info {
         match self.format.as_str() {
             "exewiz-1" => "0.2",
             "exewiz-2" => "0.3",
-            _ => "0.4",
+            "exewiz-3" => "0.4",
+            _ => "0.5.0",
         }
     }
 }

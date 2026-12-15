@@ -235,6 +235,19 @@ pub fn inspect(path: &Path) -> Result<Report> {
         match package::inspect(&path) {
             Ok(info) => {
                 report.cover(&info.targets, true);
+                if info.format == "exewiz-4" {
+                    for row in &mut report.coverage {
+                        if row.state == "missing" {
+                            row.state = "unsupported";
+                        }
+                    }
+                    report.finding(
+                        "info",
+                        "platform-specific",
+                        format!("Native builds available for {}.", info.targets.join(", ")),
+                        None,
+                    );
+                }
                 report.finding(
                     "info",
                     "integrity",

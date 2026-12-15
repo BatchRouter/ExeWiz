@@ -152,6 +152,17 @@ pub fn build_with_compression(
     sign: bool,
     zipwiz: bool,
 ) -> Result<(Info, u64)> {
+    build_for_platforms(recipe, output, sign, zipwiz, false)
+}
+
+/// Build a package with an explicit native platform coverage policy.
+pub fn build_for_platforms(
+    recipe: &Recipe,
+    output: &Path,
+    sign: bool,
+    zipwiz: bool,
+    platform_specific: bool,
+) -> Result<(Info, u64)> {
     let profile = home()?;
     for src in &recipe.sources {
         let dir = src
@@ -180,7 +191,7 @@ pub fn build_with_compression(
             crate::verify_portable(&source.target, &source.root.join(&source.entry))?;
         }
     }
-    package::pack_with_compression(recipe, output, seed.as_ref(), zipwiz)
+    package::pack_for_platforms(recipe, output, seed.as_ref(), zipwiz, platform_specific)
 }
 
 /// Report final package bytes, including manifest and signature overhead.

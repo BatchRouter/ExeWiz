@@ -120,7 +120,14 @@ impl Build {
             None => default_output(&recipe)?,
         };
         check_output(&output)?;
-        package(recipe, output, self.sign, self.test, self.compression)
+        package(
+            recipe,
+            output,
+            self.sign,
+            self.test,
+            self.compression,
+            false,
+        )
     }
 }
 

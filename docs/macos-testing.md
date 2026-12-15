@@ -55,7 +55,7 @@ The smoke script is for a trusted, locally built kit. It unpacks that archive an
 
 ## Repeat the checks on a Mac
 
-Use a native terminal on a Mac with Apple's Command Line Tools, stable Rust and Git. The bridge targets macOS 13 or later. Start at the root of the source tree. The following example uses the 0.4.1 filenames.
+Use a native terminal on a Mac with Apple's Command Line Tools, stable Rust and Git. The bridge targets macOS 13 or later. Start at the root of the source tree. The following example uses the 0.5.0 filenames.
 
 ```sh
 bash packaging/preview.sh
@@ -64,8 +64,8 @@ bash packaging/preview.sh
 Run **one** of these lines to match the CPU reported by `uname -m`.
 
 ```sh
-bash packaging/macos/smoke.sh dist/ExeWiz-0.4.1-macos-arm64.tar.gz arm64
-bash packaging/macos/smoke.sh dist/ExeWiz-0.4.1-macos-x64.tar.gz x86_64
+bash packaging/macos/smoke.sh dist/ExeWiz-0.5.0-macos-arm64.tar.gz arm64
+bash packaging/macos/smoke.sh dist/ExeWiz-0.5.0-macos-x64.tar.gz x86_64
 ```
 
 If the build script reports an existing archive, move that archive to your evidence folder first. Never overwrite the previous test evidence by accident. For a hosted artifact, unpack the GitHub download, open the directory containing `SHA256SUMS` and run `shasum -a 256 -c SHA256SUMS`. This detects a mismatched archive. Confirm the originating repository, workflow run and commit separately.

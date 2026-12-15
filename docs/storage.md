@@ -9,6 +9,7 @@ ExeWiz packages contain the app files, a manifest and an optional signature. A p
 | `exewiz-1` | Ordinary web or native package using the original storage profile. |
 | `exewiz-2` | A package in that profile where optional ZipWiz compression produced a smaller result. |
 | `exewiz-3` | A package with shared files, a Lua or WASI entry, or data beyond the original storage profile. It may also use ZipWiz compression. |
+| `exewiz-4` | A platform-specific package with one to five native builds. Requires ExeWiz 0.5.0 or later and supports format 3 storage, sharing and compression. |
 
 The file extensions stay the same. Use a launcher that supports the manifest format. Newer launchers can open earlier valid packages. Use `ewiz inspect Game.ewz` to see the format and digest.
 
