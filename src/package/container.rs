@@ -78,7 +78,10 @@ pub(super) fn verify(
         &manifest.mode,
         manifest.update.as_deref(),
     )?;
-    let errors = coverage(manifest.builds.iter().map(|build| &build.target));
+    let errors = coverage(
+        manifest.builds.iter().map(|build| &build.target),
+        manifest.format == PLATFORM_FORMAT,
+    );
     ensure!(
         errors.is_empty(),
         "Invalid package coverage: {}",
@@ -184,7 +187,7 @@ fn validate_format(
     size: u64,
     manifest_size: u64,
 ) -> Result<()> {
-    if manifest.format == STORAGE_FORMAT {
+    if matches!(manifest.format.as_str(), STORAGE_FORMAT | PLATFORM_FORMAT) {
         return Ok(());
     }
     ensure!(
@@ -236,7 +239,7 @@ fn expected_members(manifest: &Manifest) -> Result<BTreeSet<String>> {
         for record in &build.files {
             budget.add(record.size)?;
             parse_hex::<32>(&record.sha256).context("Invalid payload digest")?;
-            if manifest.format != STORAGE_FORMAT {
+            if !matches!(manifest.format.as_str(), STORAGE_FORMAT | PLATFORM_FORMAT) {
                 ensure!(
                     record.size <= LEGACY_MAX_MEMBER
                         && budget.count <= LEGACY_MAX_FILES
