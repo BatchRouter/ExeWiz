@@ -1,4 +1,4 @@
-# ExeWiz 0.4 · format and runtime
+# ExeWiz 0.5 · format and runtime
 
 ## Package contract
 
@@ -8,17 +8,17 @@ Each package is a restricted ZIP or ZIP64 archive containing one UTF-8 `manifest
 
 | Manifest field | Meaning |
 |---|---|
-| `format` | `exewiz-1` for classic packages, `exewiz-2` for classic packages with Zstandard, `exewiz-3` for shared assets, larger archives and Lua or WASI commands |
+| `format` | `exewiz-1` for classic packages, `exewiz-2` for classic packages with Zstandard, `exewiz-3` for shared assets, larger archives and Lua or WASI commands, `exewiz-4` for an explicit subset of native builds |
 | `id`, `name`, `version` | Stable app ID, human-readable name and semantic version |
 | `mode` | `run` or `install` |
 | `update` | Null, an HTTPS URL, or an absolute local path to a replacement package |
 | `signer` | Null or a lowercase hex Ed25519 public key |
-| `builds` | One portable build (`web`, `lua`, `wasi`) or six native builds, each with a target, entry and sorted list of files |
+| `builds` | One portable build (`web`, `lua`, `wasi`) or six native builds in formats 1–3. Format 4 carries one to five distinct native builds, each with a target, entry and sorted list of files |
 | File record | Portable path, original byte length, SHA-256 digest of the original file, executable permission and optional `codec` and `storage` |
 
 ### Payload compression
 
-The ZIP layer accepts only Stored and Deflate. Standard records have no codec. When [ZipWiz compression](docs/compression.md) wins, the payload at its usual path is a Stored member containing one Zstandard frame. Its file record has `"codec":"zstd"`. Other files can stay in their original representation. A v1 manifest must have no Zstandard records. A v2 manifest must have at least one. A v3 manifest can use either compression profile. The signature covers this choice. Every extracted file must still match the original length, mode and SHA-256. The reader limits Zstandard windows to 128 MiB, checks for surplus decoded bytes and rejects trailing frames. A generic ZIP extractor cannot reconstruct these apps by itself.
+The ZIP layer accepts only Stored and Deflate. Standard records have no codec. When [ZipWiz compression](docs/compression.md) wins, the payload at its usual path is a Stored member containing one Zstandard frame. Its file record has `"codec":"zstd"`. Other files can stay in their original representation. A v1 manifest must have no Zstandard records. A v2 manifest must have at least one. A v3 or v4 manifest can use either compression profile. The signature covers this choice. Every extracted file must still match the original length, mode and SHA-256. The reader limits Zstandard windows to 128 MiB, checks for surplus decoded bytes and rejects trailing frames. A generic ZIP extractor cannot reconstruct these apps by itself.
 
 The packager stages the standard package once. It compresses the eligible data from that snapshot, checks each file against the original digest and compares the two complete archive lengths. It publishes only a verified file at a fresh output path. The final manifest selects the minimum launcher version.
 

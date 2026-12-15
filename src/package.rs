@@ -24,6 +24,7 @@ use crate::{Entry, Info, Recipe, Source};
 const FORMAT: &str = "exewiz-1";
 const ZIPWIZ_FORMAT: &str = "exewiz-2";
 const STORAGE_FORMAT: &str = "exewiz-3";
+const PLATFORM_FORMAT: &str = "exewiz-4";
 const MANIFEST: &str = "manifest.json";
 const SIGNATURE: &str = "manifest.sig";
 const GIB: u64 = 1 << 30;
@@ -43,7 +44,7 @@ pub const PORTABLE_TARGETS: [&str; 3] = ["web", "wasi", "lua"];
 pub fn is_portable_target(target: &str) -> bool {
     PORTABLE_TARGETS.contains(&target)
 }
-/// Every native package covers both supported processor families on all three desktops.
+/// Native targets. Universal packages must cover this entire set.
 pub const NATIVE_TARGETS: [&str; 6] = [
     "windows-x64",
     "windows-arm64",
@@ -208,7 +209,7 @@ impl Budget {
 
 /// Check the coverage and executable headers of all source trees without running them.
 pub fn check(recipe: &Recipe) -> Result<Vec<String>> {
-    Ok(plan(recipe)?.into_keys().collect())
+    Ok(plan(recipe, false)?.into_keys().collect())
 }
 
 /// Check one staged build without requiring a complete release recipe.
@@ -229,6 +230,18 @@ pub fn pack_with_compression(
     seed: Option<&[u8; 32]>,
     zipwiz: bool,
 ) -> Result<(Info, u64)> {
+    pack_for_platforms(recipe, output, seed, zipwiz, false)
+}
+
+/// Require every native target by default. Explicit platform-specific releases
+/// use a new format so older launchers cannot mistake them for universal apps.
+pub fn pack_for_platforms(
+    recipe: &Recipe,
+    output: &Path,
+    seed: Option<&[u8; 32]>,
+    zipwiz: bool,
+    platform_specific: bool,
+) -> Result<(Info, u64)> {
     ensure!(
         recipe.update.is_none() || seed.is_some(),
         "Sign the package before setting an update source"
@@ -237,7 +250,7 @@ pub fn pack_with_compression(
         is_package(output),
         "Output filename must end in .ewz or .ewiz"
     );
-    let trees = plan(recipe)?;
+    let trees = plan(recipe, platform_specific)?;
     let parent = output
         .parent()
         .filter(|path| !path.as_os_str().is_empty())
@@ -258,7 +271,9 @@ pub fn pack_with_compression(
     let shared = storage::source_sharing(&trees, seed)?;
     let key = seed.map(SigningKey::from_bytes);
     let mut manifest = Manifest {
-        format: if storage::needs_storage_format(&trees, &shared) {
+        format: if platform_specific {
+            PLATFORM_FORMAT.into()
+        } else if storage::needs_storage_format(&trees, &shared) {
             STORAGE_FORMAT.into()
         } else {
             FORMAT.into()
@@ -544,7 +559,10 @@ pub fn validate_metadata(
     Ok(())
 }
 
-fn coverage(targets: impl IntoIterator<Item = impl AsRef<str>>) -> Vec<String> {
+fn coverage(
+    targets: impl IntoIterator<Item = impl AsRef<str>>,
+    platform_specific: bool,
+) -> Vec<String> {
     let mut seen = BTreeSet::new();
     let mut problems = Vec::new();
     for target in targets {
@@ -556,7 +574,12 @@ fn coverage(targets: impl IntoIterator<Item = impl AsRef<str>>) -> Vec<String> {
             problems.push(format!("Duplicate target {target}"));
         }
     }
-    if seen.iter().any(|target| is_portable_target(target)) {
+    let portable = seen.iter().any(|target| is_portable_target(target));
+    if platform_specific {
+        if portable || seen.is_empty() || seen.len() >= NATIVE_TARGETS.len() {
+            problems.push("Use --platform-specific only for one to five native builds. Omit it for a portable or universal package.".to_owned());
+        }
+    } else if portable {
         if seen.len() != 1 {
             problems
                 .push("Use exactly one web, WASI or Lua payload, or six native builds".to_owned());
@@ -571,7 +594,7 @@ fn coverage(targets: impl IntoIterator<Item = impl AsRef<str>>) -> Vec<String> {
     problems
 }
 
-fn plan(recipe: &Recipe) -> Result<BTreeMap<String, SourceTree>> {
+fn plan(recipe: &Recipe, platform_specific: bool) -> Result<BTreeMap<String, SourceTree>> {
     validate_metadata(
         &recipe.id,
         &recipe.name,
@@ -580,7 +603,10 @@ fn plan(recipe: &Recipe) -> Result<BTreeMap<String, SourceTree>> {
         recipe.update.as_deref(),
     )?;
     ensure!(recipe.sources.len() <= 7, "Too many sources");
-    let mut errors = coverage(recipe.sources.iter().map(|source| &source.target));
+    let mut errors = coverage(
+        recipe.sources.iter().map(|source| &source.target),
+        platform_specific,
+    );
     let mut trees = BTreeMap::new();
     let mut budget = Budget::new();
     for source in &recipe.sources {

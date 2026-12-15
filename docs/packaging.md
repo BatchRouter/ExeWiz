@@ -102,7 +102,7 @@ Open either file in the desktop launcher or with `./ewiz tui Signal-Catch.ewz`. 
 
 ExeWiz packages the output of your existing compiler, game engine or CI jobs. For C# applications see the [optional .NET publishing command](dotnet.md). Other languages use the same six folders and recipe contract. ExeWiz never runs a compiler while opening a package.
 
-Build and stage the same application release for all six targets. Use your normal compiler, release pipeline and native signing process. Gather each app's dependent binaries, resources and notices into that target's portable folder. If your release includes a portable archive or disk image, open it first and select the executable or app bundle from its contents.
+For a universal release, build and stage the same version for all six targets. Use your normal compiler, release pipeline and native signing process. Gather each app's dependent binaries, resources and notices into that target's portable folder. If your release includes a portable archive or disk image, open it first and select the executable or app bundle from its contents.
 
 A project may be laid out like this. Include only the finished release files in each target folder.
 
@@ -223,7 +223,7 @@ In the desktop app, choose **Pack**, then **Browser game or app** or **Native bu
 
 | Symptom | What to check |
 |---|---|
-| Missing or duplicate target | Use one record per target. Native packages need six. Web packages have one `web` record. Check target spelling before retesting. |
+| Missing or duplicate target | Use one record per target. Universal native packages need six. For one to five native builds, see [platform-specific releases](#platform-specific-releases). Web packages have one `web` record. Check target spelling before retesting. |
 | Entry missing | Check the root and archive nesting. Confirm the entry exists inside that folder with the same case. For macOS, select the `.app` bundle and check `Contents/Info.plist` and its named executable. |
 | PE, ELF or Mach-O architecture mismatch | Confirm the compiler's target or choose the correct archive. For a universal Mac bundle, check that its actual executable contains both required slices. Renaming a file does not change its architecture. |
 | Unsafe name or link | Use clean release output with portable filenames. Preserve original signed Mac bundles and use their supported native packaging when they require links. |
@@ -231,3 +231,34 @@ In the desktop app, choose **Pack**, then **Browser game or app** or **Native bu
 | File tests pass but the app will not open | Test the original build on the same OS, then test the package through ExeWiz from a fresh account. Check missing libraries, signing, display support, browser restrictions and ordinary OS trust prompts. Keep the security controls enabled. |
 | Package test fails during staging | Check available temporary storage and that the package is a complete copy. Compare SHA-256 with the publisher's record. Use ExeWiz to rebuild the archive, then rerun `test`. |
 | Double-click opens a different application | Open the file from ExeWiz or choose the correct app in your OS file association settings. See [onboarding](../README.md). |
+
+## Platform-specific releases
+
+Some desktop tools require a particular operating system. ExeWiz 0.5.0 adds `--platform-specific` for one to five native builds. Use a normal native recipe and include just the platforms you built. The launcher lists them on review and checks the current CPU and OS before it enables Run and Install. It never substitutes another CPU, invokes an emulator or fetches a missing payload.
+
+For example, put your Windows x64 application and its runtime files in `windows/` next to this `recipe.json`. Keep your output outside the input folder.
+
+```json
+{
+  "id": "org.example.viewer",
+  "name": "Viewer",
+  "mode": "run",
+  "version": "1.0.0",
+  "sources": [
+    { "target": "windows-x64", "root": "windows", "entry": "Viewer.exe" }
+  ]
+}
+```
+
+```sh
+ewiz pack recipe.json -o Viewer.ewz --platform-specific --test
+ewiz inspect Viewer.ewz
+ewiz doctor Viewer.ewz
+ewiz test Viewer.ewz --json
+```
+
+`--test` verifies each included build and extracts it to a temporary directory. Test the actual app on each supported system too. Doctor reports absent platforms as unsupported in the finished package. Source recipe checks and the graphical builder still assume universal coverage. Use the command above to build this format. Empty lists, duplicate or unknown targets, portable entries and mismatched executable headers are rejected.
+
+Use `--sign` for releases you sign with your local publishing key. The signature covers the supported builds. Updates must retain all platforms that the installed version advertises. Adding the sixth native build lets you remove `--platform-specific` and publish the universal format. Formats 1–3 retain their existing coverage rules.
+
+For a Wiz tool, choose the app file (for example `DiskWiz.ewz`) for local launch through ExeWiz. A filename ending in `-Setup.ewz` opens the online installer and needs access to release downloads. Verify the SHA-256 from the same release before opening either file. Offline apps may still need a network for their own features, such as sending an API request.
