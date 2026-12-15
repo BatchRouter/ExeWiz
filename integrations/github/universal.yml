@@ -1,0 +1,103 @@
+name: Build a universal ExeWiz package
+
+# Copy into .github/workflows/ in the game repository when the runners are ready.
+on:
+  workflow_dispatch:
+    inputs:
+      app_id:
+        description: Stable package ID, such as org.studio.game
+        type: string
+        required: true
+      app_name:
+        description: Name shown by the launcher
+        type: string
+        required: true
+      app_version:
+        description: Semantic version, such as 1.0.0
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ewiz-distributed
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  export:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    name: Stage ${{ matrix.target }}
+    runs-on: [self-hosted, ewiz-build, "${{ matrix.target }}"]
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [windows-x64, windows-arm64, linux-x64, linux-arm64, macos-x64, macos-arm64]
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - name: Check out the selected revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Export a single target
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/ewiz-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$TARGET"
+          mkdir "$stage"
+          # Replace this line for Godot or Unity. See the distributed build guide.
+          ewiz stage . -o "$stage" --target "$TARGET"
+          python integrations/stage_export.py archive --stage "$stage" --target "$TARGET" --output "$stage/$TARGET.tar"
+
+      - name: Upload this target
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ewiz-target-${{ github.run_attempt }}-${{ matrix.target }}
+          path: ${{ runner.temp }}/ewiz-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.target }}/${{ matrix.target }}.tar
+          if-no-files-found: error
+          retention-days: 7
+
+  assemble:
+    needs: export
+    runs-on: [self-hosted, ewiz-assemble, linux-x64]
+    timeout-minutes: 30
+    env:
+      APP_ID: ${{ inputs.app_id }}
+      APP_NAME: ${{ inputs.app_name }}
+      APP_VERSION: ${{ inputs.app_version }}
+    steps:
+      - name: Check out the same revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Collect this attempt's exports
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: ewiz-target-${{ github.run_attempt }}-*
+          path: ${{ runner.temp }}/ewiz-${{ github.run_id }}-${{ github.run_attempt }}-inputs
+
+      - name: Check all targets and create the package
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/ewiz-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir "$root"
+          for target in windows-x64 windows-arm64 linux-x64 linux-arm64 macos-x64 macos-arm64; do
+            slice="$root-inputs/ewiz-target-$GITHUB_RUN_ATTEMPT-$target/$target.tar"
+            python integrations/stage_export.py collect --target "$target" --archive "$slice" --stage "$root/stage"
+          done
+          ewiz build "$root/stage" -o "$root/Game.ewz" --id "$APP_ID" --name "$APP_NAME" --version "$APP_VERSION" --test --compression zipwiz
+
+      - name: Keep the verified package for review
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Game.ewz
+          path: ${{ runner.temp }}/ewiz-${{ github.run_id }}-${{ github.run_attempt }}/Game.ewz
+          if-no-files-found: error
+          retention-days: 7

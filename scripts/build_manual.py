@@ -1,0 +1,152 @@
+"""Build the offline ExeWiz handbook and reject broken local documentation links."""
+
+from base64 import b64encode
+from html import escape
+from pathlib import Path
+import argparse
+import posixpath
+import re
+from urllib.parse import unquote, urlsplit
+
+from markdown_it import MarkdownIt
+
+ROOT = Path(__file__).resolve().parents[1]
+PAGES = {
+    "README.md": ("start", "Getting started"),
+    "TERMINAL.md": ("terminal", "Terminal tools"),
+    "docs/build.md": ("builder", "Build projects"),
+    "docs/doctor.md": ("doctor", "Diagnose compatibility"),
+    "docs/portable.md": ("portable", "Lua and WebAssembly"),
+    "docs/sdk.md": ("sdk", "Application SDK"),
+    "docs/engines.md": ("game", "Game engine exports"),
+    "docs/distributed.md": ("distributed", "Distributed builds"),
+    "docs/storage.md": ("storage", "Large games and shared files"),
+    "docs/packaging.md": ("create", "Packaging apps"),
+    "docs/compression.md": ("compression", "ZipWiz compression"),
+    "docs/dotnet.md": ("dotnet", "Publishing C# apps"),
+    "docs/updates.md": ("updates", "Signed updates"),
+    "docs/troubleshooting.md": ("help", "Troubleshooting"),
+    "docs/macos-testing.md": ("mac", "Testing on macOS"),
+    "packaging/README.md": ("build", "Building ExeWiz"),
+    "ARCHITECTURE.md": ("format", "Format and runtime"),
+}
+EXAMPLES = {
+    "examples/portable/Counter/main.lua": ("extra-0", "Counter Lua app"),
+    "examples/portable/Greeting/main.wat": ("extra-1", "WASI greeting source"),
+    "sdk/c/exewiz_sdk.h": ("extra-2", "C SDK"),
+    "sdk/cpp/exewiz_sdk.hpp": ("extra-3", "C++ SDK"),
+    "sdk/csharp/ExeWizSdk.cs": ("extra-4", "C# SDK"),
+    "sdk/go/exewizsdk.go": ("extra-5", "Go SDK"),
+    "sdk/java/ExeWizSdk.java": ("extra-6", "Java SDK"),
+    "sdk/js/exewiz-sdk.mjs": ("extra-7", "Node SDK"),
+    "sdk/lua/main.lua": ("extra-8", "Lua SDK example"),
+    "sdk/python/exewiz_sdk.py": ("extra-9", "Python SDK"),
+    "sdk/rust/exewiz_sdk.rs": ("extra-10", "Rust SDK"),
+    "integrations/stage_export.py": ("extra-11", "Stage engine builds"),
+    "integrations/github/actionlint.yaml": ("extra-12", "Runner labels"),
+    "integrations/github/universal.yml": ("extra-13", "Distributed workflow"),
+    "integrations/godot/addons/exewiz/plugin.cfg": ("extra-14", "Godot configuration"),
+    "integrations/godot/addons/exewiz/plugin.gd": ("extra-15", "Godot plugin"),
+    "integrations/unity/Assets/Editor/ExeWizExport.cs": ("extra-16", "Unity editor extension"),
+    "examples/orbit.json": ("orbit-recipe", "Orbit recipe"),
+    "examples/zipwiz.json": ("native-recipe", "Six-build recipe"),
+    "examples/Orbit/index.html": ("orbit-game", "Orbit game source"),
+    "examples/dotnet/HelloWiz/HelloWiz.csproj": ("dotnet-project", "HelloWiz project"),
+    "examples/dotnet/HelloWiz/Program.cs": ("dotnet-source", "HelloWiz source"),
+    "examples/dotnet/Info.plist": ("dotnet-plist", "Mac bundle metadata"),
+    "examples/dotnet/recipe.json": ("dotnet-recipe", "HelloWiz recipe"),
+}
+
+
+def internal_link(path, href):
+    ref = urlsplit(href)
+    if ref.scheme == "https":
+        return href
+    if ref.scheme or ref.netloc:
+        raise ValueError(f"{path} contains an unsupported URL {href}")
+    dest = posixpath.normpath(posixpath.join(posixpath.dirname(path), unquote(ref.path))) if ref.path else path
+    if dest == "integrations/godot/addons/exewiz":
+        dest = "integrations/godot/addons/exewiz/plugin.cfg"
+    if dest not in PAGES and dest not in EXAMPLES:
+        raise ValueError(f"Unknown link in {path} to {href}")
+    page, _ = PAGES.get(dest) or EXAMPLES[dest]
+    return "#" + page + ("-" + unquote(ref.fragment) if ref.fragment else "")
+
+
+def build(output):
+    md = MarkdownIt("commonmark", {"html": False}).enable("table")
+    articles, index, links = [], [], set()
+    anchors = set()
+
+    for number, (path, (page, label)) in enumerate(PAGES.items(), 1):
+        source = (ROOT / path).read_text(encoding="utf-8")
+        if path == "README.md":
+            # Keep the offline heading self-contained and independent of site assets.
+            source = re.sub(r'^# <img [^>]+> ExeWiz', '# ExeWiz', source)
+        tokens = md.parse(source)
+        chapter = []
+        for i, token in enumerate(tokens):
+            if token.type == "heading_open":
+                title = tokens[i + 1].content
+                slug = re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
+                anchor = page if token.tag == "h1" else page + "-" + slug
+                if anchor in anchors:
+                    raise ValueError(f"Repeated heading {anchor} in {path}")
+                token.attrSet("id", anchor)
+                anchors.add(anchor)
+                if token.tag != "h1":
+                    chapter.append((anchor, title))
+            for child in token.children or []:
+                if child.type == "link_open":
+                    href = internal_link(path, child.attrGet("href"))
+                    if href.startswith("#"):
+                        links.add(href[1:])
+                    child.attrSet("href", href)
+        body = md.renderer.render(tokens, md.options, {})
+        index.append((page, label, chapter))
+        articles.append(
+            f'<article aria-labelledby="{page}"><div class="section">{number:02} / {escape(label)}</div>'
+            + body + '<a href="#top" class="back">Back to contents ↑</a></article>'
+        )
+
+    samples = []
+    anchors.add("samples")
+    articles.append(f'<article aria-labelledby="samples"><div class="section">{len(PAGES)+1:02} / Examples</div>'
+                    '<h1 id="samples">Example files</h1><p>Save a copy to use with the instructions in the handbook. '
+                    'Keep the folder structure shown alongside each filename.</p>')
+    for path, (anchor, label) in EXAMPLES.items():
+        anchors.add(anchor)
+        samples.append((anchor, label))
+        # All examples are UTF-8 text. Keep embedded downloads reproducible
+        # even when a Windows checkout has converted line endings.
+        data = (ROOT / path).read_text(encoding="utf-8").encode("utf-8")
+        encoded = b64encode(data).decode("ascii")
+        articles.append(
+            f'<h2 id="{anchor}">{escape(label)}</h2><p><code>{escape(path)}</code></p>'
+            f'<p><a download="{Path(path).name}" href="data:application/octet-stream;base64,{encoded}">Save {Path(path).name}</a></p>'
+            f'<details><summary>Read source</summary><pre><code>{escape(data.decode("utf-8"))}</code></pre></details>'
+        )
+    articles.append('<a href="#top" class="back">Back to contents ↑</a></article>')
+    index.append(("samples", "Example files", samples))
+    missing = links.difference(anchors)
+    if missing:
+        raise ValueError("Broken local links: " + ", ".join(sorted(missing)))
+
+    nav = []
+    for i, (page, label, headings) in enumerate(index, 1):
+        nav.append(f'<a href="#{page}"><span>{i:02}</span>{escape(label)}</a>')
+        for anchor, title in headings:
+            nav.append(f'<a class="topic" href="#{anchor}">{escape(title)}</a>')
+
+    version = re.search(r'^version = "([^"]+)"', (ROOT / "Cargo.toml").read_text(encoding="utf-8"), re.M)[1]
+    template = (ROOT / "scripts/manual.html").read_text(encoding="utf-8")
+    page = template.replace("@@VERSION@@", escape(version)).replace("@@NAV@@", "\n".join(nav))
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(page.replace("@@ARTICLES@@", "\n".join(articles)).encode("utf-8"))
+    print(f"Built {output} from {len(PAGES)} guides and {len(EXAMPLES)} examples. Checked {len(links)} local destinations.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=ROOT / "dist/ExeWiz-Manual.html")
+    build(parser.parse_args().output)

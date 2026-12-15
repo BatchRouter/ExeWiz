@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0e1a20">
+  <title>ExeWiz · One file to run or install your app</title>
+  <meta name="description" content="Package desktop builds, browser games, Lua and WebAssembly commands in one .ewz file. Download the ExeWiz developer preview for Windows and Linux x64.">
+  <link rel="canonical" href="https://batchrouter.github.io/ExeWiz/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="ExeWiz · One file to run or install your app">
+  <meta property="og:description" content="Package desktop builds, browser games, Lua and WebAssembly commands in one .ewz file.">
+  <meta property="og:url" content="https://batchrouter.github.io/ExeWiz/">
+  <meta property="og:image" content="https://batchrouter.github.io/ExeWiz/assets/social-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="ExeWiz 0.4.0 developer preview for Windows and Linux x64, with a screenshot of the Library view">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/exewiz.svg" type="image/svg+xml">
+  <!-- wiz:assets -->
+  <link rel="stylesheet" href="assets/wiz-shell.css">
+  <!-- /wiz:assets -->
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <!-- wiz:header -->
+  <header class="wiz-chrome wiz-header" data-wiz-product="zipwiz">
+    <a class="wiz-skip" href="#main">Skip to content</a>
+    <nav class="wiz-frame wiz-nav" aria-label="Main navigation">
+      <a class="wiz-brand" href="./">
+        <img src="assets/exewiz.svg" width="32" height="32" alt="">
+        <span>ExeWiz</span>
+      </a>
+      <div class="wiz-nav-links">
+        <a href="https://batchrouter.github.io/StartWiz/#downloads">Wiz tools</a>
+        <a href="https://github.com/BatchRouter/ExeWiz/blob/main/README.md">Docs</a>
+        <a href="https://github.com/BatchRouter/ExeWiz">GitHub</a>
+        <a class="wiz-action" href="#download">Download</a>
+      </div>
+    </nav>
+  </header>
+  <!-- /wiz:header -->
+
+  <main id="main" tabindex="-1">
+    <section class="hero" aria-labelledby="page-title">
+      <div class="frame hero-grid">
+        <div class="hero-copy">
+          <div class="hero-product">
+            <img src="assets/exewiz.svg" width="48" height="48" alt="">
+            <span>ExeWiz</span>
+          </div>
+          <h1 id="page-title">One file to run or install your app.</h1>
+          <p>Bundle a browser game, a Lua or WebAssembly command, or your existing desktop builds into one <code>.ewz</code> file. Open it with ExeWiz to run it or keep an installed copy.</p>
+          <div class="hero-actions">
+            <a class="button primary" href="#download">Get the preview <span aria-hidden="true">↓</span></a>
+            <a class="button secondary" href="#quick-start">Try a sample</a>
+          </div>
+          <p class="hero-release">0.4.0 developer preview <span aria-hidden="true">·</span> Windows and Linux x64</p>
+        </div>
+        <figure class="showcase">
+          <a class="capture" href="assets/launcher.png" aria-label="Open the full-size ExeWiz Library screenshot">
+            <img src="assets/launcher.png" width="740" height="730" alt="ExeWiz Library showing controls to open a package, start packing or enable double-click">
+          </a>
+          <figcaption>ExeWiz desktop launcher <span aria-hidden="true">/</span> Library</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section frame" id="download" aria-labelledby="download-title">
+      <h2 id="download-title">Download ExeWiz 0.4.0</h2>
+      <p class="intro">The unsigned developer preview includes the desktop launcher, the <code>ewiz</code> terminal tool, four sample packages and their sources.</p>
+      <div class="download-grid">
+        <article class="card download-card">
+          <div class="card-title">
+            <h3>Windows x64</h3>
+            <span class="file-type">ZIP</span>
+          </div>
+          <p>Extract the entire archive to a writable folder and open <code>ExeWiz.exe</code>.</p>
+          <p class="snippet-label">Check the version in PowerShell from the extracted folder</p>
+          <pre><code>.\ewiz.exe --version</code></pre>
+          <a class="button primary" href="https://github.com/BatchRouter/ExeWiz/releases/download/v0.4.0/ExeWiz-0.4.0-windows-x64.zip">Download for Windows <span aria-hidden="true">↓</span></a>
+        </article>
+        <article class="card download-card">
+          <div class="card-title">
+            <h3>Linux x64</h3>
+            <span class="file-type">TAR.GZ</span>
+          </div>
+          <p>Extract the entire archive to a writable folder and run <code>./ExeWiz</code> in a desktop session.</p>
+          <p class="snippet-label">Check the version in Bash from the extracted folder</p>
+          <pre><code>./ewiz --version</code></pre>
+          <a class="button primary" href="https://github.com/BatchRouter/ExeWiz/releases/download/v0.4.0/ExeWiz-0.4.0-linux-x64.tar.gz">Download for Linux <span aria-hidden="true">↓</span></a>
+        </article>
+      </div>
+      <p class="version-check">Both commands should report <code>ewiz 0.4.0</code>.</p>
+      <ul class="resource-list" role="list" aria-label="Release resources">
+        <li><a href="https://github.com/BatchRouter/ExeWiz/releases/download/v0.4.0/SHA256SUMS">SHA-256 checksums</a></li>
+        <li><a href="https://github.com/BatchRouter/ExeWiz/releases/download/v0.4.0/ExeWiz-Manual.html">Offline manual (HTML)</a></li>
+        <li><a href="https://github.com/BatchRouter/ExeWiz/releases/tag/v0.4.0">Release notes</a></li>
+      </ul>
+    </section>
+
+    <section class="section section-raised" id="quick-start" aria-labelledby="quick-start-title">
+      <div class="frame quick-grid">
+        <div>
+          <h2 id="quick-start-title">Play the bundled game</h2>
+          <p class="intro">Orbit is a small browser game included in both kits. Use it to try the workflow from an <code>.ewz</code> file to a running app.</p>
+          <ol class="steps">
+            <li>In the launcher, choose <strong>Open package</strong> and select <code>Orbit.ewz</code> from the extracted kit.</li>
+            <li>Review the package name and version. Choose <strong>Play</strong> to open the game in your browser.</li>
+            <li>To try a managed copy, open <code>Orbit-Setup.ewz</code> and choose <strong>Install</strong>. Manage or remove it from <strong>Library</strong>.</li>
+          </ol>
+        </div>
+        <article class="card terminal-card">
+          <h3>Package your own copy</h3>
+          <p>In the extracted kit, use Bash or PowerShell. Use <code>.\ewiz.exe</code> in place of <code>./ewiz</code> on Windows.</p>
+          <div class="terminal-code">
+            <pre><code>./ewiz quick examples/Orbit --id org.example.myorbit -o MyOrbit.ewz --test
+./ewiz run MyOrbit.ewz</code></pre>
+          </div>
+          <p>The build test checks that the package can be extracted. The <code>run</code> command asks for approval before launching.</p>
+          <p><a href="https://github.com/BatchRouter/ExeWiz/blob/main/TERMINAL.md">Terminal command reference</a></p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section frame" id="features" aria-labelledby="features-title">
+      <h2 id="features-title">What goes in an <code>.ewz</code>?</h2>
+      <div class="feature-grid">
+        <article class="feature">
+          <h3>Browser games and apps</h3>
+          <p>Package an HTML entry page and its assets. ExeWiz opens it locally in your default HTML handler, usually your browser.</p>
+          <a href="https://github.com/BatchRouter/ExeWiz/blob/main/docs/packaging.md#build-a-browser-game">Build a browser package</a>
+        </article>
+        <article class="feature">
+          <h3>Lua and WebAssembly</h3>
+          <p>Run Lua 5.4 or WASI Preview 1 commands inside ExeWiz. Try <code>VisitCounter.ewz</code> for Lua saves or <code>HelloWasi.ewz</code> for text output.</p>
+          <a href="https://github.com/BatchRouter/ExeWiz/blob/main/docs/portable.md">Portable runtime guide</a>
+        </article>
+        <article class="feature">
+          <h3>Existing desktop builds</h3>
+          <p>A native package requires all six OS and architecture builds, covering Windows, Linux and macOS on x64 and ARM64. The preview launcher is available for Windows and Linux x64.</p>
+          <a href="https://github.com/BatchRouter/ExeWiz/blob/main/docs/packaging.md#package-native-builds">Native packaging requirements</a>
+        </article>
+      </div>
+      <div class="callout">
+        <h3>Review packages before you run them</h3>
+        <p>ExeWiz checks package structure, file hashes and any signature. Open packages from sources you trust. Native apps run with your account’s permissions. Publishers can also set up signed, opt-in updates.</p>
+        <ul class="resource-list" role="list" aria-label="Package trust guides">
+          <li><a href="https://github.com/BatchRouter/ExeWiz/blob/main/ARCHITECTURE.md">Package format and runtime</a></li>
+          <li><a href="https://github.com/BatchRouter/ExeWiz/blob/main/docs/updates.md">Signing and updates</a></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section section-raised" id="source" aria-labelledby="source-title">
+      <div class="frame source-grid">
+        <div>
+          <h2 id="source-title">Build from source</h2>
+          <p>From the ExeWiz checkout, use stable Rust, Git and your platform’s native build tools. See the <a href="https://github.com/BatchRouter/ExeWiz/blob/main/packaging/README.md">platform build guide</a> for prerequisites.</p>
+          <pre><code>cargo build --release --locked
+cargo test --release --locked</code></pre>
+        </div>
+        <div>
+          <h2>The Wiz family</h2>
+          <p>ExeWiz uses <a href="https://batchrouter.github.io/CoreWiz/">CoreWiz</a> for its desktop interface and <a href="https://batchrouter.github.io/ZipWiz/">ZipWiz</a> for optional compression. Find more tools in <a href="https://batchrouter.github.io/StartWiz/#downloads">StartWiz</a>.</p>
+          <h3>License</h3>
+          <p>ExeWiz is available under the <a href="https://github.com/BatchRouter/ExeWiz/blob/main/LICENSE">Apache License 2.0</a>. See the <a href="https://github.com/BatchRouter/ExeWiz/tree/main/notices">third-party notices</a> and the bundled <a href="assets/Inter-LICENSE.txt">Inter font license</a>.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- wiz:footer -->
+  <footer class="wiz-chrome wiz-footer" data-wiz-product="zipwiz">
+    <div class="wiz-frame wiz-footer-inner">
+      <div class="wiz-footer-identity">
+        <a class="wiz-footer-home" href="https://batchrouter.github.io/StartWiz/#downloads">Wiz tools</a>
+        <p>Made by <a href="https://batchrouter.com">BatchRouter</a></p>
+      </div>
+      <div class="wiz-footer-nav">
+        <nav aria-label="Wiz projects">
+          <ul class="wiz-footer-list" role="list">
+            <li><a href="https://batchrouter.github.io/StartWiz/">StartWiz</a></li>
+            <li><a href="https://batchrouter.github.io/SpaceWiz/">SpaceWiz</a></li>
+            <li><a href="https://batchrouter.github.io/SearchWiz/">SearchWiz</a></li>
+            <li><a href="https://batchrouter.github.io/CopyWiz/">CopyWiz</a></li>
+            <li><a href="https://batchrouter.github.io/ZipWiz/">ZipWiz</a></li>
+            <li><a href="https://batchrouter.github.io/McpWiz/">McpWiz</a></li>
+            <li><a href="https://batchrouter.github.io/CoreWiz/">CoreWiz</a></li>
+            <li><a href="https://batchrouter.github.io/DiskWiz/">DiskWiz</a></li>
+            <li><a href="https://batchrouter.github.io/ApiWiz/">ApiWiz</a></li>
+            <li><a href="https://batchrouter.github.io/GrepWiz/">GrepWiz</a></li>
+            <li><a href="https://batchrouter.github.io/HashWiz/">HashWiz</a></li>
+            <li><a href="https://batchrouter.github.io/WatchWiz/">WatchWiz</a></li>
+            <li><a href="https://batchrouter.github.io/BenchWiz/">BenchWiz</a></li>
+            <li><a href="https://batchrouter.github.io/DocWiz/">DocWiz</a></li>
+            <li><a href="https://batchrouter.github.io/ShellWiz/">ShellWiz</a></li>
+            <li><a href="https://batchrouter.github.io/FileWiz/">FileWiz</a></li>
+            <li><a href="https://batchrouter.github.io/KeyWiz/">KeyWiz</a></li>
+            <li><a href="https://batchrouter.github.io/DesignWiz/">DesignWiz</a></li>
+            <li><a href="https://batchrouter.github.io/ExeWiz/" aria-current="page">ExeWiz</a></li>
+          </ul>
+        </nav>
+        <nav class="wiz-project-links" aria-label="Project links">
+          <ul class="wiz-footer-list" role="list">
+            <li><a href="https://github.com/BatchRouter/ExeWiz">Source</a></li>
+            <li><a href="https://github.com/BatchRouter/ExeWiz/issues">Report an issue</a></li>
+            <li><a href="https://github.com/BatchRouter/ExeWiz/blob/main/LICENSE">License</a></li>
+            <li><a href="sitemap.xml">Sitemap</a></li>
+          </ul>
+        </nav>
+      </div>
+    </div>
+  </footer>
+  <!-- /wiz:footer -->
+</body>
+</html>

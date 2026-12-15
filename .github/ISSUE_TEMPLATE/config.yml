@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security issue privately
+    url: https://github.com/BatchRouter/ExeWiz/security/advisories/new
+    about: Use the private channel for vulnerabilities and sensitive reproduction details.
+  - name: ExeWiz downloads and guides
+    url: https://batchrouter.github.io/ExeWiz/
+    about: Find the preview kits, sample packages and handbook.

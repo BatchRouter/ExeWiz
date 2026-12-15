@@ -1,0 +1,26 @@
+name: Bug report
+description: Describe an ExeWiz problem that can be shared publicly.
+body:
+  - type: markdown
+    attributes:
+      value: Remove names, private paths, update URLs and keys. Use the private reporting form for security issues.
+  - type: input
+    id: version
+    attributes:
+      label: ExeWiz version, operating system and CPU
+      placeholder: 0.4.0, Windows 11 x64
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include the command or button, package type and a minimal public example where possible.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual results
+    validations:
+      required: true
