@@ -1,0 +1,136 @@
+name: Build extra ExeWiz preview kits
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: exewiz-extra-kits-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  native:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows ARM64
+            runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            kit: windows-arm64
+          - name: Linux ARM64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            kit: linux-arm64
+          - name: macOS Apple silicon
+            runner: macos-26
+            target: aarch64-apple-darwin
+            kit: macos-arm64
+            mac_cpu: arm64
+          - name: macOS Intel
+            runner: macos-26-intel
+            target: x86_64-apple-darwin
+            kit: macos-x64
+            mac_cpu: x86_64
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_BUILD_JOBS: "3"
+      RUSTUP_TOOLCHAIN: stable
+      EXEWIZ_BUILD_MANUAL: "1"
+    steps:
+      - name: Check out the selected revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Install Linux desktop build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libxkbcommon-dev libwayland-dev \
+            libx11-dev libxcursor-dev libxi-dev libxrandr-dev libgl1-mesa-dev libegl-dev
+
+      - name: Check the native Rust toolchain
+        shell: pwsh
+        env:
+          EXPECTED_TARGET: ${{ matrix.target }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          rustup toolchain install stable --profile minimal
+          $version = rustc -vV
+          $version | Write-Output
+          if ($version -notcontains "host: $env:EXPECTED_TARGET") {
+            throw "Expected the native $env:EXPECTED_TARGET toolchain"
+          }
+
+          $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME '.cargo' }
+          $rustFlags = @(
+            "--remap-path-prefix=$HOME=/src/runner"
+            "--remap-path-prefix=$($HOME.Replace('\', '/'))=/src/runner"
+            "--remap-path-prefix=$cargoHome=/src/cargo"
+            "--remap-path-prefix=$($cargoHome.Replace('\', '/'))=/src/cargo"
+            "--remap-path-prefix=$env:GITHUB_WORKSPACE=/src/ExeWiz"
+            "--remap-path-prefix=$($env:GITHUB_WORKSPACE.Replace('\', '/'))=/src/ExeWiz"
+          ) | Select-Object -Unique
+          "CARGO_ENCODED_RUSTFLAGS=$($rustFlags -join [char]31)" >> $env:GITHUB_ENV
+
+      - name: Check the native Mac environment
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          EXPECTED_CPU: ${{ matrix.mac_cpu }}
+        run: |
+          test "$(uname -m)" = "$EXPECTED_CPU"
+          test "$(/usr/sbin/sysctl -n sysctl.proc_translated 2>/dev/null || true)" != 1
+          sw_vers
+          xcrun swiftc --version
+
+      - name: Set up Python for the offline manual
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the manual generator's dependency
+        run: python -m pip install markdown-it-py==4.0.0
+
+      - name: Build, test and package the Windows preview
+        if: runner.os == 'Windows'
+        run: ./packaging/preview.ps1 -Manual
+
+      - name: Build, test and package the Linux or Mac preview
+        if: runner.os != 'Windows'
+        shell: bash
+        run: bash packaging/preview.sh
+
+      - name: Verify the extracted kit and write its checksum
+        id: verify
+        env:
+          KIT: ${{ matrix.kit }}
+        run: python scripts/verify_extra_kit.py "$env:KIT"
+        shell: pwsh
+
+      - name: Smoke-test the extracted Mac bundle and CLI
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          ARCHIVE: ${{ steps.verify.outputs.archive }}
+          EXPECTED_CPU: ${{ matrix.mac_cpu }}
+        run: bash packaging/macos/smoke.sh "$ARCHIVE" "$EXPECTED_CPU"
+
+      - name: Upload the verified kit
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ExeWiz-${{ matrix.kit }}
+          path: |
+            ${{ steps.verify.outputs.archive }}
+            dist/ExeWiz-Manual.html
+            dist/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

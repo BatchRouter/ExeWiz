@@ -31,7 +31,7 @@ jobs:
         run: |
           version=$(python -c 'from pathlib import Path; import tomllib; print(tomllib.loads(Path("Cargo.toml").read_text())["package"]["version"])')
           release="https://github.com/${GITHUB_REPOSITORY}/releases/download/v${version}"
-          for asset in "ExeWiz-${version}-windows-x64.zip" "ExeWiz-${version}-linux-x64.tar.gz" ExeWiz-Manual.html SHA256SUMS; do
+          for asset in "ExeWiz-${version}-windows-"{x64,arm64}.zip "ExeWiz-${version}-"{linux,macos}-{x64,arm64}.tar.gz ExeWiz-Manual.html SHA256SUMS; do
             curl --fail --silent --show-error --head --location --retry 3 --max-time 30 "$release/$asset" >/dev/null
           done
 

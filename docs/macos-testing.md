@@ -2,7 +2,7 @@
 
 You can get useful Mac test results from a Windows or Linux computer. Use the local package checker first. Then run the included workflow on hosted Macs. Reserve a short interactive Mac session for Finder, desktop prompts and the actual application.
 
-**Current evidence for 0.4.0** — The Windows and Ubuntu CLIs produced identical reports for a six-build ZipWiz package containing 110 files. Both Mac entries were staged. The 0.2 Mac platform module was type-checked separately for both CPU targets. Recheck the full 0.4 launcher and compression dependencies on native hosts. The workflow and shell scripts were checked locally. A complete native Mac build, Finder launch and signed distribution test are still outstanding.
+**Evidence from 0.4.0** — The Windows and Ubuntu CLIs produced identical reports for a six-build ZipWiz package containing 110 files. Both Mac entries were staged. The 0.2 Mac platform module was type-checked separately for both CPU targets. Recheck the full 0.4 launcher and compression dependencies on native hosts. The workflow and shell scripts were checked locally. At that release, a complete native Mac build, Finder launch and signed distribution test were still outstanding.
 
 ## What each check can prove
 
@@ -55,7 +55,7 @@ The smoke script is for a trusted, locally built kit. It unpacks that archive an
 
 ## Repeat the checks on a Mac
 
-Use a native terminal on a Mac with Apple's Command Line Tools, stable Rust and Git. The bridge targets macOS 13 or later. Start at the root of the source tree. The following example uses the 0.4.0 filenames.
+Use a native terminal on a Mac with Apple's Command Line Tools, stable Rust and Git. The bridge targets macOS 13 or later. Start at the root of the source tree. The following example uses the 0.4.1 filenames.
 
 ```sh
 bash packaging/preview.sh
@@ -64,15 +64,15 @@ bash packaging/preview.sh
 Run **one** of these lines to match the CPU reported by `uname -m`.
 
 ```sh
-bash packaging/macos/smoke.sh dist/ExeWiz-0.4.0-macos-arm64.tar.gz arm64
-bash packaging/macos/smoke.sh dist/ExeWiz-0.4.0-macos-x64.tar.gz x86_64
+bash packaging/macos/smoke.sh dist/ExeWiz-0.4.1-macos-arm64.tar.gz arm64
+bash packaging/macos/smoke.sh dist/ExeWiz-0.4.1-macos-x64.tar.gz x86_64
 ```
 
 If the build script reports an existing archive, move that archive to your evidence folder first. Never overwrite the previous test evidence by accident. For a hosted artifact, unpack the GitHub download, open the directory containing `SHA256SUMS` and run `shasum -a 256 -c SHA256SUMS`. This detects a mismatched archive. Confirm the originating repository, workflow run and commit separately.
 
 ## Check Finder and a real app
 
-Use a fresh test account on each CPU family before release. Keep normal macOS trust controls enabled. The automated test uses an isolated profile. Start a separate interactive session without `EXEWIZ_HOME` for registration. Use a local development build or a properly signed and notarized candidate suitable for the test.
+Interactive Finder review is pending for both preview kits. Use a fresh test account on each CPU family to complete it. Keep normal macOS trust controls enabled. The automated test uses an isolated profile. Start a separate interactive session without `EXEWIZ_HOME` for registration. Use a local development build or a properly signed and notarized candidate suitable for the test.
 
 | Step | Expected result |
 |---|---|

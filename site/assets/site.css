@@ -247,7 +247,7 @@ figcaption {
 
 .download-card {
   display: grid;
-  grid-template-rows: auto 1fr auto auto auto;
+  grid-template-rows: auto 1fr auto auto;
   justify-items: start;
   gap: .75rem;
   align-items: start;
@@ -276,12 +276,20 @@ figcaption {
   width: 100%;
 }
 
-.snippet-label, .version-check {
+.version-check {
   font-size: .88rem;
 }
 
-.download-card .button {
-  margin-block-start: .2rem;
+.download-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+}
+
+@media (min-width: 62rem) {
+  .download-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .resource-list {
