@@ -80,9 +80,13 @@ def build(output):
 
     for number, (path, (page, label)) in enumerate(PAGES.items(), 1):
         source = (ROOT / path).read_text(encoding="utf-8")
+        source = re.sub(r'\A<p align="center"><img [^>\n]+></p>\n', "", source)
         if path == "README.md":
-            # Keep the offline heading self-contained and independent of site assets.
-            source = re.sub(r'^# <img [^>]+> ExeWiz', '# ExeWiz', source)
+            source = re.sub(
+                r'\A<h1 align="center">([^<\n]+)</h1>\n<p align="center">([^<\n]+)</p>',
+                r'# \1\n\n\2',
+                source,
+            )
         tokens = md.parse(source)
         chapter = []
         for i, token in enumerate(tokens):
@@ -140,7 +144,10 @@ def build(output):
 
     version = re.search(r'^version = "([^"]+)"', (ROOT / "Cargo.toml").read_text(encoding="utf-8"), re.M)[1]
     template = (ROOT / "scripts/manual.html").read_text(encoding="utf-8")
-    page = template.replace("@@VERSION@@", escape(version)).replace("@@NAV@@", "\n".join(nav))
+    mark = (ROOT / "site/assets/exewiz.svg").read_text(encoding="utf-8").strip()
+    page = (template.replace("@@VERSION@@", escape(version))
+            .replace("@@MARK@@", f'<span aria-hidden="true">{mark}</span>')
+            .replace("@@NAV@@", "\n".join(nav)))
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(page.replace("@@ARTICLES@@", "\n".join(articles)).encode("utf-8"))
     print(f"Built {output} from {len(PAGES)} guides and {len(EXAMPLES)} examples. Checked {len(links)} local destinations.")

@@ -58,6 +58,8 @@ plutil -lint "$plist"
 [[ "$(read_plist :CFBundleIdentifier)" == com.batchrouter.ExeWiz ]] || fail "Unexpected bundle identifier."
 [[ "$(read_plist :CFBundlePackageType)" == APPL ]] || fail "Missing APPL bundle type."
 [[ "$(read_plist :CFBundleExecutable)" == ExeWiz ]] || fail "Finder entry does not point to the Swift bridge."
+icon=$(read_plist :CFBundleIconFile)
+[[ "$icon" == ExeWiz.icns && -s "$app/Contents/Resources/$icon" ]] || fail "Missing ExeWiz application icon."
 version=$(read_plist :CFBundleShortVersionString)
 [[ -n "$version" ]] || fail "Missing preview bundle version."
 uti=$(read_plist :UTExportedTypeDeclarations:0:UTTypeIdentifier)

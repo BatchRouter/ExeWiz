@@ -2,6 +2,7 @@
 
 import re
 import sys
+import tomllib
 from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
@@ -9,13 +10,18 @@ from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree
 
 
-SITE = Path(__file__).resolve().parents[1] / "site"
+ROOT = Path(__file__).resolve().parents[1]
+SITE = ROOT / "site"
+VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
 PUBLIC_URL = "https://batchrouter.github.io/ExeWiz/"
 SOURCE_URL = "https://github.com/BatchRouter/ExeWiz"
-RELEASE_URL = f"{SOURCE_URL}/releases/download/v0.4.0/"
+RELEASE_URL = f"{SOURCE_URL}/releases/download/v{VERSION}/"
 REQUIRED_LINKS = {
-    f"{RELEASE_URL}ExeWiz-0.4.0-windows-x64.zip",
-    f"{RELEASE_URL}ExeWiz-0.4.0-linux-x64.tar.gz",
+    f"{RELEASE_URL}ExeWiz-{VERSION}-{system}-{arch}.{extension}"
+    for system, extension in (("windows", "zip"), ("linux", "tar.gz"), ("macos", "tar.gz"))
+    for arch in ("x64", "arm64")
+} | {
+    f"{SOURCE_URL}/releases/tag/v{VERSION}",
     f"{RELEASE_URL}SHA256SUMS",
     f"{RELEASE_URL}ExeWiz-Manual.html",
     f"{SOURCE_URL}/blob/main/README.md",

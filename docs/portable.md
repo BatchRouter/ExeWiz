@@ -1,6 +1,6 @@
 # Build once with Lua or WebAssembly
 
-Use one portable entry when your program fits the built-in host. ExeWiz 0.4 runs these commands directly on the recipient's machine. No separate Lua interpreter, Wasm toolchain or development SDK is required. The Windows and Linux x64 previews include the runtimes. Native Mac and ARM launches still need verification.
+Use one portable entry when your program fits the built-in host. ExeWiz 0.4 runs these commands directly on the recipient's machine. No separate Lua interpreter, Wasm toolchain or development SDK is required. The preview kits include the runtimes on Windows and Linux x64 and ARM64, and on Intel and Apple silicon Macs. Interactive Finder launch and file association still need review on both Mac architectures.
 
 | Choose | Best for | Entry |
 |---|---|---|

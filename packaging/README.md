@@ -1,3 +1,5 @@
+<p align="center"><img src="../site/assets/exewiz.svg" width="48" height="48" alt=""></p>
+
 # Build and distribute ExeWiz
 
 This guide is for maintainers building the launcher and terminal tools. For packaging **your own** application, go to [the app authoring guide](../docs/packaging.md). To open an existing package, use the [quick start](../README.md#open-your-first-package).
@@ -8,11 +10,11 @@ Start from the source checkout or extracted source archive. A binary kit already
 
 | Host | Build prerequisites | Package command | Expected artifact |
 |---|---|---|---|
-| Windows | Git, stable Rust, native C++ build tools and Windows SDK for the chosen toolchain, PowerShell and `tar.exe` | `./packaging/preview.ps1` | `dist/ExeWiz-0.4.0-windows-x64.zip` on x64 |
-| Linux | Git, stable Rust, C/C++ toolchain, linker, development headers for the desktop build, Bash and tar | `bash packaging/preview.sh` | `dist/ExeWiz-0.4.0-linux-x64.tar.gz` on x64 |
-| macOS | Git, stable Rust, Apple's Command Line Tools with Swift, macOS SDK and signing tools | `bash packaging/preview.sh` | One `dist/ExeWiz-0.4.0-macos-*.tar.gz` for the current host |
+| Windows | Git, stable Rust, native C++ build tools and Windows SDK for the chosen toolchain, PowerShell and `tar.exe` | `./packaging/preview.ps1` | `dist/ExeWiz-0.4.1-windows-x64.zip` on x64 |
+| Linux | Git, stable Rust, C/C++ toolchain, linker, development headers for the desktop build, Bash and tar | `bash packaging/preview.sh` | `dist/ExeWiz-0.4.1-linux-x64.tar.gz` on x64 |
+| macOS | Git, stable Rust, Apple's Command Line Tools with Swift, macOS SDK and signing tools | `bash packaging/preview.sh` | One `dist/ExeWiz-0.4.1-macos-*.tar.gz` for the current host |
 
-Use a native Rust toolchain for the machine doing the build. Avoid cross-compilation overrides for these scripts. A first build needs access to the locked crates and the pinned [CoreWiz](https://github.com/BatchRouter/CoreWiz) and [ZipWiz](https://github.com/BatchRouter/ZipWiz) sources. Use `cargo build --release --locked` if you only need binaries. For terminal-only development, add `--no-default-features --bin ewiz`. The default executable is the desktop GUI. Run `cargo run --release --locked --bin ewiz -- --help` for the terminal interface.
+Use a native Rust toolchain for the machine doing the build. Avoid cross-compilation overrides for these scripts. A first build needs access to the locked crates and the pinned [CoreWiz](https://github.com/BatchRouter/CoreWiz) and [ZipWiz](https://github.com/BatchRouter/ZipWiz) sources. Use `cargo build --release --locked` if you only need binaries. For terminal-only development, add `--no-default-features --bin ewiz`. The default executable is the desktop GUI. Its Windows executable and macOS app bundle include the ExeWiz icon. Run `cargo run --release --locked --bin ewiz -- --help` for the terminal interface.
 
 Both packaging scripts run the release tests, build and test all four sample packages, and archive the launchers, sample sources, SDK helpers, engine integrations and Markdown guides. They refuse to replace a kit with the same name. Set `EXEWIZ_PREVIEW_DIR` to a separate absolute output directory to keep multiple builds. Keep it outside `examples/Orbit`. The Windows script also accepts `-OutputDirectory`. The Mac script uses the architecture of the native shell. A translated terminal can select the wrong CPU.
 
@@ -64,7 +66,7 @@ Run ExeWiz and use the file integration control. This writes a user launcher und
 
 ## macOS
 
-For a local build on macOS 13 or later, install Apple's Command Line Tools and stable Rust. In the source folder run `bash packaging/preview.sh`. Extract the resulting archive in `dist`, open **ExeWiz.app** and choose **Open package** to try Orbit. The script runs the Rust tests and invokes the bundle script for this Mac. This build path has not yet been tested on a Mac.
+For a local build on macOS 13 or later, install Apple's Command Line Tools and stable Rust. In the source folder run `bash packaging/preview.sh`. Extract the resulting archive in `dist`, open **ExeWiz.app** and choose **Open package** to try Orbit. The script runs the Rust tests and invokes the bundle script for this Mac. Interactive Finder launch and file association still need review on both Mac architectures.
 
 Build ExeWiz and ewiz for each Apple architecture, or use lipo to combine the two GUI binaries before bundling a universal copy. Run the following on a Mac with Apple's Command Line Tools from the source checkout.
 
