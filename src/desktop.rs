@@ -18,7 +18,9 @@ use sha2::{Digest, Sha256};
 use wiz_ui::settings::{SettingsPage, SettingsState, settings_card, settings_view};
 use wiz_ui::{Button, Icon, Product};
 
-const PRODUCT_PALETTE: Product = Product::ZipWiz;
+const PRODUCT: Product = Product::ExeWiz;
+const ICON_SIZE: usize = 64;
+const ICON_PIXELS: &[u8; ICON_SIZE * ICON_SIZE * 4] = include_bytes!("../assets/exewiz.rgba");
 const SETTINGS_PAGES: &[SettingsPage<'_>] = &[SettingsPage {
     id: "opening",
     title: "Opening packages",
@@ -41,14 +43,19 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([740.0, 730.0])
             .with_min_inner_size([490.0, 420.0])
-            .with_drag_and_drop(true),
+            .with_drag_and_drop(true)
+            .with_icon(egui::IconData {
+                rgba: ICON_PIXELS.to_vec(),
+                width: ICON_SIZE as u32,
+                height: ICON_SIZE as u32,
+            }),
         ..Default::default()
     };
     eframe::run_native(
         "ExeWiz",
         options,
         Box::new(move |cc| {
-            wiz_ui::configure_product(&cc.egui_ctx, PRODUCT_PALETTE);
+            wiz_ui::configure_product(&cc.egui_ctx, PRODUCT);
             let mut desktop = Desktop::default();
             if let Some(path) = startup {
                 desktop.open(cc.egui_ctx.clone(), path, true);
@@ -205,7 +212,7 @@ impl Desktop {
             .show_inside(root, |ui| {
                 ui.horizontal_centered(|ui| {
                     let compact = ui.available_width() < 540.0;
-                    wiz_ui::icons::show(ui, Icon::Archive, 24.0, palette.accent);
+                    wiz_ui::mark::show(ui, PRODUCT, 24.0).on_hover_text(PRODUCT.name());
                     if !compact {
                         ui.label(
                             wiz_ui::fonts::weight(ui.ctx(), "ExeWiz", wiz_ui::fonts::BRAND)

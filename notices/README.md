@@ -1,3 +1,5 @@
+<p align="center"><img src="../site/assets/exewiz.svg" width="48" height="48" alt=""></p>
+
 # Third-party notices
 
 The [dependency inventory](dependency-versions.txt) records the versions,
@@ -11,8 +13,8 @@ licenses and attribution found outside the crate license files.
 ## Code and assets
 
 - **CoreWiz Wiz UI** is used at revision
-  [1fc11e43071b637c08893f4deebea396e50a5892](https://github.com/BatchRouter/CoreWiz/tree/1fc11e43071b637c08893f4deebea396e50a5892).
-  Its product marks come from [DesignWiz](https://github.com/BatchRouter/DesignWiz).
+  [644f46b7a3f4a6aa39bbd5dde27a706d24b1649c](https://github.com/BatchRouter/CoreWiz/tree/644f46b7a3f4a6aa39bbd5dde27a706d24b1649c).
+  The ExeWiz mark and the other product marks come from [DesignWiz](https://github.com/BatchRouter/DesignWiz).
   The desktop includes its Inter 4.1 Latin subset under the SIL Open Font
   License 1.1. The license text is recorded under Wiz UI.
 - **egui** supplies Hack, Noto Emoji, Ubuntu Light and an emoji icon font.
