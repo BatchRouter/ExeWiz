@@ -17,8 +17,9 @@ bundle="$output/ExeWiz.app"
 staging=$(mktemp -d "$output/.exewiz-stage.XXXXXXXX")
 trap 'rmdir "$staging" 2>/dev/null || true' EXIT
 stage="$staging/ExeWiz.app"
-mkdir -p "$stage/Contents/MacOS"
+mkdir -p "$stage/Contents/MacOS" "$stage/Contents/Resources"
 install -m 644 "$script_dir/Info.plist" "$stage/Contents/Info.plist"
+install -m 644 "$script_dir/ExeWiz.icns" "$stage/Contents/Resources/ExeWiz.icns"
 install -m 755 "$launcher" "$stage/Contents/MacOS/ExeWiz-ui"
 
 # Match a thin or universal Rust binary with the same supported Swift architectures.

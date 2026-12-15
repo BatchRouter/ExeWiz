@@ -409,7 +409,7 @@ mod tests {
     #[test]
     fn compression_control_starts_off_and_accepts_space() {
         let context = egui::Context::default();
-        wiz_ui::configure_product_local(&context, crate::PRODUCT_PALETTE);
+        wiz_ui::configure_product_local(&context, crate::PRODUCT);
         let mut draft = Packager::default();
         assert!(!draft.zipwiz);
         let mut frame = |events| {
