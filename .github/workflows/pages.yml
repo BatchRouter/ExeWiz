@@ -1,0 +1,58 @@
+name: Product website
+
+on:
+  pull_request:
+    branches: [dev, test, main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: exewiz-pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Check website
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the selected revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check website files and links
+        run: python scripts/check_site.py
+
+      - name: Verify release downloads are public
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        run: |
+          version=$(python -c 'from pathlib import Path; import tomllib; print(tomllib.loads(Path("Cargo.toml").read_text())["package"]["version"])')
+          release="https://github.com/${GITHUB_REPOSITORY}/releases/download/v${version}"
+          for asset in "ExeWiz-${version}-windows-x64.zip" "ExeWiz-${version}-linux-x64.tar.gz" ExeWiz-Manual.html SHA256SUMS; do
+            curl --fail --silent --show-error --head --location --retry 3 --max-time 30 "$release/$asset" >/dev/null
+          done
+
+      - name: Upload website files
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site/
+
+  deploy:
+    name: Deploy website
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

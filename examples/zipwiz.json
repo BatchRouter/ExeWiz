@@ -1,0 +1,38 @@
+{
+  "id": "com.batchrouter.zipwiz",
+  "name": "ZipWiz",
+  "version": "0.3.6",
+  "mode": "install",
+  "sources": [
+    {
+      "target": "windows-x64",
+      "root": "windows-x64",
+      "entry": "zipwiz-desktop.exe"
+    },
+    {
+      "target": "windows-arm64",
+      "root": "windows-arm64",
+      "entry": "zipwiz-desktop.exe"
+    },
+    {
+      "target": "linux-x64",
+      "root": "linux-x64",
+      "entry": "zipwiz-desktop"
+    },
+    {
+      "target": "linux-arm64",
+      "root": "linux-arm64",
+      "entry": "zipwiz-desktop"
+    },
+    {
+      "target": "macos-x64",
+      "root": "macos-x64",
+      "entry": "ZipWiz.app"
+    },
+    {
+      "target": "macos-arm64",
+      "root": "macos-arm64",
+      "entry": "ZipWiz.app"
+    }
+  ]
+}

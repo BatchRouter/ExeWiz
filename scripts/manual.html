@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>ExeWiz · Handbook @@VERSION@@</title>
+<style>
+:root{--ink:#172a38;--muted:#526678;--accent:#075ea9;--line:#d6e0e7;--paper:#fff;--soft:#f4f8fc;--chosen:#dcedfd;--chip:#eff4f9}
+@media(prefers-color-scheme:dark){:root{--ink:#e0eaf4;--muted:#a9bdd1;--accent:#89c9ff;--line:#2c4256;--paper:#101a24;--soft:#162434;--chosen:#203f58;--chip:#233446}}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.65 "Segoe UI",system-ui,sans-serif}
+.layout{display:grid;grid-template-columns:282px minmax(0,1fr);max-width:1370px;margin:auto}
+aside{position:sticky;top:0;height:100vh;overflow:auto;background:var(--soft);border-inline:1px solid var(--line);padding:30px 18px}
+.brand{font-size:23px;font-weight:700;display:flex;align-items:center;gap:12px;line-height:1.15;padding-left:9px}
+.brand small{display:block;color:var(--muted);font-size:12px;font-weight:500;line-height:2}
+.brand svg{height:36px;width:36px;color:var(--accent)}
+input{padding:10px 12px;border:1px solid var(--line);background:var(--paper);border-radius:8px;font:inherit;width:100%;margin:24px 0 12px;font-size:14px;color:var(--ink)}
+a{color:var(--accent);text-underline-offset:.18em}
+a:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+nav a{display:block;color:var(--ink);text-decoration:none;font-weight:600;line-height:1.35;padding:10px;font-size:14px;border-radius:6px;margin:2px 0}
+nav a span{display:inline-block;font-family:monospace;font-size:12px;font-weight:400;margin-right:12px;color:var(--muted)}
+nav a:hover,nav a.active{background:var(--chosen);color:var(--accent)}
+nav .topic{font-size:13px;font-weight:400;padding:6px 6px 6px 37px;color:var(--muted)}
+nav a[hidden],.topic:not(.match){display:none}
+aside p{font-size:13px;padding:0 10px;color:var(--muted)}
+main{margin:0 auto;min-width:0;width:100%;max-width:925px;padding:0 clamp(20px,4vw,70px) 55px;overflow-wrap:anywhere}
+article{border-bottom:1px solid var(--line);padding:44px 0}
+.section{font-size:12px;color:var(--accent);font-weight:700;letter-spacing:.11em;text-transform:uppercase}
+h1,h2,h3{line-height:1.2;letter-spacing:-.025em;scroll-margin-top:24px}
+h1{font-size:clamp(34px,4vw,46px);margin:12px 0 24px}
+h2{font-size:26px;margin:44px 0 16px}
+h3{font-size:20px;margin-top:30px}
+h1+p{font-size:18px}
+li{margin:8px 0} ul,ol{padding-left:26px}
+li::marker{font-weight:650;color:var(--accent)}
+table{font-size:15px;line-height:1.55;border-collapse:collapse;width:100%;margin:18px 0 26px}
+td,th{text-align:left;padding:11px 14px;vertical-align:top;border-bottom:1px solid var(--line)}
+th{font-size:13px;background:var(--soft);color:var(--muted)}
+td:first-child{width:32%}
+tr:hover td{background:var(--soft)}
+code{font: .91em/1.6 ui-monospace,Consolas,monospace;background:var(--chip);padding:.13em .28em;border-radius:4px}
+pre{background:#122335;color:#e6f4ff;padding:18px 20px;overflow:auto;border-radius:9px;font-size:15px;margin-block:18px}
+pre code{padding:0;background:none}
+summary{cursor:pointer;color:var(--accent)}
+.back{display:inline-block;font-size:14px;margin-top:20px}
+@media(max-width:800px){.layout{display:block}aside{height:auto;max-height:none;position:static;padding:16px 18px}aside p{display:none}
+.brand{font-size:20px;padding:0}input{margin:12px 0 6px}nav{display:grid;grid-template-columns:1fr 1fr;gap:1px}nav a{padding:5px;font-size:13px}nav a span{display:none}nav .topic{padding:5px}article{padding:24px 0}h2{font-size:23px}td,th{padding:8px 6px}table{font-size:14px}td:first-child{width:36%}pre{padding:14px}}
+@media print{aside,.back,input{display:none}.layout{display:block}article{break-before:page;border:0;padding:0}article:first-child{break-before:auto}h1,h2,h3,tr{break-inside:avoid}h1,h2,h3{break-after:avoid}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:none;color:black;border:1px solid #bbb}main{max-width:none;padding:0}}
+</style>
+<body id="top">
+<div class="layout">
+<aside>
+<div class="brand">
+<svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M3 5h26v6H3zM5 11h22v16H5zM12 16h8"/></svg>
+<div>ExeWiz<small>Handbook · @@VERSION@@</small></div>
+</div>
+<input type="search" placeholder="Find a topic" aria-label="Filter chapter and section titles" id="filter">
+<nav aria-label="Chapters">@@NAV@@</nav>
+<p id="empty" role="status" hidden>No matching headings. Try a shorter search.</p>
+<p>Use Ctrl+F or ⌘F to search the full text. This handbook works offline.</p>
+</aside>
+<main>@@ARTICLES@@</main>
+</div>
+<script>
+const input=document.getElementById('filter')
+const links=Array.from(document.querySelectorAll('nav a'))
+function filter(){
+  const q=input.value.trim().toLowerCase()
+  let count=0
+  for(const a of links){
+    const show=q ? a.textContent.toLowerCase().includes(q) : !a.classList.contains('topic')
+    a.hidden=!show
+    a.classList.toggle('match',show)
+    if(show)count++
+  }
+  document.getElementById('empty').hidden=count>0
+}
+input.addEventListener('input',filter)
+input.addEventListener('keydown',e=>{
+  if(e.key==='Enter')links.find(a=>!a.hidden)?.click()
+  if(e.key==='Escape'){input.value='';filter()}
+})
+function current(){
+  const entries=Array.from(document.querySelectorAll('article h1'))
+  const chapter=entries.filter(a=>a.getBoundingClientRect().top<=100).pop() || entries[0]
+  for(const a of links){
+    const selected=a.hash==='#'+chapter.id
+    a.classList.toggle('active',selected)
+    if(selected)a.setAttribute('aria-current','location')
+    else a.removeAttribute('aria-current')
+  }
+}
+addEventListener('scroll',current,{passive:true})
+filter()
+current()
+</script>
+</body>
+</html>

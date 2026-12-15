@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest a change to the launcher, packager or developer tools.
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Include the platform, language or engine if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: improvement
+    attributes:
+      label: What would make that easier?
+    validations:
+      required: true
