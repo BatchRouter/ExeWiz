@@ -1,0 +1,38 @@
+{
+  "id": "org.exewiz.hellowiz",
+  "name": "HelloWiz",
+  "version": "1.0.0",
+  "mode": "run",
+  "sources": [
+    {
+      "target": "windows-x64",
+      "root": "../../dist/dotnet-demo/windows-x64",
+      "entry": "HelloWiz.exe"
+    },
+    {
+      "target": "windows-arm64",
+      "root": "../../dist/dotnet-demo/windows-arm64",
+      "entry": "HelloWiz.exe"
+    },
+    {
+      "target": "linux-x64",
+      "root": "../../dist/dotnet-demo/linux-x64",
+      "entry": "HelloWiz"
+    },
+    {
+      "target": "linux-arm64",
+      "root": "../../dist/dotnet-demo/linux-arm64",
+      "entry": "HelloWiz"
+    },
+    {
+      "target": "macos-x64",
+      "root": "../../dist/dotnet-demo/macos-x64",
+      "entry": "HelloWiz.app"
+    },
+    {
+      "target": "macos-arm64",
+      "root": "../../dist/dotnet-demo/macos-arm64",
+      "entry": "HelloWiz.app"
+    }
+  ]
+}

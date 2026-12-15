@@ -1,0 +1,16 @@
+/target/
+/dist/
+*.ewiz
+*.ewiz-key
+*.ewz
+*.ewz-key
+*.ewiz-seed
+*.ewz-seed
+/.fleet/
+.env
+.env.*
+*.tmp
+.DS_Store
+/fixture/
+/.venv-docs/
+__pycache__/
