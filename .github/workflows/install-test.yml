@@ -1,0 +1,56 @@
+name: Test the one-line installers
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unix:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Ubuntu x64 (.deb), runner: ubuntu-24.04 }
+          - { name: Ubuntu ARM64 (.deb), runner: ubuntu-24.04-arm }
+          - { name: Fedora x64 (.rpm), runner: ubuntu-24.04, container: "fedora:41" }
+          - { name: macOS Apple silicon, runner: macos-26 }
+          - { name: macOS Intel, runner: macos-26-intel }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run install.sh
+        run: sh install.sh
+      - name: Check ewiz works
+        run: |
+          PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
+          ewiz --version
+
+  windows:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows x64, runner: windows-latest }
+          - { name: Windows ARM64, runner: windows-11-arm }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run install.ps1 the way users do (Windows PowerShell 5.1)
+        shell: powershell
+        run: Get-Content -Raw install.ps1 | Invoke-Expression; ewiz --version; if ($LASTEXITCODE) { exit 1 }
+      - name: Check file association
+        shell: pwsh
+        run: |
+          $cmd = (Get-ItemProperty 'HKCU:\Software\Classes\BatchRouter.ExeWiz.Package\shell\open\command').'(default)'
+          if ($cmd -notmatch 'ExeWiz.exe') { throw "No .ewz association: $cmd" }
