@@ -37,7 +37,11 @@ The sources for the measured findings (speed, languages, graphics, signing) are 
 
 ## Still to check
 
-- Whether a signed, hardened ExeWiz needs Apple's JIT entitlement to run code it compiles on the machine.
+- Whether Wasmtime's `MAP_JIT` fix lands, so ExeWiz can use Apple's narrower `allow-jit` entitlement.
+- How a notarized, non-sandboxed ExeWiz behaves on macOS 26 when Wasmtime switches pages between writable and executable.
+- Whether SELinux's `execmod` check affects Wasmtime's file-backed code mappings on Fedora.
+- The size of a Rust-embedded Wasmtime with Cranelift included.
+- Primary sources for the PNaCl blog post, the FatELF kernel and glibc threads, and Java's JEP 289 and 398.
 - Whether an ExeWiz signature covers code it compiles at run time on Windows (SmartScreen, Smart App Control).
 - Whether Kotlin's `wasmWasi` target uses Wasm GC; the state of .NET's `wasi-experimental` workload.
 - A published comparison of a shipped game's Wasm build against its native build (none found).
