@@ -2,31 +2,31 @@
 <h1 align="center">ExeWiz</h1>
 <p align="center">Open, install and build portable .ewz applications and games.</p>
 
-**One file to play a game, run an app or keep an installed copy.** ExeWiz combines your existing desktop builds, runs portable Lua and WebAssembly commands, or opens a browser game from one `.ewz` file. Recipients use an ExeWiz launcher for their operating system. Authors keep their own interface, engine and build tools.
+**One file to play a game, run an app or keep an installed copy.** ExeWiz combines your existing desktop builds, runs portable Lua and WebAssembly commands, or opens a browser game from one `.ewz` file. Recipients install ExeWiz once, then double-click an `.ewz` file to run it like any program. Authors keep their own interface, engine and build tools.
 
-**[Download the 0.5.0 developer preview](https://github.com/BatchRouter/ExeWiz/releases/tag/v0.5.0)** · [Website](https://batchrouter.github.io/ExeWiz/) · [BatchRouter](https://batchrouter.com)
+**[Download the 0.5.1 developer preview](https://github.com/BatchRouter/ExeWiz/releases/tag/v0.5.1)** · [Website](https://batchrouter.github.io/ExeWiz/) · [BatchRouter](https://batchrouter.com)
 
 ## Install
 
-Choose the kit for your computer. Each download contains the desktop launcher, the terminal builder, four examples and the offline handbook. You can try it without administrator rights or a background service. Windows and Linux preview binaries are unsigned. The macOS apps are ad-hoc signed, and Gatekeeper may block the downloads. Interactive Finder launch and file association still need review on both Mac architectures. Check the [release checksums](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.0/SHA256SUMS) before opening any kit and keep your system's security checks enabled.
+Choose the kit for your computer. Each download contains the desktop launcher, the terminal builder, four examples and the offline handbook. You can try it without administrator rights or a background service. Windows and Linux preview binaries are unsigned. The macOS apps are ad-hoc signed, and Gatekeeper may block the downloads. Interactive Finder launch and file association still need review on both Mac architectures. Check the [release checksums](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/SHA256SUMS) before opening any kit and keep your system's security checks enabled.
 
 | Operating system | Preview downloads |
 |---|---|
-| Windows | [x64 ZIP](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.0/ExeWiz-0.5.0-windows-x64.zip) · [ARM64 ZIP](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.0/ExeWiz-0.5.0-windows-arm64.zip) |
-| Linux | [x64 tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.0/ExeWiz-0.5.0-linux-x64.tar.gz) · [ARM64 tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.0/ExeWiz-0.5.0-linux-arm64.tar.gz) |
-| macOS 13 or later | [Intel tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.0/ExeWiz-0.5.0-macos-x64.tar.gz) · [Apple silicon tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.0/ExeWiz-0.5.0-macos-arm64.tar.gz) |
+| Windows | [x64 ZIP](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-windows-x64.zip) · [ARM64 ZIP](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-windows-arm64.zip) |
+| Linux | [x64 tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-linux-x64.tar.gz) · [ARM64 tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-linux-arm64.tar.gz) |
+| macOS 13 or later | [Intel tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-macos-x64.tar.gz) · [Apple silicon tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-macos-arm64.tar.gz) |
 
 **Windows**. Open PowerShell in your download folder. Substitute your archive name in the commands if you downloaded the ARM64 kit. Compare the hash with its entry in `SHA256SUMS`.
 
 ```powershell
-Get-FileHash .\ExeWiz-0.5.0-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\ExeWiz-0.5.1-windows-x64.zip -Algorithm SHA256
 ```
 
 Extract the ZIP to a new folder and launch the desktop app.
 
 ```powershell
-Expand-Archive .\ExeWiz-0.5.0-windows-x64.zip -DestinationPath .\ExeWiz-0.5.0
-Set-Location .\ExeWiz-0.5.0
+Expand-Archive .\ExeWiz-0.5.1-windows-x64.zip -DestinationPath .\ExeWiz-0.5.1
+Set-Location .\ExeWiz-0.5.1
 .\ewiz.exe --version
 .\ExeWiz.exe
 ```
@@ -34,21 +34,21 @@ Set-Location .\ExeWiz-0.5.0
 **Linux**. In Bash, download the tarball and `SHA256SUMS` to the same folder. Substitute your archive name in the commands if you downloaded the ARM64 kit. The desktop launcher requires a graphical session.
 
 ```sh
-grep -F '  ExeWiz-0.5.0-linux-x64.tar.gz' SHA256SUMS | sha256sum --check - &&
-  mkdir ExeWiz-0.5.0 &&
-  tar -xzf ExeWiz-0.5.0-linux-x64.tar.gz -C ExeWiz-0.5.0 &&
-  cd ExeWiz-0.5.0 &&
+grep -F '  ExeWiz-0.5.1-linux-x64.tar.gz' SHA256SUMS | sha256sum --check - &&
+  mkdir ExeWiz-0.5.1 &&
+  tar -xzf ExeWiz-0.5.1-linux-x64.tar.gz -C ExeWiz-0.5.1 &&
+  cd ExeWiz-0.5.1 &&
   ./ewiz --version &&
   ./ExeWiz
 ```
 
 **macOS**. In Terminal, run `shasum -a 256` with your downloaded tarball and compare the result with `SHA256SUMS`. Extract the tarball to a writable folder and open `ExeWiz.app` from that folder. The terminal builder is `./ewiz`. See the [macOS testing guide](docs/macos-testing.md) for what the preview checks cover.
 
-Select **Open package** and open `Orbit.ewz` to play. Choose **Enable double-click** if you want to register this version for your account. For the interactive terminal builder, run `./ewiz tui` in the extracted folder.
+The kits leave file associations alone. Open `ExeWiz` with no file and choose **Enable double-click** to register this copy for your account, or use the installer from the release page, which does that for you. Then double-click `Orbit.ewz` to play. For the interactive terminal builder, run `./ewiz tui` in the extracted folder.
 
 ## Build your first portable app
 
-To try the included demos without compiling, use **Open package** and select `VisitCounter.ewz` (Lua), `HelloWasi.ewz` (WebAssembly), or `Orbit.ewz` (browser game). The command demos show text inside ExeWiz. You can also use `./ewiz run VisitCounter.ewz` from the extracted kit.
+To try the included demos without compiling, double-click `VisitCounter.ewz` (Lua), `HelloWasi.ewz` (WebAssembly), or `Orbit.ewz` (browser game). The command demos show their output in a small ExeWiz message. You can also use `./ewiz run VisitCounter.ewz` from the extracted kit.
 
 Open a terminal in an extracted kit and run the following. On Windows you can use `./ewiz.exe`. The built-in Lua example needs no separate compiler. Use new names if you have tried the example before.
 
@@ -93,32 +93,34 @@ If your kit includes `ExeWiz-Manual.html`, open it in a browser to read the enti
 
 If you have the **preview kit**, extract the entire archive into a writable folder. Keep the two executables, sample files, guides and `examples` directory together. If you have the **source code**, [build the tools](#build-from-source) first. A source checkout contains the game source and recipes. The finished sample packages come in the kits.
 
-| Preview kits | Desktop launcher | Terminal tool |
+| Preview kits | Runner and package tools | Terminal tool |
 |---|---|---|
 | Windows x64 and ARM64 | `ExeWiz.exe` | `ewiz.exe` |
 | Linux x64 and ARM64 | `ExeWiz` | `ewiz` |
 | macOS Intel and Apple silicon | `ExeWiz.app` | `ewiz` |
 
-### Try Orbit without installing it
+### Run Orbit
 
-1. Open the **desktop launcher** and choose **Open package**. Select `Orbit.ewz` from the extracted kit. You can also drop a single package on the window.
-2. Check the displayed name, version and selected build. Expand **Details** to see the file path, app ID, digest and, for signed packages, the signing key and fingerprint.
-3. Choose **Play**. Orbit opens in the default HTML application, normally your browser. Select **Start game**. Use **1**, **2** and **3** or the on-screen buttons to switch tracks and catch the signals. The round ends after three misses.
+1. Double-click `Orbit.ewz`. ExeWiz checks the archive, every file hash and, for signed packages, the signature. A damaged or tampered file stops here with an error message.
+2. The first time, a small dialog names the package and says whether it is signed and what it will do. Choose **Yes** to run it. ExeWiz remembers that answer for this exact file, so later double-clicks open the game straight away.
+3. Orbit opens in the default HTML application, normally your browser. Select **Start game**. Use **1**, **2** and **3** or the on-screen buttons to switch tracks and catch the signals. The round ends after three misses.
 4. Close the game. ExeWiz keeps a verified working copy for reuse. The original package stays where you put it.
+
+ExeWiz shows no window of its own when it runs a package. Opening ExeWiz without a file shows the package tools instead.
 
 Orbit is an unsigned local example. You can review its [single HTML file](examples/Orbit/index.html) and [recipe](examples/orbit.json) before opening it. For software from other people, check the source independently. A passing package test establishes integrity and extractability. It cannot establish that the code is safe. Native programs run with your account's permissions. Browser apps may access the network.
 
 ### Make double-click work
 
-Choose **Enable double-click** from the launcher's welcome screen or **Settings**. This registers the launcher for the current account. If the OS asks which application to use, choose ExeWiz. No persistent service is needed. Use **Settings → Remove association** to disconnect the handler. Existing installations are retained.
+The Windows, macOS and Linux installers register `.ewz` and `.ewiz` for you. With a ZIP or tarball kit, open ExeWiz without a file and choose **Enable double-click** on the **Make** page or in **Settings**. This registers ExeWiz for the current account. If the OS asks which application to use, choose ExeWiz. No persistent service is needed. Use **Settings → Remove association** to disconnect the handler. Existing installations are retained.
 
-The preferred extension is `.ewz`. Earlier `.ewiz` files use exactly the same format. If you already registered the 0.1.0 launcher, open the new launcher and enable double-click again to register both extensions. No repacking is required.
+The preferred extension is `.ewz`. Earlier `.ewiz` files use exactly the same format. If you already registered the 0.1.0 launcher, open the new ExeWiz and enable double-click again to register both extensions. No repacking is required.
 
-On a first open, review the package. Tick **Remember permission for this package** only if you trust it and want future double-clicks to go straight to the app. Approval is tied to the path and exact package bytes. Moving, renaming or independently replacing a file can trigger another review. To change the decision, open it from **Open package**, adjust the checkbox and choose **Save preferences**.
+On a first open, ExeWiz asks once before running the package. Answer **Yes** only if you trust where it came from. Approval is tied to the path and exact package bytes. Moving, renaming or independently replacing a file asks again. To withdraw approval or turn on signed updates, run `ewiz forget <file>` or open ExeWiz, choose **Open package**, change the settings and choose **Save preferences**. On Windows and Linux, `ExeWiz --manage <file>` opens that review screen directly. On macOS, use **Open package**: the app bundle passes only the package path through to ExeWiz.
 
 ### Keep an installed copy
 
-Open `Orbit-Setup.ewz` and choose **Install**. The two samples contain the same game and share the ID `org.exewiz.orbit`. Use one as your managed installation. Their default actions differ.
+Most packages need no installation: double-clicking runs them. To keep a managed copy with a menu shortcut, open ExeWiz, choose **Open package**, select `Orbit-Setup.ewz` and choose **Install**. The two samples contain the same game and share the ID `org.exewiz.orbit`. A package built in install mode, such as `Orbit-Setup.ewz` or a vendor's `*-Setup.ewz`, also runs directly on a double-click: its own setup program starts after the same one-time question.
 
 | Action | What changes |
 |---|---|

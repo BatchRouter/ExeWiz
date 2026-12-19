@@ -5,6 +5,8 @@
 mod job;
 #[path = "desktop/packager.rs"]
 mod packager;
+#[path = "desktop/runner.rs"]
+mod runner;
 
 use std::path::PathBuf;
 
@@ -33,12 +35,47 @@ const SETTINGS_PAGES: &[SettingsPage<'_>] = &[SettingsPage {
     ],
 }];
 
+/// Starter commands shown on the Make page, in the order an author runs them.
+const STARTER_COMMANDS: &str = "ewiz new MyApp --language web
+ewiz doctor MyApp
+ewiz build MyApp --universal -o MyApp.ewz --test
+ewiz quick ./my-web-game --name \"My Game\" -o MyGame.ewz --test";
+
+const DOCS: &[(&str, &str)] = &[
+    (
+        "Packaging guide",
+        "https://github.com/BatchRouter/ExeWiz/blob/main/docs/packaging.md",
+    ),
+    (
+        "Build adapters",
+        "https://github.com/BatchRouter/ExeWiz/blob/main/docs/build.md",
+    ),
+    (
+        "Terminal reference",
+        "https://github.com/BatchRouter/ExeWiz/blob/main/TERMINAL.md",
+    ),
+    (
+        "Lua and WebAssembly",
+        "https://github.com/BatchRouter/ExeWiz/blob/main/docs/portable.md",
+    ),
+    (
+        "Optional SDK",
+        "https://github.com/BatchRouter/ExeWiz/blob/main/docs/sdk.md",
+    ),
+];
+
 fn main() -> eframe::Result {
     exewiz::worker_entry();
-    let startup = std::env::args_os()
-        .skip(1)
-        .map(PathBuf::from)
-        .find(|path| is_package(path));
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    // `--manage` keeps the review window for authors and for changing a
+    // package's preferences. Everything else that names a package runs it.
+    let manage = args.first().is_some_and(|arg| arg == "--manage");
+    let startup = args.iter().map(PathBuf::from).find(|path| is_package(path));
+    if let Some(path) = startup.as_deref()
+        && !manage
+    {
+        std::process::exit(runner::open(path));
+    }
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([740.0, 730.0])
@@ -58,14 +95,13 @@ fn main() -> eframe::Result {
             wiz_ui::configure_product(&cc.egui_ctx, PRODUCT);
             let mut desktop = Desktop::default();
             if let Some(path) = startup {
-                desktop.open(cc.egui_ctx.clone(), path, true);
+                // Review only: an approved package must not start and close the window.
+                desktop.open(cc.egui_ctx.clone(), path, false);
             } else if std::env::args_os()
                 .nth(1)
                 .is_some_and(|arg| arg == "--pack")
             {
                 desktop.page = Page::Pack;
-            } else {
-                desktop.load_library(cc.egui_ctx.clone());
             }
             Ok(Box::new(desktop))
         }),
@@ -75,6 +111,7 @@ fn main() -> eframe::Result {
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 enum Page {
     #[default]
+    Make,
     Library,
     Review,
     Pack,
@@ -224,15 +261,11 @@ impl Desktop {
                     ui.add_space(5.0);
                     ui.add_enabled_ui(self.job.is_none(), |ui| {
                         if ui
-                            .add(Button::tab(
-                                self.page == Page::Library,
-                                Icon::Application,
-                                "Library",
-                            ))
+                            .add(Button::tab(self.page == Page::Make, Icon::Create, "Make"))
                             .clicked()
                         {
-                            self.page = Page::Library;
-                            self.load_library(ui.ctx().clone());
+                            self.page = Page::Make;
+                            self.notice = None;
                         }
                         if ui
                             .add(Button::tab(self.page == Page::Pack, Icon::Archive, "Pack"))
@@ -249,6 +282,19 @@ impl Desktop {
                             self.page = Page::Doctor;
                             self.notice = None;
                         }
+                        let library =
+                            Button::tab(self.page == Page::Library, Icon::Application, "Library");
+                        if ui
+                            .add(if compact {
+                                library.icon_only()
+                            } else {
+                                library
+                            })
+                            .clicked()
+                        {
+                            self.page = Page::Library;
+                            self.load_library(ui.ctx().clone());
+                        }
                         ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
                             let mut settings = Button::quiet(Icon::Settings, "Settings");
                             if compact {
@@ -258,8 +304,10 @@ impl Desktop {
                                 self.page = Page::Settings;
                                 self.notice = None;
                             }
+                            let open = Button::secondary(Icon::Open, "Open package");
                             if ui
-                                .add(Button::secondary(Icon::Open, "Open package"))
+                                .add(if compact { open.icon_only() } else { open })
+                                .on_hover_text("Review, test or install a package")
                                 .clicked()
                             {
                                 self.open_picker(ui.ctx().clone(), window);
@@ -270,58 +318,104 @@ impl Desktop {
             });
     }
 
+    /// The no-file start page. Running packages needs no window, so this page
+    /// is for people making them.
+    fn make(&mut self, ui: &mut Ui) {
+        heading(
+            ui,
+            "Make an .ewz package",
+            "Double-clicking an .ewz file runs it. This window is for building, checking and testing packages.",
+        );
+        settings_card(
+            ui,
+            "Pack existing builds",
+            Some(
+                "Turn a web game, or your Windows, Linux and Mac builds, into one file. Sign it and try ZipWiz compression.",
+            ),
+            |ui| {
+                if ui
+                    .add(Button::primary(Icon::Archive, "Start packing"))
+                    .clicked()
+                {
+                    self.page = Page::Pack;
+                    self.notice = None;
+                }
+            },
+        );
+        ui.add_space(12.0);
+        settings_card(
+            ui,
+            "Check a project first",
+            Some("The doctor reads a folder, recipe or package without running anything."),
+            |ui| {
+                if ui
+                    .add(Button::secondary(Icon::Test, "Open the doctor"))
+                    .clicked()
+                {
+                    self.page = Page::Doctor;
+                    self.notice = None;
+                }
+            },
+        );
+        ui.add_space(12.0);
+        settings_card(
+            ui,
+            "Build from the terminal",
+            Some(
+                "Create a starter project, check it, then build and test a package. `ewiz tui` opens the keyboard builder.",
+            ),
+            |ui| {
+                code_value(ui, STARTER_COMMANDS);
+                if ui.add(Button::quiet(Icon::Copy, "Copy commands")).clicked() {
+                    ui.ctx().copy_text(STARTER_COMMANDS.to_owned());
+                }
+            },
+        );
+        ui.add_space(12.0);
+        settings_card(ui, "Documentation", None, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                for (label, url) in DOCS {
+                    ui.hyperlink_to(*label, *url);
+                }
+            });
+        });
+        ui.add_space(12.0);
+        settings_card(
+            ui,
+            "Run packages with a double-click",
+            Some(
+                "The installer sets this up. If you use the ZIP or tarball kit, register this copy of ExeWiz for your account.",
+            ),
+            |ui| {
+                if ui
+                    .add(Button::secondary(Icon::Link, "Enable double-click"))
+                    .clicked()
+                {
+                    self.begin(ui.ctx().clone(), Action::Register);
+                }
+            },
+        );
+    }
+
     fn library(&mut self, ui: &mut Ui, window: &eframe::Frame) {
         heading(
             ui,
             "Your library",
-            "Open a package to play immediately or add it to your library.",
+            "Installed copies. Each one also has a menu shortcut that runs it directly.",
         );
         if self.apps.is_empty() {
             settings_card(
                 ui,
-                "Open your first app",
+                "Nothing installed",
                 Some(
-                    "Drop an .ewz or .ewiz file here or choose one from your computer. Review it before it runs.",
+                    "Open a package and choose Install to keep a copy here. Most packages need no install: double-click them to run.",
                 ),
                 |ui| {
                     if ui
-                        .add(Button::primary(Icon::Open, "Open package"))
+                        .add(Button::secondary(Icon::Open, "Open package"))
                         .clicked()
                     {
                         self.open_picker(ui.ctx().clone(), window);
-                    }
-                },
-            );
-            ui.add_space(12.0);
-            settings_card(
-                ui,
-                "Create a package",
-                Some(
-                    "Turn a web game or your existing Windows, Linux and Mac builds into one file.",
-                ),
-                |ui| {
-                    if ui
-                        .add(Button::secondary(Icon::Archive, "Start packing"))
-                        .clicked()
-                    {
-                        self.page = Page::Pack;
-                        self.notice = None;
-                    }
-                },
-            );
-            ui.add_space(12.0);
-            settings_card(
-                ui,
-                "Open packages with a double-click",
-                Some(
-                    "Install the launcher for this account and register .ewz and .ewiz files. You can remove the associations in Settings.",
-                ),
-                |ui| {
-                    if ui
-                        .add(Button::secondary(Icon::Link, "Enable double-click"))
-                        .clicked()
-                    {
-                        self.begin(ui.ctx().clone(), Action::Register);
                     }
                 },
             );
@@ -724,6 +818,7 @@ impl eframe::App for Desktop {
                         .show(ui, |ui| {
                             ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
                             ui.add_enabled_ui(self.job.is_none(), |ui| match self.page {
+                                Page::Make => self.make(ui),
                                 Page::Library => self.library(ui, window),
                                 Page::Review => self.review(ui),
                                 Page::Pack => self.packager.ui(ui, window),

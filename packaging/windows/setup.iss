@@ -41,7 +41,7 @@ CloseApplications=yes
 
 [Tasks]
 Name: desktopicon; Description: "Create a desktop shortcut"; Flags: unchecked
-Name: associate; Description: "Open .ewz and .ewiz packages with ExeWiz"
+Name: associate; Description: "Run .ewz and .ewiz packages with a double-click"
 Name: addtopath; Description: "Add the ewiz command to PATH"
 
 [Files]
@@ -61,14 +61,14 @@ Root: HKCU; Subkey: "Software\Classes\.ewiz"; ValueType: string; ValueData: "{#P
 Root: HKCU; Subkey: "Software\Classes\.ewz\OpenWithProgids"; ValueType: string; ValueName: "{#ProgId}"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associate
 Root: HKCU; Subkey: "Software\Classes\.ewiz\OpenWithProgids"; ValueType: string; ValueName: "{#ProgId}"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associate
 Root: HKCU; Subkey: "{#Capabilities}"; ValueType: string; ValueName: "ApplicationName"; ValueData: "ExeWiz"; Flags: uninsdeletekey; Tasks: associate
-Root: HKCU; Subkey: "{#Capabilities}"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Open and manage .ewz and .ewiz packages"; Tasks: associate
+Root: HKCU; Subkey: "{#Capabilities}"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Run .ewz and .ewiz apps"; Tasks: associate
 Root: HKCU; Subkey: "{#Capabilities}\FileAssociations"; ValueType: string; ValueName: ".ewz"; ValueData: "{#ProgId}"; Tasks: associate
 Root: HKCU; Subkey: "{#Capabilities}\FileAssociations"; ValueType: string; ValueName: ".ewiz"; ValueData: "{#ProgId}"; Tasks: associate
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "ExeWiz"; ValueData: "{#Capabilities}"; Flags: uninsdeletevalue; Tasks: associate
 Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Check: NeedsPath; Tasks: addtopath
 
 [Run]
-Filename: "{app}\ExeWiz.exe"; Description: "Open ExeWiz"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\ExeWiz.exe"; Description: "Open the ExeWiz package tools"; Flags: nowait postinstall skipifsilent unchecked
 
 [Code]
 function NoOtherDefault(Suffix: String): Boolean;

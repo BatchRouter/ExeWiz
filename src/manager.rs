@@ -563,6 +563,19 @@ pub fn play_tested(app: &App) -> Result<String> {
 }
 
 fn launch_version(app: &App, preferences: Option<(bool, bool)>) -> Result<String> {
+    let (info, note, output) = launch_parts(app, preferences)?;
+    Ok(format!(
+        "Opened {} {}.{note}{output}",
+        info.name, info.version
+    ))
+}
+
+/// Launch and return the version that ran, any note for the person and the
+/// output of a portable program, unformatted.
+pub(crate) fn launch_parts(
+    app: &App,
+    preferences: Option<(bool, bool)>,
+) -> Result<(Info, String, String)> {
     let guard = lock()?;
     unchanged(app)?;
     let (remember, updates) = preferences.unwrap_or_default();
@@ -585,8 +598,5 @@ fn launch_version(app: &App, preferences: Option<(bool, bool)>) -> Result<String
     }
     drop(guard);
     let output = crate::runtime::launch(&info, &entry)?;
-    Ok(format!(
-        "Opened {} {}.{note}{output}",
-        info.name, info.version
-    ))
+    Ok((info, note, output))
 }

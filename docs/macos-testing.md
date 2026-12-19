@@ -64,8 +64,8 @@ bash packaging/preview.sh
 Run **one** of these lines to match the CPU reported by `uname -m`.
 
 ```sh
-bash packaging/macos/smoke.sh dist/ExeWiz-0.5.0-macos-arm64.tar.gz arm64
-bash packaging/macos/smoke.sh dist/ExeWiz-0.5.0-macos-x64.tar.gz x86_64
+bash packaging/macos/smoke.sh dist/ExeWiz-0.5.1-macos-arm64.tar.gz arm64
+bash packaging/macos/smoke.sh dist/ExeWiz-0.5.1-macos-x64.tar.gz x86_64
 ```
 
 If the build script reports an existing archive, move that archive to your evidence folder first. Never overwrite the previous test evidence by accident. For a hosted artifact, unpack the GitHub download, open the directory containing `SHA256SUMS` and run `shasum -a 256 -c SHA256SUMS`. This detects a mismatched archive. Confirm the originating repository, workflow run and commit separately.
