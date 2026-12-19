@@ -1,9 +1,6 @@
 name: Build ExeWiz installers
 
 on:
-  # TEMP: lets the branch prove the build before merge; removed before merging.
-  push:
-    branches: [installers]
   workflow_dispatch:
     inputs:
       release_tag:
