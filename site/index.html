@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0e1a20">
   <title>ExeWiz · One file to run or install your app</title>
-  <meta name="description" content="Package desktop builds, browser games, Lua and WebAssembly commands in one .ewz file. Download the ExeWiz developer preview for Windows, Linux and macOS.">
+  <meta name="description" content="Package desktop builds, browser games, Lua and WebAssembly commands in one .ewz file. Install ExeWiz on Windows, Linux and macOS with one command.">
   <link rel="canonical" href="https://batchrouter.github.io/ExeWiz/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="ExeWiz · One file to run or install your app">
@@ -52,7 +52,7 @@
           <h1 id="page-title">One file to run or install your app.</h1>
           <p>Bundle a browser game, a Lua or WebAssembly command, or your existing desktop builds into one <code>.ewz</code> file. Open it with ExeWiz to run it or keep an installed copy.</p>
           <div class="hero-actions">
-            <a class="button primary" href="#download">Get the preview <span aria-hidden="true">↓</span></a>
+            <a class="button primary" href="#download">Install ExeWiz <span aria-hidden="true">↓</span></a>
             <a class="button secondary" href="#quick-start">Try a sample</a>
           </div>
           <p class="hero-release">0.5.1 developer preview <span aria-hidden="true">·</span> Windows, Linux and macOS</p>
@@ -67,50 +67,53 @@
     </section>
 
     <section class="section frame" id="download" aria-labelledby="download-title">
-      <h2 id="download-title">Download ExeWiz 0.5.1</h2>
-      <p class="intro">Each preview kit includes the desktop launcher, the <code>ewiz</code> terminal tool, the offline manual, four sample packages and their sources.</p>
+      <h2 id="download-title">Install ExeWiz 0.5.1</h2>
+      <p class="intro">Paste one line into a terminal. The script picks the installer for your system and processor, checks its SHA-256 checksum and installs it. Afterwards, double-click any <code>.ewz</code> file to run it.</p>
       <div class="download-grid">
         <article class="card download-card">
           <div class="card-title">
             <h3>Windows</h3>
-            <span class="file-type">ZIP</span>
+            <span class="file-type">PowerShell</span>
           </div>
-          <p>Extract the archive to a writable folder and open <code>ExeWiz.exe</code>.</p>
-          <pre><code>.\ewiz.exe --version</code></pre>
+          <p>Windows 10 or 11, x64 or ARM64. No administrator rights needed.</p>
+          <pre><code>irm https://github.com/BatchRouter/ExeWiz/releases/latest/download/install.ps1 | iex</code></pre>
           <div class="download-links">
-            <a class="button primary" href="https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-windows-x64.zip">Windows x64</a>
-            <a class="button primary" href="https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-windows-arm64.zip">Windows ARM64</a>
-          </div>
-        </article>
-        <article class="card download-card">
-          <div class="card-title">
-            <h3>Linux</h3>
-            <span class="file-type">TAR.GZ</span>
-          </div>
-          <p>Extract the archive to a writable folder and run <code>./ExeWiz</code> in a desktop session.</p>
-          <pre><code>./ewiz --version</code></pre>
-          <div class="download-links">
-            <a class="button primary" href="https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-linux-x64.tar.gz">Linux x64</a>
-            <a class="button primary" href="https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-linux-arm64.tar.gz">Linux ARM64</a>
+            <a class="button primary" href="https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-windows-x64-setup.exe">Setup x64 (.exe)</a>
+            <a class="button primary" href="https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-windows-arm64-setup.exe">Setup ARM64 (.exe)</a>
           </div>
         </article>
         <article class="card download-card">
           <div class="card-title">
             <h3>macOS</h3>
-            <span class="file-type">TAR.GZ</span>
+            <span class="file-type">Terminal</span>
           </div>
-          <p>On macOS 13 or later, extract the archive to a writable folder and open <code>ExeWiz.app</code>.</p>
-          <pre><code>./ewiz --version</code></pre>
+          <p>macOS 13 or later, Apple silicon or Intel.</p>
+          <pre><code>curl -fsSL https://github.com/BatchRouter/ExeWiz/releases/latest/download/install.sh | sh</code></pre>
           <div class="download-links">
-            <a class="button primary" href="https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-macos-x64.tar.gz">Mac Intel</a>
-            <a class="button primary" href="https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-macos-arm64.tar.gz">Mac Apple silicon</a>
+            <a class="button primary" href="https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-macos-arm64.dmg">Apple silicon (.dmg)</a>
+            <a class="button primary" href="https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-macos-x64.dmg">Intel (.dmg)</a>
+          </div>
+        </article>
+        <article class="card download-card">
+          <div class="card-title">
+            <h3>Linux</h3>
+            <span class="file-type">Terminal</span>
+          </div>
+          <p>Uses apt or dnf when present, otherwise installs for your user only.</p>
+          <pre><code>curl -fsSL https://github.com/BatchRouter/ExeWiz/releases/latest/download/install.sh | sh</code></pre>
+          <div class="download-links">
+            <a class="button primary" href="https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-linux-x64.deb">.deb x64</a>
+            <a class="button primary" href="https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-linux-arm64.deb">.deb ARM64</a>
+            <a class="button primary" href="https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-linux-x64.rpm">.rpm x64</a>
+            <a class="button primary" href="https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-linux-arm64.rpm">.rpm ARM64</a>
           </div>
         </article>
       </div>
-      <p class="version-check">From the extracted folder, the version command reports <code>exewiz 0.5.1</code>.</p>
-      <p>Windows and Linux preview binaries are unsigned. The macOS apps are ad-hoc signed, and Gatekeeper may block the downloads. <a href="https://github.com/BatchRouter/ExeWiz/blob/main/docs/macos-testing.md">Interactive Finder launch and file association review</a> is pending on both Mac architectures. Check the release checksums and keep system security enabled.</p>
+      <p class="version-check">Check the install with <code>ewiz --version</code>. It reports <code>exewiz 0.5.1</code>.</p>
+      <p>The installers are unsigned, so Windows SmartScreen and macOS Gatekeeper may warn when you open a downloaded file. The one-line install avoids that warning and still checks the file's checksum.</p>
       <ul class="resource-list" role="list" aria-label="Release resources">
         <li><a href="https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/SHA256SUMS">SHA-256 checksums</a></li>
+        <li><a href="https://github.com/BatchRouter/ExeWiz/releases/tag/v0.5.1">Portable ZIP and tarball kits</a></li>
         <li><a href="https://github.com/BatchRouter/ExeWiz/blob/main/README.md">Project README</a></li>
         <li><a href="https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-Manual.html">Offline manual (HTML)</a></li>
         <li><a href="https://github.com/BatchRouter/ExeWiz/releases/tag/v0.5.1">Release notes</a></li>

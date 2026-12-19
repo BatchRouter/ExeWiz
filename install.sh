@@ -71,6 +71,8 @@ Linux)
     if command -v apt-get >/dev/null 2>&1 && command -v dpkg >/dev/null 2>&1; then
         file="ExeWiz-$version-linux-$arch.deb"; fetch "$file"
         chmod 644 "$tmp/$file"
+        # A stale package list makes apt ask the mirror for versions it no longer has.
+        sudo_cmd apt-get update -qq || say "apt-get update failed; trying the install anyway"
         sudo_cmd apt-get install -y "$tmp/$file" || die "apt could not install $file (run as root or install sudo)"
         bindir=/usr/bin
     elif command -v dnf >/dev/null 2>&1 || command -v yum >/dev/null 2>&1 || command -v zypper >/dev/null 2>&1; then
