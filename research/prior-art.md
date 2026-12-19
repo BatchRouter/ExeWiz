@@ -7,7 +7,7 @@ ExeWiz ships none of the translators below. It studies them for techniques and r
 
 | System | Road | What it reaches | Lesson for ExeWiz |
 | --- | --- | --- | --- |
-| [Cosmopolitan / Actually Portable Executable](https://github.com/jart/cosmopolitan) | One binary that is valid PE, ELF and Mach-O at once | Linux, Mac, Windows and the BSDs; the README lists x86 CPUs and no GUI support | Proves one file can be loaded by every OS. Good for command-line tools; it stops at windows and graphics. A possible trick for one `ewiz` binary on every OS |
+| [Cosmopolitan / Actually Portable Executable](https://github.com/jart/cosmopolitan) | One binary that is valid PE, ELF and Mach-O at once | Linux, Mac, Windows and the BSDs, on x86-64 and ARM64 in one fat file (cosmocc); no GUI support | Proves one file can be loaded by every OS. Good for command-line tools; it stops at windows and graphics. A possible trick for one `ewiz` binary on every OS |
 | Java (JVM) and .NET | Bytecode on a per-OS runtime | Apps on all desktops | Portability works when the runtime owns the APIs. The runtime is a large dependency, and games rarely use it |
 | WebAssembly + [WASI](https://wasi.dev/roadmap) | Neutral bytecode, runtime supplies services through interfaces | Any OS with a Wasm runtime. WASI 0.3 (June 2026) added native async | The best portable base available: many languages compile to it, it is sandboxed, and its interfaces are versioned |
 | [wgpu](https://github.com/gfx-rs/wgpu) / WebGPU | One GPU API mapped onto Vulkan, Metal, D3D12 and OpenGL | Native and WebAssembly | A portable graphics layer exists. ExeWiz can expose it instead of inventing one |

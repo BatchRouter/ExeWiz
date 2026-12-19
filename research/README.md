@@ -16,6 +16,7 @@ windows, input and audio; wgpu for the GPU). Android, GPU drivers and WebAssembl
 | [plan.md](plan.md) | The plan: problem, architecture, SDK, build pipeline, security, roadmap, risks and open decisions |
 | [capabilities.md](capabilities.md) | Everything a native exe can do, how the portable format does each natively, and its status |
 | [prior-art.md](prior-art.md) | Systems that already "run everywhere", open-source projects to study, papers, per-language toolchains |
+| [findings.md](findings.md) | Measured speed, language readiness, GPU gaps, Apple and Windows signing rules |
 | [sources.md](sources.md) | Every source used, and what still needs checking |
 
 Written 2026-12-19. The working copy with diagrams is a Claude doc; these files are the version kept with the code.

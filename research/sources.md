@@ -32,11 +32,15 @@ Pages opened for this research on 2026-12-19, and what each was used for.
 | [MoltenVK](https://github.com/KhronosGroup/MoltenVK) | Vulkan on Metal; Apache-2.0; now community-maintained |
 | [Not So Fast (USENIX ATC 2019)](https://www.usenix.org/conference/atc19/presentation/jangda) | Browser Wasm 45% / 55% slower than native, up to 2.5× |
 
+The sources for the measured findings (speed, languages, graphics, signing) are linked inline in
+[findings.md](findings.md).
+
 ## Still to check
 
-- Apple's Xcode and SDK licence, in full, for the Apple-hardware term (the PDF could not be read).
-- Status of the Wasm threads proposal (shared memory and atomics); its repo states no phase.
-- Current state of Kotlin/Wasm, .NET on WASI and Swift's Wasm target.
-- Cosmopolitan's ARM64 support; its README lists only x86.
-- Haas et al., PLDI 2017, to re-read for the design rationale.
-- Apple's bitcode history (Xcode 14 release notes could not be read), as a lesson on shipping portable code.
+- Whether a signed, hardened ExeWiz needs Apple's JIT entitlement to run code it compiles on the machine.
+- Whether an ExeWiz signature covers code it compiles at run time on Windows (SmartScreen, Smart App Control).
+- Whether Kotlin's `wasmWasi` target uses Wasm GC; the state of .NET's `wasi-experimental` workload.
+- A published comparison of a shipped game's Wasm build against its native build (none found).
+- Haas et al., PLDI 2017: the paper body could not be read; only the abstract and the design rationale were used.
+- The VMIL 2024 paper on memory64 bounds checks and the ASPLOS 2025 Segue paper (PDFs could not be read).
+- When Apple introduced bitcode, and its stated reason for dropping it (not in the Xcode 14 notes).
