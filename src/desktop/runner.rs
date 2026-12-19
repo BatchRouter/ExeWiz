@@ -45,18 +45,31 @@ fn confirm(prompt: &Prompt) -> bool {
         MessageDialog::new()
             .set_level(MessageLevel::Warning)
             .set_title(&prompt.title)
-            .set_description(&prompt.body)
+            .set_description(dialog_text(&prompt.body))
             .set_buttons(MessageButtons::YesNo)
             .show(),
         MessageDialogResult::Yes | MessageDialogResult::Ok
     )
 }
 
+/// rfd hands Linux dialogs to zenity, which parses the text as Pango markup.
+/// A package name or program output with `&` or `<` would otherwise blank the
+/// label, hiding the warnings the question depends on, or restyle it.
+fn dialog_text(text: &str) -> String {
+    if cfg!(target_os = "linux") {
+        text.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+    } else {
+        text.to_owned()
+    }
+}
+
 fn show(level: MessageLevel, title: &str, text: &str) {
     let _ = MessageDialog::new()
         .set_level(level)
         .set_title(title)
-        .set_description(text)
+        .set_description(dialog_text(text))
         .set_buttons(MessageButtons::Ok)
         .show();
 }

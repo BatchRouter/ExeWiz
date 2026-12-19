@@ -95,7 +95,8 @@ fn main() -> eframe::Result {
             wiz_ui::configure_product(&cc.egui_ctx, PRODUCT);
             let mut desktop = Desktop::default();
             if let Some(path) = startup {
-                desktop.open(cc.egui_ctx.clone(), path, true);
+                // Review only: an approved package must not start and close the window.
+                desktop.open(cc.egui_ctx.clone(), path, false);
             } else if std::env::args_os()
                 .nth(1)
                 .is_some_and(|arg| arg == "--pack")

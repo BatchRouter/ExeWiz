@@ -116,7 +116,7 @@ The Windows, macOS and Linux installers register `.ewz` and `.ewiz` for you. Wit
 
 The preferred extension is `.ewz`. Earlier `.ewiz` files use exactly the same format. If you already registered the 0.1.0 launcher, open the new ExeWiz and enable double-click again to register both extensions. No repacking is required.
 
-On a first open, ExeWiz asks once before running the package. Answer **Yes** only if you trust where it came from. Approval is tied to the path and exact package bytes. Moving, renaming or independently replacing a file asks again. To withdraw approval or turn on signed updates, run `ewiz forget <file>` or open ExeWiz, choose **Open package**, change the settings and choose **Save preferences**. `ExeWiz --manage <file>` opens that review screen directly.
+On a first open, ExeWiz asks once before running the package. Answer **Yes** only if you trust where it came from. Approval is tied to the path and exact package bytes. Moving, renaming or independently replacing a file asks again. To withdraw approval or turn on signed updates, run `ewiz forget <file>` or open ExeWiz, choose **Open package**, change the settings and choose **Save preferences**. On Windows and Linux, `ExeWiz --manage <file>` opens that review screen directly. On macOS, use **Open package**: the app bundle passes only the package path through to ExeWiz.
 
 ### Keep an installed copy
 

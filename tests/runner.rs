@@ -42,7 +42,8 @@ fn double_click_asks_once_per_exact_file_and_never_opens_the_launcher() {
     assert!(prompt.body.contains("browser"), "{}", prompt.body);
     assert!(prompt.body.ends_with("Run Runner Fixture now?"));
 
-    // A Yes is recorded exactly as direct::run records it: approved, updates off.
+    // A Yes makes direct::run save approval with the receipt's update setting,
+    // which is off for a file that was never approved.
     exewiz::preferences(&app, true, false).unwrap();
     assert!(matches!(direct::prepare(&unsigned).unwrap(), Next::Run(_)));
 
