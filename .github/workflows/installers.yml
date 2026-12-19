@@ -1,0 +1,142 @@
+name: Build ExeWiz installers
+
+on:
+  # TEMP: lets the branch prove the build before merge; removed before merging.
+  push:
+    branches: [installers]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Attach the installers to this existing release (for example v0.5.0). Leave empty to only build."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: exewiz-installers-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows x64, runner: windows-latest, os: windows, arch: x64 }
+          - { name: Windows ARM64, runner: windows-11-arm, os: windows, arch: arm64 }
+          - { name: Linux x64, runner: ubuntu-24.04, os: linux, arch: x64 }
+          - { name: Linux ARM64, runner: ubuntu-24.04-arm, os: linux, arch: arm64 }
+          - { name: macOS Apple silicon, runner: macos-26, os: macos, arch: arm64 }
+          - { name: macOS Intel, runner: macos-26-intel, os: macos, arch: x64 }
+    env:
+      CARGO_TERM_COLOR: always
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Linux build and packaging tools
+        if: matrix.os == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libxkbcommon-dev libwayland-dev \
+            libx11-dev libxcursor-dev libxi-dev libxrandr-dev libgl1-mesa-dev libegl-dev rpm
+
+      - name: Install Inno Setup when the runner lacks it
+        if: matrix.os == 'windows'
+        shell: pwsh
+        run: |
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { choco install innosetup -y --no-progress }
+
+      - name: Build release binaries
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          cargo build --release --locked
+          echo "VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" >> "$GITHUB_ENV"
+
+      - name: Package the Windows installer
+        if: matrix.os == 'windows'
+        shell: pwsh
+        run: ./packaging/windows/package.ps1 -Version $env:VERSION -Arch ${{ matrix.arch }} -BinaryDir target/release -OutputDir dist
+
+      - name: Package the Linux .deb and .rpm
+        if: matrix.os == 'linux'
+        run: bash packaging/linux/package.sh "$VERSION" ${{ matrix.arch }} target/release dist
+
+      - name: Package the macOS disk image
+        if: matrix.os == 'macos'
+        run: bash packaging/macos/dmg.sh "$VERSION" ${{ matrix.arch }} target/release dist
+
+      - name: Smoke-test the Linux packages
+        if: matrix.os == 'linux'
+        run: |
+          sudo apt-get install -y "./dist/ExeWiz-$VERSION-linux-${{ matrix.arch }}.deb"
+          ewiz --version | grep -F "$VERSION"
+          test -x /usr/bin/exewiz
+          rpm -qpl "dist/ExeWiz-$VERSION-linux-${{ matrix.arch }}.rpm" | grep -q /usr/bin/ewiz
+          sudo apt-get remove -y exewiz
+          test ! -e /usr/bin/ewiz
+
+      - name: Smoke-test the Windows installer
+        if: matrix.os == 'windows'
+        shell: pwsh
+        run: |
+          $setup = "dist/ExeWiz-$env:VERSION-windows-${{ matrix.arch }}-setup.exe"
+          $dir = Join-Path $env:RUNNER_TEMP 'ExeWizInstall'
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$dir" -Wait -PassThru
+          if ($p.ExitCode) { throw "Setup exited $($p.ExitCode)" }
+          $v = & "$dir\ewiz.exe" --version
+          if ($v -notmatch [regex]::Escape($env:VERSION)) { throw "Unexpected version $v" }
+          if ((Get-ItemProperty 'HKCU:\Software\Classes\BatchRouter.ExeWiz.Package\shell\open\command').'(default)' -notmatch 'ExeWiz.exe') { throw 'Association missing' }
+          $p = Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          Start-Sleep 5
+          if (Test-Path "$dir\ewiz.exe") { throw 'Uninstall left ewiz.exe behind' }
+          if (Test-Path 'HKCU:\Software\Classes\BatchRouter.ExeWiz.Package') { throw 'Uninstall left the association' }
+
+      - name: Smoke-test the macOS disk image
+        if: matrix.os == 'macos'
+        run: |
+          mnt=$(mktemp -d)
+          hdiutil attach -nobrowse -readonly -mountpoint "$mnt" dist/ExeWiz-*.dmg
+          "$mnt/ExeWiz.app/Contents/MacOS/ewiz" --version | grep -F "$VERSION"
+          codesign --verify --deep --strict "$mnt/ExeWiz.app"
+          hdiutil detach "$mnt"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-${{ matrix.os }}-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Attach installers to ${{ inputs.release_tag }}
+    if: inputs.release_tag != ''
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Upload installers and refresh SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          gh release download "$TAG" -R "$REPO" -p SHA256SUMS -O existing.sums || : > existing.sums
+          sha256sum ExeWiz-*-setup.exe ExeWiz-*.dmg ExeWiz-*.deb ExeWiz-*.rpm > new.sums
+          # Keep the kit checksums, replace any older installer lines.
+          awk 'NR==FNR{n[$2]=1; next} !($2 in n)' new.sums existing.sums | cat - new.sums > SHA256SUMS
+          gh release upload "$TAG" -R "$REPO" --clobber ExeWiz-*-setup.exe ExeWiz-*.dmg ExeWiz-*.deb ExeWiz-*.rpm SHA256SUMS
