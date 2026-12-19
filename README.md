@@ -8,7 +8,7 @@
 
 ## Install
 
-Choose the kit for your computer. Each download contains the desktop launcher, the terminal builder, four examples and the offline handbook. You can try it without administrator rights or a background service. Windows and Linux preview binaries are unsigned. The macOS apps are ad-hoc signed, and Gatekeeper may block the downloads. Interactive Finder launch and file association still need review on both Mac architectures. Check the [release checksums](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/SHA256SUMS) before opening any kit and keep your system's security checks enabled.
+Choose the kit for your computer. Each download contains only the desktop launcher, the terminal builder, this README and the licence notices. The offline handbook is a separate download on the release page. You can try it without administrator rights or a background service. Windows and Linux preview binaries are unsigned. The macOS apps are ad-hoc signed, and Gatekeeper may block the downloads. Interactive Finder launch and file association still need review on both Mac architectures. Check the [release checksums](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/SHA256SUMS) before opening any kit and keep your system's security checks enabled.
 
 | Operating system | Preview downloads |
 |---|---|
@@ -44,13 +44,13 @@ grep -F '  ExeWiz-0.5.1-linux-x64.tar.gz' SHA256SUMS | sha256sum --check - &&
 
 **macOS**. In Terminal, run `shasum -a 256` with your downloaded tarball and compare the result with `SHA256SUMS`. Extract the tarball to a writable folder and open `ExeWiz.app` from that folder. The terminal builder is `./ewiz`. See the [macOS testing guide](docs/macos-testing.md) for what the preview checks cover.
 
-The kits leave file associations alone. Open `ExeWiz` with no file and choose **Enable double-click** to register this copy for your account, or use the installer from the release page, which does that for you. Then double-click `Orbit.ewz` to play. For the interactive terminal builder, run `./ewiz tui` in the extracted folder.
+The kits leave file associations alone. Open `ExeWiz` with no file and choose **Enable double-click** to register this copy for your account, or use the installer from the release page, which does that for you. Then double-click any `.ewz` file to run it. For the interactive terminal builder, run `./ewiz tui` in the extracted folder.
 
 ## Build your first portable app
 
-To try the included demos without compiling, double-click `VisitCounter.ewz` (Lua), `HelloWasi.ewz` (WebAssembly), or `Orbit.ewz` (browser game). The command demos show their output in a small ExeWiz message. You can also use `./ewiz run VisitCounter.ewz` from the extracted kit.
+ExeWiz ships no sample apps, so make your own. After the one-line install, `ewiz` is on your PATH; in an extracted kit, use `./ewiz` instead.
 
-Open a terminal in an extracted kit and run the following. On Windows you can use `./ewiz.exe`. The built-in Lua example needs no separate compiler. Use new names if you have tried the example before.
+Open a terminal in any folder and run the following. On Windows you can use `./ewiz.exe`. The built-in Lua example needs no separate compiler. Use new names if you have tried the example before.
 
 ```sh
 ./ewiz new Counter --language lua
@@ -66,7 +66,7 @@ Approve your own example to see a count that survives closing and reopening the 
 
 ## Where to start
 
-If your kit includes `ExeWiz-Manual.html`, open it in a browser to read the entire handbook offline. Search by heading or use the browser's Find command to search the text. The example files are included in the handbook and in the kit.
+Download `ExeWiz-Manual.html` from the release page and open it in a browser to read the entire handbook offline. Search by heading or use the browser's Find command to search the text. The example sources are included in the handbook and in the `examples` folder of this repository.
 
 | I want to… | Go here |
 |---|---|
@@ -99,16 +99,16 @@ If you have the **preview kit**, extract the entire archive into a writable fold
 | Linux x64 and ARM64 | `ExeWiz` | `ewiz` |
 | macOS Intel and Apple silicon | `ExeWiz.app` | `ewiz` |
 
-### Run Orbit
+### Open a package
 
-1. Double-click `Orbit.ewz`. ExeWiz checks the archive, every file hash and, for signed packages, the signature. A damaged or tampered file stops here with an error message.
-2. The first time, a small dialog names the package and says whether it is signed and what it will do. Choose **Yes** to run it. ExeWiz remembers that answer for this exact file, so later double-clicks open the game straight away.
-3. Orbit opens in the default HTML application, normally your browser. Select **Start game**. Use **1**, **2** and **3** or the on-screen buttons to switch tracks and catch the signals. The round ends after three misses.
-4. Close the game. ExeWiz keeps a verified working copy for reuse. The original package stays where you put it.
+1. Double-click an `.ewz` file, such as the `Hello.ewz` you built above. ExeWiz checks the archive, every file hash and, for signed packages, the signature. A damaged or tampered file stops here with an error message.
+2. The first time, a small dialog names the package and says whether it is signed and what it will do. Choose **Yes** to run it. ExeWiz remembers that answer for this exact file, so later double-clicks open it straight away.
+3. The app starts. A Lua or WebAssembly command shows its output in a small ExeWiz message, a browser app opens in your default browser and a native build runs as itself.
+4. Close the app. ExeWiz keeps a verified working copy for reuse. The original package stays where you put it.
 
 ExeWiz shows no window of its own when it runs a package. Opening ExeWiz without a file shows the package tools instead.
 
-Orbit is an unsigned local example. You can review its [single HTML file](examples/Orbit/index.html) and [recipe](examples/orbit.json) before opening it. For software from other people, check the source independently. A passing package test establishes integrity and extractability. It cannot establish that the code is safe. Native programs run with your account's permissions. Browser apps may access the network.
+For software from other people, check the source independently. A passing package test establishes integrity and extractability. It cannot establish that the code is safe. Native programs run with your account's permissions. Browser apps may access the network.
 
 ### Make double-click work
 
@@ -120,7 +120,7 @@ On a first open, ExeWiz asks once before running the package. Answer **Yes** onl
 
 ### Keep an installed copy
 
-Most packages need no installation: double-clicking runs them. To keep a managed copy with a menu shortcut, open ExeWiz, choose **Open package**, select `Orbit-Setup.ewz` and choose **Install**. The two samples contain the same game and share the ID `org.exewiz.orbit`. A package built in install mode, such as `Orbit-Setup.ewz` or a vendor's `*-Setup.ewz`, also runs directly on a double-click: its own setup program starts after the same one-time question.
+Most packages need no installation: double-clicking runs them. To keep a managed copy with a menu shortcut, open ExeWiz, choose **Open package**, select a package built with `--install` and choose **Install**. A package built in install mode, such as a vendor's `*-Setup.ewz`, also runs directly on a double-click: its own setup program starts after the same one-time question.
 
 | Action | What changes |
 |---|---|
@@ -137,7 +137,7 @@ Choose the input that matches your app. A browser project contains a local HTML 
 
 ### Fastest route from a terminal
 
-In the extracted kit, run these commands from PowerShell, Bash or Zsh. Use a fresh output filename each time.
+In a clone of this repository, which has the sample sources under `examples/`, run these commands from PowerShell, Bash or Zsh. Use a fresh output filename each time.
 
 ```sh
 ./ewiz quick examples/Orbit --id org.example.myorbit -o MyOrbit.ewz --test
@@ -145,7 +145,7 @@ In the extracted kit, run these commands from PowerShell, Bash or Zsh. Use a fre
 ./ewiz test MyOrbit.ewz --json
 ```
 
-The first command makes a run-first file, the second makes an install-first file, and the third produces a machine-readable report. The bundled Orbit game has one web entry, `index.html`. A successful report has `"ok": true`, `"executed": false` and a `web` result. To actually play the copy you just made, use `./ewiz run MyOrbit.ewz` and approve the prompt.
+The first command makes a run-first file, the second makes an install-first file, and the third produces a machine-readable report. The Orbit sample game has one web entry, `index.html`. A successful report has `"ok": true`, `"executed": false` and a `web` result. To actually play the copy you just made, use `./ewiz run MyOrbit.ewz` and approve the prompt.
 
 ### Smaller downloads
 

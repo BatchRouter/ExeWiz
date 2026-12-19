@@ -140,7 +140,7 @@ The first **inspect** after the portable update should show version **1.1.0**. A
 4. **Publish the versioned file and advance the stable address.** Make the stable address serve the bytes of the tested package with HTTP status 200. HTTPS redirects are supported with a finite limit. Use a URL with no embedded credentials or fragment. The client fetches the complete archive. A release notes page, JSON response or authenticated download workflow cannot serve as the update file. Upload and check the new version before replacing the stable copy. Keep old versioned files available for manual recovery and configure any caching so the stable address can deliver current bytes.
 5. **Publish key and release checksums independently.** Share the full public key from **ewiz inspect** or the key fingerprint from the desktop review through a known publisher channel. Share the package SHA-256 separately for each version. Provide a download and release notes people can find without enabling automatic updates. Verify downloads by a separate client before announcing the release.
 
-This example uses a placeholder HTTPS address and expects **examples/Orbit** in the kit directory. Replace the URL with a stable location you control before building for users. These commands create files in the current folder and do not publish them.
+This example uses a placeholder HTTPS address and expects **examples/Orbit** from a clone of this repository. Replace the URL with a stable location you control before building for users. These commands create files in the current folder and do not publish them.
 
 ~~~sh
 ./ewiz quick examples/Orbit --name 'My Orbit' --id org.example.myorbit --version 1.0.0 --update https://downloads.example.com/orbit/latest.ewz -o MyOrbit-1.0.0.ewz

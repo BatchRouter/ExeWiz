@@ -16,11 +16,11 @@ Start from the source checkout or extracted source archive. A binary kit already
 
 Use a native Rust toolchain for the machine doing the build. Avoid cross-compilation overrides for these scripts. A first build needs access to the locked crates and the pinned [CoreWiz](https://github.com/BatchRouter/CoreWiz) and [ZipWiz](https://github.com/BatchRouter/ZipWiz) sources. Use `cargo build --release --locked` if you only need binaries. For terminal-only development, add `--no-default-features --bin ewiz`. The default executable is the desktop GUI. Its Windows executable and macOS app bundle include the ExeWiz icon. Run `cargo run --release --locked --bin ewiz -- --help` for the terminal interface.
 
-Both packaging scripts run the release tests, build and test all four sample packages, and archive the launchers, sample sources, SDK helpers, engine integrations and Markdown guides. They refuse to replace a kit with the same name. Set `EXEWIZ_PREVIEW_DIR` to a separate absolute output directory to keep multiple builds. Keep it outside `examples/Orbit`. The Windows script also accepts `-OutputDirectory`. The Mac script uses the architecture of the native shell. A translated terminal can select the wrong CPU.
+Both packaging scripts run the release tests and archive only the launcher, the terminal tool, `README.md` and the licence notices. Sample sources, SDK helpers, engine integrations and the guides stay in this repository so the kit stays small. They refuse to replace a kit with the same name. Set `EXEWIZ_PREVIEW_DIR` to a separate absolute output directory to keep multiple builds. Keep it outside `examples/Orbit`. The Windows script also accepts `-OutputDirectory`. The Mac script uses the architecture of the native shell. A translated terminal can select the wrong CPU.
 
 ### Include a searchable offline handbook
 
-The Markdown guides are always included. Generating `ExeWiz-Manual.html` is optional. Its build needs Python 3.10 or later and `markdown-it-py`. The finished file needs only a browser. The generator verifies local links and heading anchors and embeds the examples, SDK sources and integration templates. Run it from the source directory in a disposable Python environment.
+The kit carries no guides. Generating `ExeWiz-Manual.html` is optional, and it is published as its own release download beside the kits. Its build needs Python 3.10 or later and `markdown-it-py`. The finished file needs only a browser. The generator verifies local links and heading anchors and embeds the examples, SDK sources and integration templates. Run it from the source directory in a disposable Python environment.
 
 **Windows PowerShell**
 
@@ -30,7 +30,7 @@ python -m venv .venv-docs
 ./.venv-docs/Scripts/python.exe scripts/build_manual.py
 ```
 
-To have the Windows packaging script generate and include it, run `./packaging/preview.ps1 -Manual` in a shell where `python` resolves to that environment. Alternatively use the generated `dist/ExeWiz-Manual.html` as a standalone handbook.
+To have the Windows packaging script generate it next to the kit, run `./packaging/preview.ps1 -Manual` in a shell where `python` resolves to that environment. Either way it ends up as the standalone `dist/ExeWiz-Manual.html`.
 
 **Linux or macOS**
 
@@ -41,7 +41,7 @@ python3 -m venv .venv-docs
 PATH="$PWD/.venv-docs/bin:$PATH" EXEWIZ_BUILD_MANUAL=1 bash packaging/preview.sh
 ```
 
-If generation reports an unknown link or missing heading, update the relevant Markdown link. New chapters belong in `PAGES` in `scripts/build_manual.py` and in the two packaging file lists. Check the manual offline and test its navigation at a narrow window width before sharing it.
+If generation reports an unknown link or missing heading, update the relevant Markdown link. New chapters belong in `PAGES` in `scripts/build_manual.py`. Check the manual offline and test its navigation at a narrow window width before sharing it.
 
 ## Verify the archive
 
@@ -66,7 +66,7 @@ Run ExeWiz and use the file integration control. This writes a user launcher und
 
 ## macOS
 
-For a local build on macOS 13 or later, install Apple's Command Line Tools and stable Rust. In the source folder run `bash packaging/preview.sh`. Extract the resulting archive in `dist`, open **ExeWiz.app** once and choose **Enable double-click**, then double-click `Orbit.ewz` to try it. The first-run question is a native alert from the `ExeWiz-ui` helper and still needs checking on a real Mac. The script runs the Rust tests and invokes the bundle script for this Mac. Interactive Finder launch and file association still need review on both Mac architectures.
+For a local build on macOS 13 or later, install Apple's Command Line Tools and stable Rust. In the source folder run `bash packaging/preview.sh`. Extract the resulting archive in `dist`, open **ExeWiz.app** once and choose **Enable double-click**, then build and double-click a package, for example with `./ewiz new Hello --language lua` and `./ewiz build Hello -o Hello.ewz`. The first-run question is a native alert from the `ExeWiz-ui` helper and still needs checking on a real Mac. The script runs the Rust tests and invokes the bundle script for this Mac. Interactive Finder launch and file association still need review on both Mac architectures.
 
 Build ExeWiz and ewiz for each Apple architecture, or use lipo to combine the two GUI binaries before bundling a universal copy. Run the following on a Mac with Apple's Command Line Tools from the source checkout.
 

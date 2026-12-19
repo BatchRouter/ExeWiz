@@ -53,7 +53,7 @@
           <p>Bundle a browser game, a Lua or WebAssembly command, or your existing desktop builds into one <code>.ewz</code> file. Open it with ExeWiz to run it or keep an installed copy.</p>
           <div class="hero-actions">
             <a class="button primary" href="#download">Install ExeWiz <span aria-hidden="true">↓</span></a>
-            <a class="button secondary" href="#quick-start">Try a sample</a>
+            <a class="button secondary" href="#quick-start">Make your first .ewz</a>
           </div>
           <p class="hero-release">0.5.1 developer preview <span aria-hidden="true">·</span> Windows, Linux and macOS</p>
         </div>
@@ -123,22 +123,23 @@
     <section class="section section-raised" id="quick-start" aria-labelledby="quick-start-title">
       <div class="frame quick-grid">
         <div>
-          <h2 id="quick-start-title">Play the bundled game</h2>
-          <p class="intro">Orbit is a small browser game included in every kit. Use it to try the workflow from an <code>.ewz</code> file to a running app.</p>
+          <h2 id="quick-start-title">Make your first <code>.ewz</code></h2>
+          <p class="intro">ExeWiz installs with nothing extra. Make a tiny app yourself and open it, all from the terminal you installed with.</p>
           <ol class="steps">
-            <li>In the launcher, choose <strong>Open package</strong> and select <code>Orbit.ewz</code> from the extracted kit.</li>
-            <li>Review the package name and version. Choose <strong>Play</strong> to open the game in your browser.</li>
-            <li>To try a managed copy, open <code>Orbit-Setup.ewz</code> and choose <strong>Install</strong>. Manage or remove it from <strong>Library</strong>.</li>
+            <li><code>ewiz new</code> writes a one-file Lua starter app into a new folder.</li>
+            <li><code>ewiz build</code> packs it into one <code>.ewz</code> file and checks that it unpacks.</li>
+            <li><code>ewiz run</code> asks before it starts the app, then shows its output. Double-clicking the file does the same.</li>
           </ol>
         </div>
         <article class="card terminal-card">
-          <h3>Package your own copy</h3>
-          <p>In the extracted kit, use Bash or PowerShell. Use <code>.\ewiz.exe</code> in place of <code>./ewiz</code> on Windows.</p>
+          <h3>Three commands</h3>
+          <p>In any folder, in PowerShell, Terminal or Bash.</p>
           <div class="terminal-code">
-            <pre><code>./ewiz quick examples/Orbit --id org.example.myorbit -o MyOrbit.ewz --test
-./ewiz run MyOrbit.ewz</code></pre>
+            <pre><code>ewiz new Hello --language lua
+ewiz build Hello -o Hello.ewz --test
+ewiz run Hello.ewz</code></pre>
           </div>
-          <p>The build test checks that the package can be extracted. The <code>run</code> command asks for approval before launching.</p>
+          <p>Use <code>--language web</code> for a browser app, or package builds you already have with <code>ewiz pack</code>.</p>
           <p><a href="https://github.com/BatchRouter/ExeWiz/blob/main/TERMINAL.md">Terminal command reference</a></p>
         </article>
       </div>

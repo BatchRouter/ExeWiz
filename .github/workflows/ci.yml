@@ -136,7 +136,7 @@ jobs:
               shutil.unpack_archive(archive, kit)
               cli = kit / f"ewiz{binary_extension}"
               gui = kit / f"ExeWiz{binary_extension}"
-              manual = kit / "ExeWiz-Manual.html"
+              manual = dist / "ExeWiz-Manual.html"
               for file in (cli, gui, manual, kit / "LICENSE", kit / "NOTICE"):
                   if not file.stat().st_size:
                       raise SystemExit(f"Empty kit file: {file.name}")
@@ -148,9 +148,11 @@ jobs:
               actual_version = subprocess.check_output([cli, "--version"], cwd=kit, text=True).split()[-1]
               if actual_version != version:
                   raise SystemExit(f"Expected version {version}, got {actual_version}")
-              for example in ("Orbit.ewz", "Orbit-Setup.ewz", "VisitCounter.ewz", "HelloWasi.ewz"):
-                  subprocess.run([cli, "test", example], cwd=kit, check=True)
-              shutil.copyfile(manual, dist / manual.name)
+              # The kit ships no sample packages; prove its CLI by building one from the repository.
+              sample = kit / "Counter.ewz"
+              subprocess.run([cli, "build", "examples/portable/Counter", "--name", "Counter",
+                              "--id", "org.exewiz.counter", "-o", sample, "--test"], check=True)
+              sample.unlink()
           with archive.open("rb") as file:
               digest = hashlib.file_digest(file, "sha256").hexdigest()
           (dist / "SHA256SUMS").write_bytes(f"{digest}  {archive.name}\n".encode("ascii"))

@@ -22,8 +22,10 @@ esac
 [[ "$host_arch" == "$expected_arch" ]] || fail "Host reports $host_arch, expected $expected_arch."
 translated=$(/usr/sbin/sysctl -n sysctl.proc_translated 2>/dev/null || true)
 [[ "$translated" != 1 ]] || fail "Start a native terminal instead of Rosetta."
-archive=$1
+archive=$(cd "$(dirname "$1")" && pwd -P)/$(basename "$1")
 [[ -f "$archive" && -r "$archive" ]] || fail "Cannot read archive $archive."
+# The kit ships no sample packages, so build them from this checkout's examples.
+repo=$(cd "$(dirname "$0")/../.." && pwd -P)
 printf 'Host macOS %s, %s\n' "$(sw_vers -productVersion)" "$host_arch"
 
 stage=$(mktemp -d "${TMPDIR:-/tmp}/exewiz-smoke.XXXXXXXX")
@@ -41,8 +43,9 @@ cli="$kit/ewiz"
 bridge="$app/Contents/MacOS/ExeWiz"
 gui="$app/Contents/MacOS/ExeWiz-ui"
 plist="$app/Contents/Info.plist"
-orbit="$kit/Orbit.ewz"
-installer="$kit/Orbit-Setup.ewz"
+samples="$stage/samples"
+orbit="$samples/Orbit.ewz"
+installer="$samples/Orbit-Setup.ewz"
 for binary in "$cli" "$bridge" "$gui"; do
     [[ -f "$binary" && -x "$binary" ]] || fail "Missing executable $binary."
     archs=$(lipo -archs "$binary") || fail "Could not read Mach-O architectures for $binary."
@@ -86,10 +89,17 @@ cli_version=$("$cli" --version)
 [[ "${cli_version##* }" == "$version" ]] || fail "CLI version '$cli_version' differs from the app version '$version'."
 printf 'PASS CLI starts and matches bundled version %s\n' "$version"
 
-for package in "$orbit" "$installer" "$kit/VisitCounter.ewz" "$kit/HelloWasi.ewz"; do
-    [[ -f "$package" ]] || fail "Missing sample package $package."
-done
-legacy="$kit/Orbit legacy.ewiz"
+mkdir "$samples"
+(
+    # `|| fail` turns off errexit in here, so chain the steps explicitly.
+    cd "$repo" &&
+    "$cli" pack examples/orbit.json -o "$orbit" --test &&
+    "$cli" quick examples/Orbit --name Orbit --id org.exewiz.orbit --install -o "$installer" --test &&
+    "$cli" build examples/portable/Counter --name "Visit Counter" --id org.exewiz.counter -o "$samples/VisitCounter.ewz" --test &&
+    "$cli" build examples/portable/Greeting/main.wat --name "Hello WASI" --id org.exewiz.greeting -o "$samples/HelloWasi.ewz" --test
+) || fail "The kit's CLI could not build the sample packages."
+printf 'PASS The kit CLI built and tested the four sample packages\n'
+legacy="$samples/Orbit legacy.ewiz"
 cp "$orbit" "$legacy"
 "$cli" test "$orbit" --json > "$stage/orbit-report.json"
 "$cli" test "$legacy" --json > "$stage/legacy-report.json"
@@ -117,12 +127,12 @@ after_remove=$("$cli" list)
 [[ "$after_remove" == '[]' && ! -e "${copies[0]}" ]] || fail "Orbit remains in the test library."
 cmp "$installer" "$original" || fail "The original installer changed."
 printf 'PASS Remove cleared the managed copy and preserved the original installer\n'
-"$cli" doctor "$kit/VisitCounter.ewz"
-"$cli" run "$kit/VisitCounter.ewz" --yes > "$stage/first.txt"
-"$cli" run "$kit/VisitCounter.ewz" --yes > "$stage/second.txt"
+"$cli" doctor "$samples/VisitCounter.ewz"
+"$cli" run "$samples/VisitCounter.ewz" --yes > "$stage/first.txt"
+"$cli" run "$samples/VisitCounter.ewz" --yes > "$stage/second.txt"
 grep -Fq '1 time(s)' "$stage/first.txt" || fail "First Lua launch did not start at one."
 grep -Fq '2 time(s)' "$stage/second.txt" || fail "Lua did not persist its counter."
-"$cli" run "$kit/HelloWasi.ewz" --yes > "$stage/wasi.txt"
+"$cli" run "$samples/HelloWasi.ewz" --yes > "$stage/wasi.txt"
 grep -Fq 'Hello from ExeWiz!' "$stage/wasi.txt" || fail "WASI greeting did not run."
 printf 'PASS Lua saves and WebAssembly command output in the isolated profile\n'
 printf 'macOS smoke test passed on %s. Live GUI, Finder association, Gatekeeper and notarization still require separate checks.\n' "$expected_arch"

@@ -156,7 +156,7 @@ The syntax below uses `ewiz` for the executable. If the kit is outside your comm
 
 ## Automate a package test
 
-Use the exit code to stop a failed release. On success, check the reported app ID and version against the intended release as well. These examples test the included `Orbit.ewz` without launching or installing it.
+Use the exit code to stop a failed release. On success, check the reported app ID and version against the intended release as well. These examples test an `Orbit.ewz` built from this repository with `./ewiz pack examples/orbit.json -o Orbit.ewz`, without launching or installing it.
 
 ### PowerShell
 
