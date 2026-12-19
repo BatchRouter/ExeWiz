@@ -31,9 +31,9 @@ From a terminal in your extracted kit, substitute the actual filename. Quote pat
 ### The desktop does not recognize the extension
 
 1. Confirm the full filename ends in `.ewz` or `.ewiz`. A file with an extra `.zip` extension may still be a distribution archive. Extract the kit before opening a package.
-2. Open **ExeWiz** or **ExeWiz.exe** for the graphical launcher. The shorter **ewiz** or **ewiz.exe** starts the terminal tools.
+2. Open **ExeWiz** or **ExeWiz.exe** with no file for the package tools. The shorter **ewiz** or **ewiz.exe** starts the terminal tools.
 3. Choose **Open package** and open the file directly. If verification fails, fix the file before changing associations.
-4. Choose **Settings → Enable double-click** from the current launcher. Existing defaults can remain in place. Use the OS's **Open With** control to select ExeWiz for each extension as needed.
+4. Choose **Settings → Enable double-click** in the current ExeWiz. Existing defaults can remain in place. Use the OS's **Open With** control to select ExeWiz for each extension as needed.
 
 | Platform | Check |
 |---|---|
@@ -45,7 +45,7 @@ From a terminal in your extracted kit, substitute the actual filename. Quote pat
 
 ### It asks for permission every time
 
-On a portable file, select **Remember permission for this package** and press **Play**, **Run** or **Save preferences**. For a managed installation, use **Library → Manage → Run directly from my library and shortcut**. Opening through the launcher's **Open package** control deliberately takes you back to review.
+Answer **Yes** to the first-run question; ExeWiz remembers it for that exact file. It asks again if the file was moved, renamed or replaced. For a managed installation, use **Library → Manage → Run directly from my library and shortcut**. Opening through **Open package** in the ExeWiz window deliberately takes you to the review screen instead of running.
 
 The file path and digest must match the saved receipt. A moved or changed file can require new consent. To revoke consent and automatic checks for one copy, use `./ewiz forget "My Game.ewz"` or pass the installed application ID. The file remains available.
 

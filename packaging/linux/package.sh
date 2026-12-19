@@ -28,7 +28,7 @@ install -Dm644 /dev/stdin "$tree/usr/share/applications/com.batchrouter.ExeWiz.d
 [Desktop Entry]
 Type=Application
 Name=ExeWiz
-Comment=Open and run .ewz app packages
+Comment=Run .ewz apps and make packages
 Exec=/usr/lib/exewiz/ExeWiz %f
 Icon=com.batchrouter.ExeWiz
 Terminal=false
@@ -60,12 +60,12 @@ Architecture: $deb_arch
 Maintainer: BatchRouter <https://github.com/BatchRouter/ExeWiz>
 Installed-Size: $size
 Depends: libc6, libgl1, libxkbcommon0
-Recommends: xdg-utils
+Recommends: xdg-utils, zenity
 Section: utils
 Priority: optional
 Homepage: https://github.com/BatchRouter/ExeWiz
-Description: Open, review and run .ewz app packages
- ExeWiz is a desktop launcher and the ewiz command-line tool for building
+Description: Run .ewz app packages with a double-click
+ ExeWiz runs .ewz apps with a double-click and ships the ewiz command-line tool for building
  and running portable .ewz application packages.
 CONTROL
 for hook in postinst postrm; do printf '#!/bin/sh\nset -e\n%s\n' "$refresh" > "$deb/DEBIAN/$hook"; chmod 755 "$deb/DEBIAN/$hook"; done
@@ -78,15 +78,16 @@ if command -v rpmbuild >/dev/null; then
 Name: exewiz
 Version: $version
 Release: 1
-Summary: Open, review and run .ewz app packages
+Summary: Run .ewz app packages with a double-click
 License: See /usr/share/doc/exewiz/LICENSE
 URL: https://github.com/BatchRouter/ExeWiz
 BuildArch: $rpm_arch
 AutoReqProv: no
 Requires: glibc, libxkbcommon
+Recommends: zenity
 %define _build_id_links none
 %description
-ExeWiz is a desktop launcher and the ewiz command-line tool for building
+ExeWiz runs .ewz apps with a double-click and ships the ewiz command-line tool for building
 and running portable .ewz application packages.
 %install
 cp -a $tree/. %{buildroot}/

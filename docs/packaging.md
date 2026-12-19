@@ -1,6 +1,6 @@
 # Package an app or game with ExeWiz
 
-ExeWiz runs [portable Lua or WASI commands](portable.md), opens a local browser app or picks the right build of a native app from one package. The app keeps its existing interface. People need a compatible ExeWiz launcher on each machine. Once they associate the file type, a double-click opens the package for review. The formats behind `.ewz` and `.ewiz` are identical. Use `.ewz` for new files.
+ExeWiz runs [portable Lua or WASI commands](portable.md), opens a local browser app or picks the right build of a native app from one package. The app keeps its existing interface. People need a compatible ExeWiz on each machine. Once the file type is associated, which the ExeWiz installers do, a double-click verifies the package, asks once for a file this account has not approved, and runs it. No ExeWiz window opens. The formats behind `.ewz` and `.ewiz` are identical. Use `.ewz` for new files.
 
 ## Prepare a clean export
 
@@ -14,7 +14,7 @@ Review every file in your export before you distribute it. Folder packaging incl
 | A short script or WASI command | One `lua` or `wasi` entry. Choose a `.lua` source file or a compiled `.wasm` command. |
 | Existing desktop builds | Six native targets covering Windows, Linux and macOS on x64 and ARM64. Each target supplies a complete build folder. One universal Mac app can fill both Mac slots. |
 
-Set the default action to **Run** if people should normally play or open your app, or **Install** if they should normally keep a managed copy. Both actions are available from the launcher. Install keeps a verified copy in the current user's library and can add a menu shortcut when desktop integration is enabled.
+Set the mode to **Run** for an app or game, or **Install** for a package whose payload is a setup program. A double-click runs either one directly: the app, or its setup. The one-time question says **Install** for an install-mode package. A managed library copy is still available from **Open package → Install** in ExeWiz. Install keeps a verified copy in the current user's library and can add a menu shortcut when desktop integration is enabled.
 
 A Windows-only EXE or installer covers its own Windows target. To make a native package, supply equivalent builds for the other targets. ExeWiz opens the entry you provide. An installer launched as an entry can still do its own work, ask for permissions and make changes outside the ExeWiz library. ExeWiz tracks its managed copy and shortcut.
 
@@ -89,7 +89,7 @@ For a one-off package, enter the same details without a recipe. The two commands
 ./ewiz quick ./browser --name 'Signal Catch' --id org.example.signalcatch --version 1.0.0 --install -o Signal-Catch-Setup.ewz --test
 ```
 
-Open either file in the desktop launcher or with `./ewiz tui Signal-Catch.ewz`. Review the package before confirming Play or Install. The [Orbit example](../examples/Orbit/index.html) is a larger browser game with the same packaging workflow.
+Double-click either file, or check it first with `ewiz test Signal-Catch.ewz` or `./ewiz tui Signal-Catch.ewz`. The first double-click asks before it runs. The [Orbit example](../examples/Orbit/index.html) is a larger browser game with the same packaging workflow.
 
 ### Make the web build work from a file
 
@@ -217,7 +217,7 @@ In the desktop app, choose **Pack**, then **Browser game or app** or **Native bu
 2. In automation, require successful exit status from `test --json` and compare the reported target list against what you intend to ship. The report lists each target, entry, file count and expanded byte count. Save the finished file's SHA-256 digest and, for signed releases, publish the public signing key through a separate trusted channel.
 3. Run a trusted copy on actual target systems. Verify first launch, assets, runtime libraries, full app behavior and data saves. Test offline if you promise offline use. Check Run and Install separately and verify that removal preserves user data.
 4. For signed updates, test two successive versions with the same identity and source. Verify the default off setting and exercise both portable and installed copies. Follow the [update guide](updates.md).
-5. Try a fresh account with the launcher that recipients will actually install. Check the package open dialog or double-click association. A test pass covers archive integrity and extraction. Desktop integration and runtime depend on the machine.
+5. Try a fresh account with the launcher that recipients will actually install. Check the double-click association and the first-run question. A test pass covers archive integrity and extraction. Desktop integration and runtime depend on the machine.
 
 ## Troubleshooting
 
@@ -234,7 +234,7 @@ In the desktop app, choose **Pack**, then **Browser game or app** or **Native bu
 
 ## Platform-specific releases
 
-Some desktop tools require a particular operating system. ExeWiz 0.5.0 adds `--platform-specific` for one to five native builds. Use a normal native recipe and include just the platforms you built. The launcher lists them on review and checks the current CPU and OS before it enables Run and Install. It never substitutes another CPU, invokes an emulator or fetches a missing payload.
+Some desktop tools require a particular operating system. ExeWiz 0.5.0 adds `--platform-specific` for one to five native builds. Use a normal native recipe and include just the platforms you built. ExeWiz checks the current CPU and OS before it asks to run, and names the available builds when none match. It never substitutes another CPU, invokes an emulator or fetches a missing payload.
 
 For example, put your Windows x64 application and its runtime files in `windows/` next to this `recipe.json`. Keep your output outside the input folder.
 

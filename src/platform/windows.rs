@@ -87,10 +87,7 @@ pub(super) fn register() -> Result<()> {
 
     let (capabilities, _) = hive.create_subkey(CAPABILITIES)?;
     capabilities.set_value("ApplicationName", &"ExeWiz")?;
-    capabilities.set_value(
-        "ApplicationDescription",
-        &"Open and manage .ewz and .ewiz packages",
-    )?;
+    capabilities.set_value("ApplicationDescription", &"Run .ewz and .ewiz apps")?;
     let (associations, _) = capabilities.create_subkey("FileAssociations")?;
     for extension in PACKAGE_EXTENSIONS {
         let suffix = format!(".{extension}");

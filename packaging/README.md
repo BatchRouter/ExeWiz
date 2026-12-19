@@ -60,13 +60,13 @@ Sign release binaries using Authenticode. Packages or executable contents downlo
 
 ## Linux
 
-Build ExeWiz and ewiz on a supported distribution with the intended glibc baseline. The GUI uses the system desktop display and file picker. Install xdg-utils and shared-mime-info with your usual package manager. Most desktop distributions include both. The optional desktop-file-utils package adds a desktop application cache.
+Build ExeWiz and ewiz on a supported distribution with the intended glibc baseline. The GUI uses the system desktop display and file picker. Install xdg-utils and shared-mime-info with your usual package manager. Most desktop distributions include both. A double-click shows its first-run question and errors through zenity; without zenity the question cannot appear and the package does not run. The .deb and .rpm recommend it. The optional desktop-file-utils package adds a desktop application cache.
 
 Run ExeWiz and use the file integration control. This writes a user launcher under ExeWiz's data directory and registers a desktop entry and MIME definition covering both extensions under the current user's XDG data directory. Existing file handlers remain the user's choice. An installed app can add a separate applications menu entry.
 
 ## macOS
 
-For a local build on macOS 13 or later, install Apple's Command Line Tools and stable Rust. In the source folder run `bash packaging/preview.sh`. Extract the resulting archive in `dist`, open **ExeWiz.app** and choose **Open package** to try Orbit. The script runs the Rust tests and invokes the bundle script for this Mac. Interactive Finder launch and file association still need review on both Mac architectures.
+For a local build on macOS 13 or later, install Apple's Command Line Tools and stable Rust. In the source folder run `bash packaging/preview.sh`. Extract the resulting archive in `dist`, open **ExeWiz.app** once and choose **Enable double-click**, then double-click `Orbit.ewz` to try it. The first-run question is a native alert from the `ExeWiz-ui` helper and still needs checking on a real Mac. The script runs the Rust tests and invokes the bundle script for this Mac. Interactive Finder launch and file association still need review on both Mac architectures.
 
 Build ExeWiz and ewiz for each Apple architecture, or use lipo to combine the two GUI binaries before bundling a universal copy. Run the following on a Mac with Apple's Command Line Tools from the source checkout.
 
