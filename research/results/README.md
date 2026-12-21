@@ -1,5 +1,20 @@
 # Native platform test evidence
 
+The [combined workflow at d47205a](https://github.com/BatchRouter/ExeWiz/actions/runs/50834013820) ran both modes on six native OS and CPU combinations. The [92 archived reports](d47205a.json) contain 1,046 headless and 1,230 window checks that passed, including repeated checks. Each of the 34 compiled profiles passed 23 and 27 checks respectively. The 12 runtime profiles passed 22 and 26. The [83-case catalog](../reports/EWZ%20platform%20qualification.md) includes tests that still need implementation, permission or hardware.
+
+| Host | Compiled | Runtime | Headless passes | Window passes | Renderer |
+| --- | ---: | ---: | ---: | ---: | --- |
+| linux-arm64 | 6 | 2 | 182 | 214 | llvmpipe (LLVM 20.1.2, 128 bits) |
+| linux-x64 | 6 | 2 | 182 | 214 | llvmpipe (LLVM 20.1.2, 256 bits) |
+| macos-arm64 | 6 | 2 | 182 | 214 | Apple Software Renderer |
+| macos-x64 | 5 | 2 | 159 | 187 | Apple Software Renderer |
+| windows-arm64 | 5 | 2 | 159 | 187 | llvmpipe (LLVM 23.1.7, 128 bits) |
+| windows-x64 | 6 | 2 | 182 | 214 | llvmpipe (LLVM 23.1.7, 256 bits) |
+
+All six jobs also tested the [independent Go applications](#independent-go-applications), including the loop-variable result, rejection of newer syntax and the same-size edit. The packaged applications used the same eight source digests as the earlier runs. The shared renderer used software on every host. No physical GPU or speaker was measured.
+
+## Earlier three-window run
+
 At [ExeWiz 814c629](https://github.com/BatchRouter/ExeWiz/tree/814c6296fbf51fe782d01024de81c6e60802dfa7), the suite passed every check it executed. It implemented at most 27 of the [83 catalog entries](../reports/EWZ%20platform%20qualification.md) per run. A passing run establishes only the checks reported for that app, machine and mode.
 
 | Runs | Profiles | Checks passed | What ran |
@@ -46,3 +61,49 @@ printf 'Å雪🧭' | ./Count
 printf '\377' | ./Count
 # invalid input on stderr, exit 2
 ```
+
+## Provision a compiler with the network disabled
+
+The [offline provisioning script](../../scripts/check_offline_go.sh) uses a reviewed Linux x64 CLI, Bubblewrap, a merged /usr layout with Debian-style x86_64 libraries and the [official Go 1.27.3 Linux x64 archive](https://go.dev/dl/#go1.27.3). Fetch the archive separately. Nothing in the test downloads a compiler or changes the host installation.
+
+```sh
+scripts/check_offline_go.sh /path/to/ewiz /path/to/go1.27.3.linux-amd64.tar.gz
+```
+
+On 21 December 2026 the Linux x64 experiment used the CLI built from `814c629`. The process had only a loopback interface, no Go on its search path and an empty compiler cache. It saw the reviewed UTF-8 program, the tool archive, the CLI, a small set of utilities and system libraries. A 1 GiB temporary filesystem and a four-minute outer deadline bounded the test.
+
+1. Before provisioning, compilation requested a Go installation and left no executable.
+2. The script copied the archive into its private directory and checked the [published SHA-256](https://go.dev/dl/), `65efbc80fdc1fa2cd2631cad5b481777a68e8725f34e89f50fc6ac714e379b40`. A separate trial with an invalid archive stopped at this check.
+3. After unpacking, the tool reported Go 1.27.3. Builds with empty and populated Go caches returned the expected UTF-8 result. Both executables hashed to `ac6df0eb1677fe7ff5beb5065b128507139b7119b602730334219b47cda15590`.
+
+This is a disposable Linux developer experiment. The script supplies the compiler outside the application archive. The desktop launcher still needs its own trusted installation, isolation, update and recovery policies. The trial leaves other hosts, hostile input and cache poisoning unqualified.
+
+## Foreground execution with GrepWiz
+
+This check uses an installer containing native binaries. It tests the released application's terminal behavior separately from the source experiments. On Linux x64 the [optimized ExeWiz candidate](https://github.com/BatchRouter/ExeWiz/actions/runs/50830604982) ran the [pinned GrepWiz installer](https://github.com/BatchRouter/CoreWiz/blob/f1c61e3/scripts/ewz/candidate-SHA256SUMS) and compared it with GrepWiz 0.2.0. Use Python 3.11 or newer on Linux with procfs and process file descriptors. The [driver](../../scripts/check_terminal_linux.py) checks the package digest and uses a private profile and terminal.
+
+```sh
+python3 scripts/check_terminal_linux.py /path/to/ewiz /path/to/gwz /path/to/GrepWiz-Setup.ewz
+```
+
+| Case | Expected and observed | Direct (ms) | EWZ (ms) |
+| --- | --- | ---: | ---: |
+| Relative Unicode filename with spaces, literal shell characters | Match on stdout and exit 0 | 2 | 5,657 |
+| Piped UTF-8 input | Match on stdout and exit 0 | 3 | 4,290 |
+| No matching line | Exit 1 | 2 | 4,774 |
+| Invalid regular expression | Diagnostic on stderr and exit 2 | 3 | 4,369 |
+
+All four comparisons matched both output streams byte for byte. Ctrl+C in a private pseudo-terminal stopped the launcher and its blocked command. The first call staged the app in an empty profile. The other three reused that profile. These are single observations of different cases. The timings include package handling and process startup. They show a launch cost that needs profiling before making a speed claim. Repeat an identical workload under controlled cache conditions and time verification, staging and execution separately.
+
+### Removing duplicate inspection on explicit file runs
+
+[Change 6d13e20](https://github.com/BatchRouter/ExeWiz/commit/6d13e20) moves the full inspection of a path passed to `ewiz exec --yes` under the manager lock. It eliminates the preceding inspection on that path. The app ID and interactive confirmation paths still recheck the review. The manager continues to check the archive digest, verify staged files and reject portable packages for terminal execution. The Linux tests replace an extracted companion with the wrong binary and verify recovery without saving approval.
+
+On Linux x64, both [d47205a](https://github.com/BatchRouter/ExeWiz/commit/d47205a) and the new revision used Rust 1.100.1 and `cargo build --locked --release --no-default-features --bin ewiz`. Each command searched identical piped UTF-8 bytes through the same GrepWiz package and matched the direct CLI. Use the driver above with `--baseline /path/to/previous/ewiz` to repeat. The two builds shared a temporary profile. After one excluded warm-up each, the test alternated order on each pair.
+
+| Revision | Six warm observations in ms | Median in ms |
+| --- | --- | ---: |
+| d47205a | 4483.168, 4442.638, 5205.453, 4383.118, 4429.300, 4447.682 | 4445.160 |
+| 6d13e20 | 2934.020, 2578.887, 2837.534, 2760.848, 2520.913, 2621.796 | 2691.322 |
+
+The median fell 39.5% for this one packaged command. A warm launch still takes seconds. This limited comparison cannot support a general speed ranking. The next measurement should separate decompression, digest checks and host startup.

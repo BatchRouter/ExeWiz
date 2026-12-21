@@ -63,8 +63,11 @@ PAGES = {
     "research/launch.md": ("launch-study", "Native and WebAssembly launch times"),
 }
 EXAMPLES = {
-    "research/results/814c629.json": ("lab-archive", "Platform test archive"),
+    "research/results/d47205a.json": ("six-host-archive", "Six-host window and headless results"),
+    "research/results/814c629.json": ("lab-archive", "First platform test archive"),
     "scripts/collect_suite_reports.py": ("lab-collector", "Report collector"),
+    "scripts/check_terminal_linux.py": ("terminal-linux", "GrepWiz terminal comparison"),
+    "scripts/check_offline_go.sh": ("offline-provision", "Offline Go provisioning"),
     "research/native/offline-png.sh": ("offline-go", "Isolated PNGInfo check"),
     "research/native/utf8count/main.go": ("utf8-go", "UTF-8 counter"),
     "sdk/conformance/Tally.csproj": ("dotnet-tally", "C# Tally project"),

@@ -1,6 +1,6 @@
 # Research: one .ewz that runs natively on every machine
 
-Start with [Compiler qualification and language support](reports/Compiler%20qualification%20and%20language%20support.md) for what works today, which compilers to reuse and what to test next. The [83-case qualification catalog](reports/EWZ%20platform%20qualification.md) drives the lab. Read the [test results and reproduction steps](results/README.md) or inspect the [per-host results at 814c629](results/814c629.json).
+Start with [Compiler qualification and language support](reports/Compiler%20qualification%20and%20language%20support.md) for what works today, which compilers to reuse and what to test next. The [83-case qualification catalog](reports/EWZ%20platform%20qualification.md) drives the lab. Read the [test results and reproduction steps](results/README.md) or inspect the [six-host results at d47205a](results/d47205a.json).
 
 ## Compiler studies
 
@@ -35,10 +35,12 @@ Build one reviewed source archive per app and use each host's native toolchain. 
 - [x] Compare fixed source fixtures on six OS and CPU combinations. Record Java gaps and runtime dependencies separately.
 - [x] Compare [independent Go programs](results/README.md#independent-go-applications) with expected outputs. Verify an isolated Linux rebuild using a preinstalled toolchain.
 - [x] Run all eight variants in native windows on Linux x64, Windows x64 and macOS ARM64. Preserve software renderer names and raw frame intervals.
-- [ ] Start without developer tools. Provision an authenticated offline compiler pack, build under restricted permissions and check the actual child architecture and loaded dependencies.
+- [x] On Linux x64, [provision Go offline](results/README.md#provision-a-compiler-with-the-network-disabled) from a pinned archive and verify that an invalid archive is rejected. Compare cold and warm builds in a temporary environment.
+- [ ] Repeat on clean computers across all target systems. Integrate trusted provisioning into the launcher, restrict build permissions and check the actual child architecture and loaded dependencies.
 - [ ] Repeat launch through a verified cache. Change one input at a time, interrupt the build and recover without losing user data. Check OS signing, first launch and updates on clean accounts.
 - [ ] Qualify independent programs in Rust, C, C++ and C# against the same SDK contract. Resolve the two Java gaps. Trial Zig and Dart with the same acceptance tests.
-- [ ] Run the remaining window combinations. Exercise language-specific networking and rendering, accessibility, audio routing, permission changes and real GPUs against the catalog.
+- [x] Run all 46 available profiles in both modes on [six hosts](https://github.com/BatchRouter/ExeWiz/actions/runs/50834013820). Keep the two unavailable Java targets visible.
+- [ ] Exercise language-specific networking and rendering, accessibility, audio routing, permission changes and real GPUs against the catalog.
 
 CoreWiz maintains the [suite goal and release checklist](https://github.com/BatchRouter/CoreWiz/blob/codex/wiz-release-audit/.fleet/wiz-goal.md), [app audit](https://github.com/BatchRouter/CoreWiz/blob/f1c61e3/docs/wiz-audit.md), [release ledger](https://github.com/BatchRouter/CoreWiz/blob/f1c61e3/docs/ewz-coverage.md) and [desktop workflow used for the archived results](https://github.com/BatchRouter/CoreWiz/blob/f1c61e3/.github/workflows/ewz-desktop.yml). The [combined headless and desktop workflow](../.github/workflows/native-source.yml) lives here.
 
