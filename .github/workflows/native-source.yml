@@ -55,11 +55,29 @@ jobs:
           package-manager-cache: false
       - name: Provision Native Image where the JDK 25 community build is available
         if: matrix.host != 'darwin/amd64' && matrix.host != 'windows/arm64'
-        uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1
-        with:
-          distribution: graalvm-community
-          java-version: '25'
-          github-token: ${{ github.token }}
+        shell: pwsh
+        env:
+          EXPECTED_HOST: ${{ matrix.host }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          # Community release graal-25.6.5.1. Check the archive before extraction.
+          $assets = @{
+            'linux/amd64' = @('linux-x64_bin.tar.gz', 'd792848db26f1602f0a5cf2cd9279d9a652d32ab450d891ce616c9ca67e359d0')
+            'linux/arm64' = @('linux-aarch64_bin.tar.gz', 'd8e6edf0009bb5d70c6a670eb030d36aa804795427306434c0f7f63c01435307')
+            'darwin/arm64' = @('macos-aarch64_bin.tar.gz', '19ef5175f18fe2a957a5ec4cc3dd263a164e88ae621cf80ee1c715ede72469f0')
+            'windows/amd64' = @('windows-x64_bin.zip', '1f534c46337f838880553c47f973a3d769b4058036288afcec930e2abddf06a1')
+          }
+          $suffix, $hash = $assets[$env:EXPECTED_HOST]
+          $archive = Join-Path $env:RUNNER_TEMP $suffix
+          $jdk = Join-Path $env:RUNNER_TEMP 'graal-ce'
+          curl -fsSL --retry 3 --max-time 300 -o $archive "https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.6.5.1/graalvm-community-jdk-25i6-25.0.5.1_$suffix"
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $hash) { throw 'Incorrect JDK digest' }
+          New-Item -ItemType Directory -Path $jdk | Out-Null
+          tar -xf $archive --strip-components=1 -C $jdk
+          if ($IsMacOS) { $jdk = Join-Path $jdk 'Contents/Home' }
+          (Join-Path $jdk 'bin') >> $env:GITHUB_PATH
+          "JAVA_HOME=$jdk" >> $env:GITHUB_ENV
       - name: Build the host CLI and check the SDK samples
         shell: pwsh
         env:
