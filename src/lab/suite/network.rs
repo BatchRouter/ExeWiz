@@ -1,7 +1,7 @@
 use anyhow::{Result, bail, ensure};
 use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream, UdpSocket};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const LIMIT: Duration = Duration::from_secs(2);
 
@@ -28,12 +28,27 @@ pub(super) fn check(id: &str) -> Result<String> {
     })?;
     let mut client = TcpStream::connect_timeout(&listener.local_addr()?, LIMIT)?;
     listener.set_nonblocking(true)?;
-    let (mut server, peer) = listener.accept()?;
+    let start = Instant::now();
+    let (mut server, peer) = loop {
+        match listener.accept() {
+            Ok(pair) => break pair,
+            Err(e)
+                if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::Interrupted)
+                    && start.elapsed() < LIMIT =>
+            {
+                std::thread::sleep(Duration::from_millis(1))
+            }
+            Err(e) => return Err(e.into()),
+        }
+    };
     ensure!(
         peer == client.local_addr()? && peer.ip().is_loopback(),
         "Unexpected peer"
     );
     for socket in [&client, &server] {
+        // Darwin can inherit the listening socket's nonblocking flag. Set the
+        // stream mode explicitly before using read_exact with a deadline.
+        socket.set_nonblocking(false)?;
         socket.set_read_timeout(Some(LIMIT))?;
         socket.set_write_timeout(Some(LIMIT))?;
     }
@@ -78,4 +93,19 @@ pub(super) fn check(id: &str) -> Result<String> {
         request.len(),
         data.len()
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn loopback_streams_wait_for_their_payload() {
+        for _ in 0..12 {
+            for id in ["N01", "N02"] {
+                super::check(id).unwrap();
+            }
+        }
+        let start = std::time::Instant::now();
+        super::check("N04").unwrap();
+        assert!(start.elapsed() >= std::time::Duration::from_millis(20));
+    }
 }
