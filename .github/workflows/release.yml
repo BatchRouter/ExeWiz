@@ -33,7 +33,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           path: incoming
-      - name: Check six kits, matching manuals and eight platform installers
+      - name: Check six kits, matching manuals, research archive and eight platform installers
         run: python3 -IB scripts/stage_release.py
       - name: Build and verify the EWZ from the six kits
         uses: BatchRouter/CoreWiz/scripts/ewz@3eca081ae260a37f1a6bd9cb9a574eb87c074085
@@ -76,7 +76,8 @@ jobs:
         run: |
           echo "$EXPECTED  SHA256SUMS" | sha256sum --check --strict
           sha256sum --check --strict SHA256SUMS
-          test "$(wc -l < SHA256SUMS)" -eq 18
+          test "$(wc -l < SHA256SUMS)" -eq 19
+          test -s ExeWiz-Research.zip
           test -s ExeWiz-Setup.ewz
           diff -u <(awk '{print $2}' SHA256SUMS | LC_ALL=C sort) <(find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | LC_ALL=C sort)
       - name: Create a new release with all downloads

@@ -72,6 +72,7 @@ PAGES = {
     "research/launch.md": ("launch-study", "Native and WebAssembly launch times"),
 }
 EXAMPLES = {
+    "scripts/stage_release.py": ("stage-release", "Verify release files and archived research"),
     "scripts/export_research.py": ("export-research", "Export the source and offline handbook"),
     "scripts/collect_local_suite.py": ("local-network-check", "Collect Linux platform results"),
     "research/results/6c75a21.json": ("platform-6c75a21", "Platform reports at 6c75a21"),

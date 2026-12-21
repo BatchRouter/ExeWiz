@@ -8,7 +8,11 @@ The [Linux network measurements](results/README.md#language-network-checks-on-li
 
 ## Keep an offline copy
 
-From a clean ExeWiz checkout, install the [build dependencies](../packaging/README.md) and `markdown-it-py==4.0.0`. Run these commands at the repository root. On Windows use the path to `ewiz.exe`.
+Open the [ExeWiz CI runs](https://github.com/BatchRouter/ExeWiz/actions/workflows/ci.yml) and choose a successful build that includes the `ExeWiz-Research` artifact. Download and unpack it to get `ExeWiz-Research.zip`. Build artifacts expire after seven days. The release workflow also stages this ZIP alongside the installers and lists its digest in `SHA256SUMS`. Older releases lack this download.
+
+The [release check](../scripts/stage_release.py) compares every source file with the checkout, the handbook with the kit manuals and all 16 sample digests with their SDK records. It rejects missing files, unrecognized entries and mixed revisions.
+
+To build it locally from a clean ExeWiz checkout, install the [build dependencies](../packaging/README.md) and `markdown-it-py==4.0.0`. Run these commands at the repository root. On Windows use the path to `ewiz.exe`.
 
 ```sh
 cargo build --locked --bins

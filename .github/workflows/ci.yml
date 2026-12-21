@@ -167,6 +167,23 @@ jobs:
           print(f"{digest}  {archive.name}")
           PY
 
+      - name: Export the research, handbook and 16 source packages
+        if: runner.os == 'Linux'
+        run: |
+          python3 -B scripts/export_research.py target/release/ewiz dist/ExeWiz-Research.zip
+          python3 -IB scripts/stage_release.py --check-research
+
+      - name: Upload the offline research archive
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ExeWiz-Research
+          path: dist/ExeWiz-Research.zip
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 7
+
       - name: Upload the verified kit
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
