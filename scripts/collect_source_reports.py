@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import re
 
-from check_source import INVALID, PINS, SUM, VALID
+from check_source import CSHARP, INVALID, PINS, SUM, VALID
 
 TARGETS = {
     "ubuntu-24.04": ("Linux", "amd64"),
@@ -17,8 +17,12 @@ TARGETS = {
 }
 
 
-def collect(directory):
+def collect(directory, *, include_csharp=False):
     reference = json.loads((SUM / "linux-x64.json").read_bytes())["results"]
+    pins = PINS
+    if include_csharp:
+        reference.update(json.loads((SUM / "csharp-linux-x64.json").read_bytes())["results"])
+        pins = PINS | CSHARP
     hosts = {}
     for runner, (system, arch) in TARGETS.items():
         path = directory / f"independent-{runner}" / "independent.json"
@@ -26,10 +30,10 @@ def collect(directory):
         report = json.loads(raw)
         host = f"{system.lower()}/{arch}"
         if (report["target"] != host or report["os"] != system
-                or report["results"].keys() != PINS.keys()):
+                or report["results"].keys() != pins.keys()):
             raise ValueError(f"{runner} has the wrong host or language coverage")
         results = {}
-        for language, pin in PINS.items():
+        for language, pin in pins.items():
             row = report["results"][language]
             expected = {"package_sha256": pin, "package_bytes": reference[language]["package_bytes"],
                         "vectors_per_binary": len(VALID) + len(INVALID) + 3,
@@ -63,9 +67,11 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path, help="Contains independent-RUNNER artifact folders")
     parser.add_argument("--commit", required=True)
     parser.add_argument("--run", required=True, type=int)
+    parser.add_argument("--include-csharp", action="store_true",
+                        help="Require all five languages. Older runs cover the original four.")
     args = parser.parse_args()
     if not re.fullmatch("[0-9a-f]{40}", args.commit) or args.run < 1:
         parser.error("Provide a full commit and a positive workflow run ID")
     print(json.dumps({"revision": args.commit,
                       "run": f"https://github.com/BatchRouter/ExeWiz/actions/runs/{args.run}",
-                      "hosts": collect(args.directory)}, indent=2))
+                      "hosts": collect(args.directory, include_csharp=args.include_csharp)}, indent=2))

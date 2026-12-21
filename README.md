@@ -229,7 +229,7 @@ Start with the [research library](research/README.md) for the compiler studies, 
 
 Try the [Tally SDK lab](sdk/conformance/README.md) to compare eight implementations of the same small app. The experimental launcher recognizes fixed source samples and builds them locally. Read [the native execution study](research/reports/Native%20execution%20for%20ExeWiz.md) and [the test plan](research/reports/Testing%20native%20EWZ%20applications.md) for the results and limits.
 
-For a program outside the built-in samples, try [Sum in Rust, C, C++ or Go](research/native/sum/README.md). The development command `ewiz lab run-source` accepts a reviewed source package and its expected digest. It builds with a local compiler and forwards terminal input and arguments. Only use trusted code. The compiler and program have your account’s permissions.
+For a program outside the built-in samples, try [Sum in Rust, C, C++, Go or C#](research/native/sum/README.md). The development command `ewiz lab run-source` accepts a reviewed source package and its expected digest. It builds with a local compiler and forwards terminal input and arguments. Only use trusted code. The compiler and program have your account’s permissions.
 
 A prebuilt native executable was fastest in our [Linux launch test](research/launch.md). The same short Rust workload took a median 2.79 ms natively, 6.70 ms with locally precompiled WebAssembly and 53.87 ms when Wasmtime compiled it on each launch. These timings exclude package verification. See the [compression comparison](docs/compression.md) for download sizes.
 

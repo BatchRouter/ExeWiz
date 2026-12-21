@@ -44,6 +44,8 @@ Unzip the archive and open the handbook in a browser. Use the development runner
 
 The current research target excludes embedded executables, emulation, interpreters and WebAssembly. The earlier Wasmtime proposal and the [startup comparison](launch.md) remain here as background. Existing ExeWiz formats continue to support native payloads, Lua, WASI and web apps.
 
+The [independent C# program](native/sum/README.md#an-offline-c-build) extends Sum to a fifth language. With .NET 10 Native AOT packs already present, the Linux x64 build passed offline. The direct and EWZ executables produced the same answers but had different digests.
+
 ## SDK and host qualification
 
 [Testing native EWZ applications](reports/Testing%20native%20EWZ%20applications.md) lists the checks for each language, OS and CPU. The [Tally lab](../sdk/conformance/README.md) runs one source package per binding through the same desktop, terminal, image and audio checks.
@@ -65,7 +67,8 @@ Build one reviewed source archive per app and use each host's native toolchain. 
 - [ ] Repeat launch through a verified cache. Change one input at a time, interrupt the build and recover without losing user data. Check OS signing, first launch and updates on clean accounts.
 - [x] Compile and run independent Rust, C, C++ and Go programs from reviewed source on Linux x64. Compare direct builds, malformed input, diagnostics and offline behavior.
 - [x] Repeat the [independent four-language comparison](native/sum/README.md#four-programs-on-six-native-hosts) on all six hosts. Check the original ZIP digests and record differences in executable bytes.
-- [ ] Qualify an independent C# program and exercise the shared SDK contract in each language. Resolve the two Java gaps. Trial Zig and Dart with the same acceptance tests.
+- [x] Compile and run an independent [C# program](native/sum/main.cs) offline on Linux x64. Compare two native executables on 25 cases each and three foreground runs. Keep [both output digests](native/sum/csharp-linux-x64.json).
+- [ ] Repeat independent C# checks on the other five hosts and exercise the shared SDK contract in each language. Resolve the two Java gaps. Trial Zig and Dart with the same acceptance tests.
 - [x] Run all 46 available profiles in both modes on [six hosts](https://github.com/BatchRouter/ExeWiz/actions/runs/50834013820). Keep the two unavailable Java targets visible.
 - [x] Add a [local TCP and HTTP fixture](../sdk/conformance/README.md#test-networking-in-the-selected-language) to all eight language samples. Check a complete response and a truncated body independently.
 - [ ] Extend the language tests to DNS, TLS, redirects, interrupted transfers and reconnection. Exercise language-specific rendering, accessibility, audio routing, permission changes and real GPUs against the catalog.

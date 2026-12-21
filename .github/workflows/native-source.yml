@@ -112,7 +112,7 @@ jobs:
           if ($IsWindows) {
             python scripts/check_lab.py target/debug/ewiz.exe @samples
             python scripts/check_source_go.py target/debug/ewiz.exe
-            python scripts/check_source.py target/debug/ewiz.exe --expected-host $env:EXPECTED_HOST --report independent.json
+            python scripts/check_source.py target/debug/ewiz.exe --profile all --expected-host $env:EXPECTED_HOST --report independent.json
             python scripts/check_suite.py target/debug/ewiz.exe reports @samples
             # This driver stays in this temporary job, beside the test executable only.
             $hashes = @{
@@ -128,7 +128,7 @@ jobs:
           } else {
             python3 scripts/check_lab.py target/debug/ewiz @samples
             python3 scripts/check_source_go.py target/debug/ewiz
-            python3 scripts/check_source.py target/debug/ewiz --expected-host $env:EXPECTED_HOST --report independent.json
+            python3 scripts/check_source.py target/debug/ewiz --profile all --expected-host $env:EXPECTED_HOST --report independent.json
             python3 scripts/check_suite.py target/debug/ewiz reports @samples
             if ($IsLinux) {
               xvfb-run -a -s '-screen 0 1280x920x24 -noreset -nolisten tcp' python3 scripts/check_suite.py target/debug/ewiz desktop-reports @samples --window

@@ -1,10 +1,11 @@
-"""Compare four independent programs with direct builds and exact input/output vectors."""
+"""Compare independent programs with direct builds and exact input/output vectors."""
 import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
 import platform
+import shutil
 import struct
 import subprocess
 import tempfile
@@ -18,6 +19,7 @@ PINS = {
     "cpp": "cb09a2191e2f0dd23f6cb2946c483febceec6061ae3cc6d9479b89bd6fd0807e",
     "go": "cc34ce103adee222b7df4fcfbd358cbb735555fc0263b1bb9132bea862283c0e",
 }
+CSHARP = {"cs": "351eb2ea5da7cedafd462a0368c2aebe76b09ef8dd600386f2a42c02f71b6eb8"}
 WINDOWS = os.name == "nt"
 EXE = ".exe" if WINDOWS else ""
 VALID = [
@@ -126,7 +128,15 @@ def check(ewiz, ext, pin):
             raise ValueError("Unreviewed input produced an executable")
         run(*compile_cmd, pin, out)
         run(*compile_cmd, pin, out, success=False)
-        run(*direct_build(ext, direct))
+        if ext == "cs":
+            shutil.copyfile(ROOT / "sdk/conformance/Tally.csproj", work / "app.csproj")
+            (work / "empty-feed").mkdir()
+            run("dotnet", "publish", "app.csproj", "-c", "Release", "-o", "out",
+                "--source", "empty-feed", "-p:NuGetAudit=false", "-p:UseSharedCompilation=false",
+                "-p:ImportDirectoryBuildProps=false", "-p:ImportDirectoryBuildTargets=false")
+            direct = work / "out" / ("app" + EXE)
+        else:
+            run(*direct_build(ext, direct))
         filename = "input $(literal) - 1.txt"
         (work / filename).write_bytes(b"100 -3 9\r\n")
         for binary in (direct, out):
@@ -164,12 +174,15 @@ if __name__ == "__main__":
     parser.add_argument("ewiz", type=Path)
     parser.add_argument("--report", type=Path)
     parser.add_argument("--expected-host")
+    parser.add_argument("--profile", choices=["base", "csharp", "all"], default="base",
+                        help="Base covers Rust, C, C++ and Go. C# requires the .NET 10 Native AOT packs.")
     args = parser.parse_args()
     launcher = args.ewiz.resolve(strict=True)
     if args.expected_host and target(launcher) != args.expected_host:
         raise ValueError("Host and launcher architecture differ")
     results = {}
-    for extension, sha in PINS.items():
+    profiles = {"base": PINS, "csharp": CSHARP, "all": PINS | CSHARP}
+    for extension, sha in profiles[args.profile].items():
         results[extension] = check(launcher, extension, sha)
         print(f"PASS {extension}: {results[extension]}", flush=True)
     if args.report:

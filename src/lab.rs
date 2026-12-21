@@ -37,7 +37,7 @@ enum Action {
         #[arg(long)]
         report: Option<PathBuf>,
     },
-    /// Package one trusted .rs, .c, .cpp or .go file for a local native compiler.
+    /// Package one trusted .rs, .c, .cpp, .cs or .go file for a local native compiler.
     PackSource { source: PathBuf, output: PathBuf },
     /// Compile reviewed source without running it. Only use trusted code.
     CompileSource {

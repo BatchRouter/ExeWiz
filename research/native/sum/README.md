@@ -1,8 +1,8 @@
-# Four native compilers, one command-line contract
+# Five native compilers, one command-line contract
 
 Sum reads signed decimal integers from standard input or one relative file path. It prints the sum and exits 0. Bad input prints `invalid` on standard error and exits 2. A package carries one source file and its manifest. Each host compiles that same input for its own CPU.
 
-The implementations are independent programs. None of their source is embedded in the ExeWiz launcher. They use the same local compiler commands as the Tally lab. These packages have no desktop entry, precompiled app, interpreter or WebAssembly payload.
+The implementations are independent programs. None of their source is embedded in the ExeWiz launcher. They use the local toolchains from the Tally lab. These packages have no desktop entry, precompiled app, interpreter or WebAssembly payload.
 
 ## Try it with Rust
 
@@ -26,6 +26,35 @@ Both commands should print `6`. To test file arguments, create a file named `val
 Use only reviewed code, tools and inputs. **There is no sandbox in these commands.** Both the compiler and the resulting program run with your permissions. Source code may read files at compile time. Matching a SHA-256 digest establishes which bytes were selected. It gives no assurance about authorship or safety. A checksum supplied with an untrusted download is insufficient. Neither double-click nor ordinary `ewiz exec --yes` opts into this source profile.
 
 The adapter accepts at most 256 KiB for the whole archive. It normalizes CRLF to LF and reconstructs the exact canonical ZIP before invoking a compiler. The launcher selects its own compiler, arguments and entry name. The archive cannot specify a shell command. It accepts a single UTF-8 entry and provides no dependency resolver. It validates the native executable format and CPU before publishing an output or running the child. Compiler failures retain up to 64 KiB of diagnostics.
+
+## An offline C# build
+
+The [C# program](main.cs) implements the same signed integer contract. Its 1,785-byte EWZ contains `main.cs` and a manifest. The launcher writes the [fixed project file](../../../sdk/conformance/Tally.csproj) into a fresh directory as `app.csproj`. It selects the .NET 10 Native AOT toolchain and points NuGet at an empty local feed. An application cannot supply a project, build targets or a package feed through this format.
+
+On Linux x64 we used SDK 10.0.405, the 10.0.16 Native AOT packs and GCC 13. The [isolated check](offline-csharp.sh) mounted the SDK and NuGet package cache read-only under Bubblewrap, with a new home and no external network interface. An earlier run stalled while NuGet was starting in a namespace with no account records. The working fixture supplies a single temporary user and group. No host account file is needed.
+
+| Observation | Result on Linux x64 |
+| --- | --- |
+| Direct publish and EWZ compilation | Both emitted native x86-64 ELF executables. The EWZ build was 1,324,592 bytes. |
+| Standard input, paths, boundaries and malformed bytes | All 25 cases passed for each executable, including exact stdout, stderr and exit status. |
+| Foreground source runner | All three checks passed, covering stdin, a filename with shell punctuation and an error. |
+| Rejected source | A bad digest stopped the build. A syntax error named `main.cs` and left no executable. |
+| Output identity | The [executable hashes](csharp-linux-x64.json) differ. We have no reproducible binary result for C#. |
+
+In a separate missing-cache check, an empty `NUGET_PACKAGES` directory produced NU1101 for the missing compiler pack. ExeWiz returned an error and left no output file. The compiler packs still need separate provisioning. See Microsoft's [Native AOT prerequisites and limitations](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/) and [NuGet cache documentation](https://learn.microsoft.com/en-us/nuget/consume-packages/managing-the-global-packages-and-cache-folders).
+
+To repeat the experiment, preinstall the native build tools, .NET 10 SDK and matching Native AOT packs. Use a development build of ExeWiz. Run from the repository root with a new destination directory.
+
+```sh
+ewiz=target/debug/ewiz
+mkdir csharp-example
+"$ewiz" lab pack-source research/native/sum/main.cs csharp-example/Sum.ewz
+digest=351eb2ea5da7cedafd462a0368c2aebe76b09ef8dd600386f2a42c02f71b6eb8
+printf '2 -5 9\n' | "$ewiz" lab run-source csharp-example/Sum.ewz --sha256 "$digest"
+bash research/native/sum/offline-csharp.sh "$ewiz" > csharp-example/result.json
+```
+
+The foreground command should print `6`. The [test driver](../../../scripts/check_source.py) also accepts `--profile csharp` or `--profile all` outside Bubblewrap. The hosted comparison requests all five languages after the Tally checks provision the native packs. Pass `--include-csharp` to the [collector](../../../scripts/collect_source_reports.py) for those runs. It requires the five source digests and complete coverage on all six hosts. Earlier results below cover the original four languages.
 
 ## Four programs on six native hosts
 

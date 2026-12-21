@@ -9,6 +9,7 @@ pub(super) enum Language {
     Rust,
     C,
     Cpp,
+    CSharp,
 }
 
 impl Language {
@@ -18,7 +19,8 @@ impl Language {
             Some("rs") => Ok(Self::Rust),
             Some("c") => Ok(Self::C),
             Some("cpp") => Ok(Self::Cpp),
-            _ => anyhow::bail!("Expected a .go, .rs, .c or .cpp source file"),
+            Some("cs") => Ok(Self::CSharp),
+            _ => anyhow::bail!("Expected a .go, .rs, .c, .cpp or .cs source file"),
         }
     }
 
@@ -28,6 +30,7 @@ impl Language {
             Self::Rust => "main.rs",
             Self::C => "main.c",
             Self::Cpp => "main.cpp",
+            Self::CSharp => "main.cs",
         }
     }
 
@@ -37,6 +40,7 @@ impl Language {
             Self::Go => br#"{"format":"ewz-go-lab-1","entry":"main.go","language":"go","dependencies":"stdlib"}"#,
             Self::Rust => br#"{"format":"ewz-source-lab-1","entry":"main.rs","language":"rust","edition":"2021","dependencies":"stdlib"}"#,
             Self::C => br#"{"format":"ewz-source-lab-1","entry":"main.c","language":"c","standard":"c17","dependencies":"stdlib"}"#,
+            Self::CSharp => br#"{"format":"ewz-source-lab-1","entry":"main.cs","language":"csharp","framework":"net10.0","publish":"native-aot","dependencies":"stdlib"}"#,
             Self::Cpp => br#"{"format":"ewz-source-lab-1","entry":"main.cpp","language":"cpp","standard":"c++17","dependencies":"stdlib"}"#,
         }
     }
@@ -52,6 +56,27 @@ impl Language {
                 let mut rust = Command::new("rustc");
                 rust.args(["--edition=2021", "-O"]);
                 rust
+            }
+            Self::CSharp => {
+                let mut dotnet = Command::new("dotnet");
+                dotnet
+                    .env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
+                    .env("DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE", "true")
+                    .args([
+                        "publish",
+                        "app.csproj",
+                        "-c",
+                        "Release",
+                        "-o",
+                        "out",
+                        "--source",
+                        "empty-feed",
+                        "-p:NuGetAudit=false",
+                        "-p:ImportDirectoryBuildProps=false",
+                        "-p:ImportDirectoryBuildTargets=false",
+                        "-p:UseSharedCompilation=false",
+                    ]);
+                return dotnet;
             }
             Self::C | Self::Cpp => {
                 let cpp = self == Self::Cpp;
@@ -171,6 +196,14 @@ fn build(package: &Path, expected: &str, go_only: bool, root: &Path) -> Result<P
     if language == Language::Go {
         fs::write(root.join("go.mod"), "module ewz.local/app\n\ngo 1.21\n")?;
     }
+    if language == Language::CSharp {
+        // Only the launcher supplies MSBuild input. Require locally provisioned AOT packs.
+        fs::write(
+            root.join("app.csproj"),
+            include_str!("../../sdk/conformance/Tally.csproj"),
+        )?;
+        fs::create_dir(root.join("empty-feed"))?;
+    }
     let name = if cfg!(windows) { "app.exe" } else { "app" };
     let mut compiler = language.compiler(Path::new(name));
     let tool = compiler.get_program().to_string_lossy().into_owned();
@@ -196,7 +229,11 @@ fn build(package: &Path, expected: &str, go_only: bool, root: &Path) -> Result<P
         std::io::copy(&mut diagnostics.take(64 * 1024), &mut std::io::stderr())?;
         anyhow::bail!("{tool} build failed ({status})");
     }
-    let binary = root.join(name);
+    let binary = if language == Language::CSharp {
+        root.join("out").join(name)
+    } else {
+        root.join(name)
+    };
     crate::package::check_compiler_output(&binary)?;
     Ok(binary)
 }

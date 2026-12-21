@@ -22,6 +22,21 @@ class IndependentComparisons(unittest.TestCase):
         self.path = self.root / "independent-windows-11-arm" / "independent.json"
         self.report = json.loads(self.path.read_bytes())
 
+    def test_five_language_run_requires_csharp_on_every_host(self):
+        with self.assertRaises(ValueError):
+            collect(self.root, include_csharp=True)
+        extra = json.loads((SUM / "csharp-linux-x64.json").read_bytes())["results"]
+        for path in self.root.glob("independent-*/independent.json"):
+            report = json.loads(path.read_bytes())
+            report["results"].update(extra)
+            path.write_text(json.dumps(report))
+        self.assertEqual(len(collect(self.root, include_csharp=True)), 6)
+        with self.assertRaises(ValueError):
+            collect(self.root)
+        self.path.write_text(json.dumps(self.report))
+        with self.assertRaises(ValueError):
+            collect(self.root, include_csharp=True)
+
     def test_hash_difference_is_preserved_and_local_metadata_is_omitted(self):
         row = self.report["results"]["rs"]
         row.update(direct_sha256="b" * 64, private_path="local-only")
