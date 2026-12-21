@@ -41,6 +41,8 @@ On Linux x64 we used SDK 10.0.405, the 10.0.16 Native AOT packs and GCC 13. The 
 | Rejected source | A bad digest stopped the build. A syntax error named `main.cs` and left no executable. |
 | Output identity | The [executable hashes](csharp-linux-x64.json) differ. We have no reproducible binary result for C#. |
 
+We also compiled the same source package with the optimized Linux launcher and ran its output in a second isolated environment without the SDK or a `dotnet` executable. It read `2 -5 9` and printed `6`. The ELF dependency list named `libm.so.6`, `libc.so.6` and `ld-linux-x86-64.so.2`. This checks the small Sum program on this host. Other C# programs may require additional native libraries.
+
 In a separate missing-cache check, an empty `NUGET_PACKAGES` directory produced NU1101 for the missing compiler pack. ExeWiz returned an error and left no output file. The compiler packs still need separate provisioning. See Microsoft's [Native AOT prerequisites and limitations](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/) and [NuGet cache documentation](https://learn.microsoft.com/en-us/nuget/consume-packages/managing-the-global-packages-and-cache-folders).
 
 To repeat the experiment, preinstall the native build tools, .NET 10 SDK and matching Native AOT packs. Use a development build of ExeWiz. Run from the repository root with a new destination directory.

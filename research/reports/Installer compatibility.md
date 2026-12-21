@@ -110,6 +110,12 @@ On 21 December 2026, 14 Linux x64 candidates and one published StartWiz package 
 
 The launch test exercises desktop dispatch after approval. It does not cover trust prompts, physical hardware or every application feature. DiskWiz reported no drives because the private root excluded host devices. Windows-only previews and projects distributed as resources remain outside these 14 results. All 15 tested packages use prebuilt programs.
 
+### A passing launch can still hide a control
+
+We repeated both launch paths with a Debian package built at [7cd31c7](https://github.com/BatchRouter/ExeWiz/tree/7cd31c76be71b29534d4ec517a09df3c7247fe17). All 14 candidates matched the [earlier rows](../results/linux-menu.tsv) by package digest, program version, executable and window size. Each closed and uninstalled. TaskWiz showed different color counts on both launches. The test only uses color count to detect nearly blank windows.
+
+Visual review caught an overlap that these checks missed. At the default 740-pixel width, **Open package** covered part of **Library**. At 640 pixels it also obscured **Doctor**. The development launcher now measures the space left for actions and hides labels as the window narrows. The shared buttons preserve tooltips and accessible names. We inspected nine widths from 490 to 980 pixels under Xvfb and clicked Library and Settings at 490, 640, 740 and 980. Both opened the requested page at each width. A regression test compares the selected Library and Open button bounds at eleven widths. Existing public binaries still have the original layout.
+
 ## First launch and reopen
 
 The [CoreWiz window test](https://github.com/BatchRouter/CoreWiz/tree/1fe26340cc4ac9ee4af81ebaf8bfbc65dedd06c8/scripts/ewz) runs each installed package twice with `ewiz run`. The probe accepts only a visible window at least 200 × 120 belonging to an executable in that installation's private runtime folder. It checks visibility again after a second, requests a normal close and waits for exit before reopening. The [collector](../../scripts/collect_desktop_launches.py) checks identities against the [release matrix](../results/installer-matrix.tsv), pairs both launches with the matching removal result, and rejects incomplete host logs.

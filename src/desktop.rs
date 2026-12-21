@@ -248,9 +248,11 @@ impl Desktop {
             )
             .show_inside(root, |ui| {
                 ui.horizontal_centered(|ui| {
-                    let compact = ui.available_width() < 540.0;
+                    // Leave room for both actions even when the brand or tab labels are hidden.
+                    let width = ui.available_width();
+                    let compact_tabs = width < 540.0;
                     wiz_ui::mark::show(ui, PRODUCT, 24.0).on_hover_text(PRODUCT.name());
-                    if !compact {
+                    if width >= 610.0 {
                         ui.label(
                             wiz_ui::fonts::weight(ui.ctx(), "ExeWiz", wiz_ui::fonts::BRAND)
                                 .size(18.0),
@@ -276,7 +278,11 @@ impl Desktop {
                         }
                         let doctor = Button::tab(self.page == Page::Doctor, Icon::Test, "Doctor");
                         if ui
-                            .add(if compact { doctor.icon_only() } else { doctor })
+                            .add(if compact_tabs {
+                                doctor.icon_only()
+                            } else {
+                                doctor
+                            })
                             .clicked()
                         {
                             self.page = Page::Doctor;
@@ -285,7 +291,7 @@ impl Desktop {
                         let library =
                             Button::tab(self.page == Page::Library, Icon::Application, "Library");
                         if ui
-                            .add(if compact {
+                            .add(if compact_tabs {
                                 library.icon_only()
                             } else {
                                 library
@@ -297,7 +303,7 @@ impl Desktop {
                         }
                         ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
                             let mut settings = Button::quiet(Icon::Settings, "Settings");
-                            if compact {
+                            if ui.available_width() < 270.0 {
                                 settings = settings.icon_only();
                             }
                             if ui.add(settings).clicked() {
@@ -305,8 +311,9 @@ impl Desktop {
                                 self.notice = None;
                             }
                             let open = Button::secondary(Icon::Open, "Open package");
+                            let icon_only = width < 610.0 || ui.available_width() < 150.0;
                             if ui
-                                .add(if compact { open.icon_only() } else { open })
+                                .add(if icon_only { open.icon_only() } else { open })
                                 .on_hover_text("Review, test or install a package")
                                 .clicked()
                             {
@@ -843,4 +850,51 @@ fn code_value(ui: &mut Ui, value: &str) {
         egui::Label::new(RichText::new(value).monospace().size(12.0))
             .wrap_mode(egui::TextWrapMode::Wrap),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn library_and_open_package_have_separate_hit_areas() {
+        let context = egui::Context::default();
+        wiz_ui::configure_product_local(&context, PRODUCT);
+        let mut desktop = Desktop {
+            page: Page::Library,
+            ..Default::default()
+        };
+        let frame = eframe::Frame::_new_kittest();
+        for width in [490, 571, 572, 640, 641, 642, 700, 732, 740, 810, 980] {
+            let output = context.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        vec2(width as f32, 420.0),
+                    )),
+                    ..Default::default()
+                },
+                |ui| desktop.header(ui, &frame),
+            );
+            // With no hover, only the selected Library tab and the Open action have a fill.
+            let controls: Vec<_> = output
+                .shapes
+                .iter()
+                .filter_map(|s| match &s.shape {
+                    egui::Shape::Rect(r)
+                        if r.rect.height() == wiz_ui::CONTROL_HEIGHT
+                            && r.fill != egui::Color32::TRANSPARENT =>
+                    {
+                        Some(r.rect)
+                    }
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(controls.len(), 2, "{width}: {controls:?}");
+            assert!(
+                controls[0].right() < controls[1].left(),
+                "{width}: {controls:?}"
+            );
+        }
+    }
 }

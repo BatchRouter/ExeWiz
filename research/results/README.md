@@ -1,5 +1,13 @@
 # Native platform test evidence
 
+## Where the desktop tests run
+
+The [native workflow](../../.github/workflows/native-source.yml) uses separate Linux, macOS and Windows runners on x64 and ARM64. Each one compiles the source packages locally. Checks compare the launcher and output machine types, run the programs and record the results. Keep the host, graphics driver, compiler and application version with any performance result.
+
+A Linux Docker container is useful for repeating Linux builds. It [shares the host kernel](https://docs.docker.com/build/building/multi-platform/). Changing the target architecture does not provide a Windows or macOS desktop. Microsoft [distinguishes Windows containers from interactive desktop sessions](https://learn.microsoft.com/en-us/virtualization/windowscontainers/quick-start/lift-shift-to-containers). To test locally on a Mac, Apple documents [macOS guests on Apple silicon](https://developer.apple.com/documentation/virtualization/running-macos-in-a-virtual-machine-on-apple-silicon). The hosted runs below use the requested operating systems directly. No local Windows or macOS Docker guest was used.
+
+Use the hosted results to check compilation and window behavior on those runners. Repeat on physical hardware before claiming GPU performance, audio output, display scaling, suspend or device permissions.
+
 ## Network checks on six hosts
 
 [Run 50866869827](https://github.com/BatchRouter/ExeWiz/actions/runs/50866869827) at `6c75a21` passed on Linux, macOS and Windows, each on x64 and Arm64. The [92 reports](6c75a21.json) cover 46 of 48 language and host combinations in each mode. All 46 made a TCP connection from the sample itself, read the expected HTTP response and rejected a truncated one (N12). The two missing Java Native Image builds are Windows Arm64 and macOS x64.
