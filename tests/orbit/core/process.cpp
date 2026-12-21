@@ -5,8 +5,33 @@
 #include <condition_variable>
 #include <mutex>
 #include <thread>
+#include <numeric>
+#include <random>
+#include <vector>
 
 namespace orbit {
+namespace {
+std::uint64_t sumRange(const std::uint32_t *data, std::size_t n) {
+    if (n <= 64) return std::accumulate(data, data + n, std::uint64_t{0});
+    return sumRange(data, n/2) + sumRange(data + n/2, n - n/2);
+}
+}
+
+bool checkLoadBatch(std::uint32_t seed, unsigned batch) {
+    constexpr unsigned size = 16384;
+    const unsigned base = batch * size;
+    std::vector<std::uint32_t> data(size);
+    std::iota(data.begin(), data.end(), base);
+    std::mt19937 engine(seed ^ batch);
+    std::shuffle(data.begin(), data.end(), engine);
+    if (sumRange(data.data(), data.size()) != std::uint64_t(size) * (2*base + size-1) / 2)
+        return false;
+    std::sort(data.begin(), data.end());
+    for (unsigned i = 0; i < size; ++i)
+        if (data[i] != base+i) return false;
+    return true;
+}
+
 Check checkProcess(std::string_view id, std::uint32_t seed) {
     using namespace std::chrono;
     if (id == "P03") {

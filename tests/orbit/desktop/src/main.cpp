@@ -114,7 +114,7 @@ int transformStream() {
 
 int usage() {
     std::cerr << "Usage: orbit [--watch | --check | --suite full [--case ID] [--seed N]]"
-                 " [--report FILE] [--evidence DIR]\n"
+                 " [--jobs 1..8] [--report FILE] [--evidence DIR]\n"
                  "       orbit --transform INPUT OUTPUT | --transform-stdio | --probe-loopback PORT\n"
                  "       orbit --count INITIAL add|undo|reset [...]\n";
     return 2;
@@ -122,7 +122,7 @@ int usage() {
 
 int isolatedCase(const Options &options, orbit::Suite &suite) {
     using namespace std::chrono;
-    suite.start(options.seed,options.selection);
+    suite.start(options.seed, options.selection, options.jobs);
     const auto deadline = steady_clock::now() + seconds(90);
     while (suite.running()) {
         if (steady_clock::now() >= deadline) {
@@ -189,6 +189,9 @@ int main(int argc, char **argv) {
             } else if (arg == "--case" && i+1 < argc) {
                 options.selection = fs::path(argv[++i]).u8string();
                 if (orbit::title(options.selection).empty()) return usage();
+            } else if (arg == "--jobs" && i+1 < argc) {
+                if (options.jobs || !number(argv[++i], options.jobs) || options.jobs == 0 ||
+                    options.jobs > orbit::Suite::maxWorkers) return usage();
             } else if (arg == "--seed" && i+1 < argc) {
                 if (!number(argv[++i],options.seed)) return usage();
                 seeded = true;
@@ -198,7 +201,7 @@ int main(int argc, char **argv) {
         }
         if (options.watch && (options.full || options.smoke || !options.report.empty() || !options.evidence.empty()))
             return usage();
-        if ((options.full && options.smoke) || (!options.full && (seeded || !options.selection.empty())))
+        if ((options.jobs && options.smoke) || (options.full && options.smoke) || (!options.full && (seeded || !options.selection.empty())))
             return usage();
         if (options.full && !options.selection.empty() && !renderedCase(options.selection)) {
             status = isolatedCase(options,suite);

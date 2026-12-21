@@ -8,6 +8,11 @@
 namespace orbit {
 std::string_view title(std::string_view id);
 
+struct Schedule {
+    unsigned cpus = 0, workers = 0, peak = 0, batches = 0;
+    std::int64_t elapsedUs = 0;
+};
+
 class Suite {
     mutable std::mutex guard_;
     std::vector<Check> rows_;
@@ -15,10 +20,15 @@ class Suite {
     std::atomic<bool> stop_{false}, running_{false};
     std::uint32_t seed_ = 0;
     std::string selection_;
+    Schedule schedule_;
+    void dispatch(unsigned workers, bool load);
+
 public:
     Suite();
     ~Suite();
-    void start(std::uint32_t seed, std::string id = {});
+    static constexpr unsigned maxWorkers = 8;
+    void start(std::uint32_t seed, std::string id = {}, unsigned jobs = 0);
+    Schedule schedule() const;
     void cancel();
     bool running() const { return running_; }
     std::vector<Check> snapshot() const;

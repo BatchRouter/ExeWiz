@@ -183,8 +183,16 @@ def exercise(binary, out):
             check(win, "tab-again", "Tab", 1, 0)
             check(win, "space-add", "space", 2, 0)
             require((profile / "tally.previous").read_bytes() == record(1), "Wrong backup")
+            # Compare the label, ignoring the hover color and focus border. A cancelled
+            # worker may still be closing its sockets when the first frame is drawn.
+            def button_text():
+                return win.frame().crop((916, 34, 1070, 57)).convert("L").point(
+                    lambda shade: 255 if shade < 64 else 0).tobytes()
+            idle = button_text()
             win.input(start)
+            until(lambda: button_text() != idle, "Run button did not switch to Cancel")
             win.input("c")
+            until(lambda: button_text() == idle, "Workers did not finish cancelling")
             rows = exported(win, "cancelled")
             require(any(r["status"] == "cancelled" for r in rows) and
                     not any(r["status"] == "fail" for r in rows), "Cancel did not stop the run")
@@ -199,7 +207,7 @@ def exercise(binary, out):
                 log = (out / "reopen.log").read_bytes()
                 return b"C++ native |" in log
             until(completed, "No completed trial after rerun", 30)
-            time.sleep(.65)
+            until(lambda: button_text() == idle, "Rerun remained busy")
             rows = exported(win, "restarted")
             states = check_catalog(out / "restarted.json")
             require(all(states[i] == "pass" for i in ("G01", "G02", "G03", "G04", "G06")),

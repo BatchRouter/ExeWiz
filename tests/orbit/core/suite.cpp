@@ -6,9 +6,14 @@
 #include "storage.hpp"
 
 #include <algorithm>
+#include <array>
+#if defined(__linux__) && !defined(__ANDROID__)
+#include <sched.h>
+#endif
 #include <chrono>
 #include <sstream>
 #include <stdexcept>
+#include <system_error>
 #include <utility>
 
 namespace orbit {
@@ -75,36 +80,100 @@ Suite::~Suite() {
     if (worker_.joinable()) worker_.join();
 }
 
-void Suite::start(std::uint32_t seed, std::string id) {
+Schedule Suite::schedule() const {
+    std::lock_guard<std::mutex> lock(guard_);
+    return schedule_;
+}
+
+void Suite::start(std::uint32_t seed, std::string id, unsigned jobs) {
+    if (jobs > maxWorkers) throw std::invalid_argument("Too many workers");
     if (!id.empty() && title(id).empty()) throw std::invalid_argument("Unknown case");
     if (running_) return;
     if (worker_.joinable()) worker_.join();
+    auto cpus = std::max(1u, std::thread::hardware_concurrency());
+#if defined(__linux__) && !defined(__ANDROID__)
+    cpu_set_t allowed;
+    if (sched_getaffinity(0, sizeof(allowed), &allowed) == 0)
+        cpus = std::max(1, CPU_COUNT(&allowed));
+#endif
+    const bool load = id.empty() || id == "P08";
+    const unsigned workers = load ? std::min(cpus, jobs ? jobs : maxWorkers) : 1;
     {
         std::lock_guard<std::mutex> lock(guard_);
         rows_ = initial(id);
+        schedule_ = {cpus, workers};
         seed_ = seed;
         selection_ = id;
         stop_ = false;
         running_ = true;
     }
     try {
-        worker_ = std::thread([this, seed, id] {
-            for (const auto &item : catalog) {
-                if (stop_) break;
-                if (!id.empty() && id != item.id) continue;
-                try {
-                    auto result = local(item.id, seed);
-                    if (result.id != item.id) throw std::runtime_error("Mismatched check ID");
-                    record(std::move(result));
-                } catch (...) {
-                    record({item.id, "fail", item.label, "Unexpected exception in this check"});
-                }
-            }
+        worker_ = std::thread([this, workers, load] {
+            dispatch(workers, load);
             running_ = false;
         });
     } catch (...) {
         running_ = false;
         throw;
+    }
+}
+
+void Suite::dispatch(unsigned workers, bool load) {
+    using namespace std::chrono;
+    const auto begin = steady_clock::now();
+    std::atomic<unsigned> next{0}, active{0}, peak{0}, batches{0};
+    std::atomic<bool> failed{false};
+    const unsigned count = load ? loadBatches : 0;
+    const auto perform = [&] {
+        while (!stop_) {
+            const unsigned index = next++;
+            if (index >= count + std::size(catalog)) break;
+            if (index < count) {
+                const unsigned busy = ++active;
+                unsigned high = peak;
+                while (high < busy && !peak.compare_exchange_weak(high, busy)) {}
+                try {
+                    if (!checkLoadBatch(seed_, index)) failed = true;
+                    ++batches;
+                } catch (...) {
+                    failed = true;
+                }
+                --active;
+                continue;
+            }
+            const auto &item = catalog[index - count];
+            if ((!selection_.empty() && selection_ != item.id) || std::string_view(item.id) == "P08") continue;
+            try {
+                auto result = local(item.id, seed_);
+                if (result.id != item.id) throw std::runtime_error("Mismatched check ID");
+                record(std::move(result));
+            } catch (...) {
+                record({item.id, "fail", item.label, "Unexpected exception in this check"});
+            }
+        }
+    };
+    // This background thread also drains the fixed queue. Never wait for the UI thread.
+    std::array<std::thread, maxWorkers - 1> helpers;
+    unsigned started = 1;
+    for (; started < workers && !stop_; ++started) {
+        try { helpers[started-1] = std::thread(perform); }
+        catch (const std::system_error &) { break; }
+    }
+    perform();
+    for (auto &thread : helpers) if (thread.joinable()) thread.join();
+    {
+        std::lock_guard<std::mutex> lock(guard_);
+        schedule_.workers = started;
+        schedule_.peak = peak;
+        schedule_.batches = batches;
+        schedule_.elapsedUs = duration_cast<microseconds>(steady_clock::now() - begin).count();
+    }
+    if (load && !stop_) {
+        const bool ok = !failed && batches == count;
+        record({"P08", ok ? "blocked" : "fail", "Parallel allocation, recursive sums and sorted ranges",
+                std::to_string(batches) + "/" + std::to_string(count) + " batches, peak " +
+                std::to_string(peak) + " concurrent tasks. " +
+                (ok ? "External race and leak checks required" : "Workload mismatch or exception")});
     }
 }
 
@@ -145,7 +214,10 @@ std::string Suite::json(bool measuring) const {
     stream.imbue(std::locale::classic());
     stream << "{\n  \"schema\":1,\"language\":\"C++\",\"seed\":" << seed_
            << ",\"selection\":" << quote(selection_) << ",\"running\":" << (measuring || running_ ? "true" : "false")
-           << ",\"cases\":[\n";
+           << ",\"parallel\":{\"logical_cpus\":" << schedule_.cpus
+           << ",\"workers\":" << schedule_.workers << ",\"peak_tasks\":" << schedule_.peak
+           << ",\"batches\":" << schedule_.batches << ",\"elapsed_us\":" << schedule_.elapsedUs
+           << "},\"cases\":[\n";
     bool first = true;
     for (const auto &row : rows_) {
         if (!first) stream << ",\n";

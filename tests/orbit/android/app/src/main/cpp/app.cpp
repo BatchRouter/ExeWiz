@@ -135,8 +135,10 @@ Java_org_orbitlab_android_MainActivity_render(JNIEnv *env, jclass, jint width, j
                 good+failed+blocked, failed, app.cancelled ? "Cancelled" : (busy ? "Measuring" : "Elapsed"),
                 test.running ? now-test.start : now, app.fps);
         }
+        const auto schedule = app.suite->schedule();
+        const auto workers = schedule.workers ? std::to_string(schedule.workers) + " workers  /  " : "";
         std::string display = std::to_string(app.tally.count) + " / " + std::to_string(app.tally.limit)
-            + "\n" + metrics + "\n" + app.renderer + "\n" +
+            + "\n" + metrics + "\n" + workers + app.renderer + "\n" +
             (app.cancelled ? "cancelled" : busy ? "running" : test.done ? "done" : "idle");
         return env->NewStringUTF(display.c_str());
     } catch (const std::exception &error) { fail(env, error); return nullptr; }

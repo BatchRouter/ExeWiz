@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
-from orbit import IDS, check_apk, check_catalog, check_report, check_trial
+from orbit import IDS, check_apk, check_catalog, check_parallel, check_report, check_trial
 
 
 class OrbitTests(unittest.TestCase):
@@ -42,6 +42,25 @@ class OrbitTests(unittest.TestCase):
                            ("checks", {**report["checks"], "image": False})):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 check_trial({**report, key: value})
+
+    def test_parallel_workload_counters(self):
+        with TemporaryDirectory() as root:
+            path = Path(root) / "catalog.json"
+            row = dict(id="P08", status="blocked", observed="32/32 batches")
+            stats = dict(logical_cpus=4, workers=4, peak_tasks=4, batches=32, elapsed_us=7000)
+            def write(**overrides):
+                path.write_text(json.dumps(dict(parallel={**stats, **overrides}, cases=[row])))
+            write()
+            self.assertEqual(check_parallel(path), stats)
+            with self.assertRaises(ValueError):
+                check_parallel(path, serial=True)
+            for change in (dict(workers=5), dict(peak_tasks=5), dict(batches=31), dict(peak_tasks=False)):
+                write(**change)
+                with self.assertRaises(ValueError):
+                    check_parallel(path)
+            write(logical_cpus=1, workers=1, peak_tasks=1)
+            check_parallel(path)
+            check_parallel(path, serial=True)
 
     def test_incomplete_catalog_cannot_claim_success(self):
         rows = [dict(id=case, name="Test", status="pending", expected="42", observed="Not run")

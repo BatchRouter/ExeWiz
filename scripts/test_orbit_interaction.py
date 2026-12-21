@@ -23,6 +23,13 @@ class InteractionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "closed"):
                 window.post(0x100, 0x20, 1)
 
+    def test_escape_closes_on_keydown_without_posting_to_a_destroyed_window(self):
+        window = Window.__new__(Window)
+        with patch.object(window, "api", create=True) as api, patch.object(window, "post") as post:
+            api.MapVirtualKeyW.return_value = 1
+            window.key(0x1b)
+            post.assert_called_once_with(0x100, 0x1b, 1 | (1 << 16))
+
     def test_windows_tally_tracks_clamped_client_width(self):
         window = Window.__new__(Window)
         window.window = 123

@@ -145,6 +145,10 @@ int run(const std::filesystem::path &assets, orbit::Tally tally, const Options &
         ClearBackground(bg);
         DrawText("Orbit Lab",28,24,40,text);
         DrawText("C++   /   NATIVE",246,37,18,active);
+        const auto schedule = suite.schedule();
+        if (schedule.workers)
+            DrawText(TextFormat("%u WORKER%s / %u CPU%s", schedule.workers, schedule.workers == 1 ? "" : "S",
+                     schedule.cpus, schedule.cpus == 1 ? "" : "S"),422,38,16,dim);
         if (IsKeyPressed(KEY_TAB)) {
             const bool backwards = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
             focus = focus < 0 ? (backwards ? 4 : 0) : (focus + (backwards ? 4 : 1)) % 5;
@@ -165,7 +169,7 @@ int run(const std::filesystem::path &assets, orbit::Tally tally, const Options &
             cancelled = true;
             diagnose = false;
         } else if (!activeRun && !finalFrame && (pressed || ((automatic || options.watch) && !started && now>.3))) {
-            if (!options.smoke) suite.start(options.seed,options.selection);
+            if (!options.smoke) suite.start(options.seed, options.selection, options.jobs);
             suite.record({"G01","pass","Vertex and fragment shaders compile and link",
                           result.renderer + " / " + result.glVersion});
             trial.begin(now);

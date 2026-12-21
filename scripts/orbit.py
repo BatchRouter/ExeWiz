@@ -110,6 +110,20 @@ def check_catalog(path, code=None):
     return statuses
 
 
+def check_parallel(path, serial=False):
+    data = json.loads(path.read_bytes(), object_pairs_hook=unique)
+    stats = data["parallel"]
+    keys = ("logical_cpus", "workers", "peak_tasks", "batches", "elapsed_us")
+    require(all(type(stats[k]) is int and stats[k] > 0 for k in keys), "Invalid parallel counters")
+    limit = 1 if serial else min(8, stats["logical_cpus"])
+    require(stats["workers"] == limit and stats["peak_tasks"] <= limit and stats["batches"] == 32,
+            "Incomplete workload or unexpected worker count")
+    row = next(r for r in data["cases"] if r["id"] == "P08")
+    require(row["status"] in ("pass", "blocked") and "32/32 batches" in row["observed"],
+            "Missing P08 workload result")
+    return stats
+
+
 def comparison_summary(out, digest, normal, rebuilt):
     """Report partial runs separately from qualification, even when both builds agree."""
     keys = ("pass", "fail", "blocked", "pending", "cancelled")
@@ -205,6 +219,7 @@ def android_test(apk, device, out):
         path.write_bytes(sp.check_output([*adb, "exec-out", "run-as", ANDROID,
                                           "cat", "files/orbit-results.json"]))
         check_catalog(path)
+        check_parallel(path)
         android_interactions(adb, out)
         report["checks"] = {k: report.pop(k) == "1" for k in ("model", "timing", "shape", "image")}
         return report
@@ -255,7 +270,15 @@ def desktop_test(project, out):
         trial = sp.run([relocated / executable, "--suite", "full", "--seed", "42",
                         "--report", path, "--evidence", out / "graphics"],
                        cwd=folder, stdin=sp.DEVNULL, timeout=120)
-        check_catalog(path, trial.returncode)
+        automatic = check_catalog(path, trial.returncode)
+        check_parallel(path)
+        serial = out / "serial.json"
+        baseline = sp.run([relocated / executable, "--suite", "full", "--jobs", "1",
+                           "--seed", "42", "--report", serial],
+                          cwd=folder, stdin=sp.DEVNULL, timeout=120)
+        require(check_catalog(serial, baseline.returncode) == automatic,
+                "Serial and parallel case outcomes differ")
+        check_parallel(serial, serial=True)
     report = json.loads((out / "report.json").read_text())
     require(report["status"] == "PASS", "Desktop trial failed")
     return report

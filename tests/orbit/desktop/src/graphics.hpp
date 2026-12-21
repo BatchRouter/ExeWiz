@@ -7,6 +7,7 @@
 struct Options {
     bool smoke = false, full = false, watch = false;
     std::uint32_t seed = 42;
+    unsigned jobs = 0;
     std::string selection;
     std::filesystem::path evidence, report;
 };

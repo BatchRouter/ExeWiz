@@ -62,6 +62,14 @@ Revision `74eee4b29a` used source EWZ `8b83b4b89fe8dfa48bd1f22160b2e1255e62272e7
 
 The [hosted comparison](https://github.com/BatchRouter/ExeWiz/actions/runs/50914047693) uses software rendering. Keep its timings separate from the local Intel measurements. The local archive under `tests/build/C++/runs/74eee4b29a/` contains the frame intervals, the independent calculation in `frame-study.py` and the private-display input traces. The failed mid-cycle export is under `runs/6f9827dc26/early-export/`.
 
+### Parallel execution across languages
+
+For every language, run the same seed with one scheduler worker and with the ordinary runtime’s supported concurrency. Compare case IDs, statuses and deterministic output. Record thread or process counts, completed work, wall time and CPU time separately. A high count of tasks in progress can include time spent waiting. Check CPU usage independently before claiming that several cores worked at the same time.
+
+Use threads for C++ with thread-local test data. Keep window events and graphics commands on the owner thread. For a runtime that serializes CPU work, test its normal worker processes or isolates when available. Record a single-worker baseline when parallel CPU execution is unsupported. Async I/O needs its own measurements. Keep tests that explicitly require multiple producers or peers intact even for the serial scheduler.
+
+The C++ P08 workload runs 32 seeded allocation, recursive sum and sort batches. Repeat under a one-CPU affinity restriction. In a separate build, corrupt one element after shuffling and verify that P08 fails. Collect sanitizer results separately from timing measurements. The app leaves the broader P08 release case open for external evidence. See [desktop commands](../../tests/orbit/desktop/README.md#parallel-tests).
+
 ## Definition of a full pass
 
 - [ ] Keep one reviewed source revision and one source EWZ per language. Freeze the runner revision, compiler and SDK versions, flags, dependency hashes, fixtures, random seeds, tolerances and performance budgets before measuring. A changed input starts a new candidate.

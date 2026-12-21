@@ -60,6 +60,9 @@ class Window:
         if code in (0x25, 0x27):
             detail |= 1 << 24
         self.post(0x100, code, detail)
+        if code == 0x1b:
+            # Escape closes the window on keydown. The caller verifies the exit code.
+            return
         time.sleep(.20)
         self.post(0x101, code, detail | 0xc0000000)
         time.sleep(.15)

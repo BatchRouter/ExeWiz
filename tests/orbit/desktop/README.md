@@ -38,6 +38,20 @@ A graphical full run with `--evidence graphics` saves the final application fram
 
 The separate `--check` command opens the window and runs four smoke checks covering the model, timing, shape and moving image. Its report records setup, the renderer and frame intervals in milliseconds. Software OpenGL can run the checks. A driver name alone cannot establish physical GPU coverage.
 
+## Parallel tests
+
+Run all tests uses up to eight background workers, limited by the logical CPUs available to the process on Linux or the CPU count reported by C++ on other hosts. Use `--jobs 1` for a serial baseline or select a limit from 1 to 8. The window, input and OpenGL stay on the main thread. A test of synchronization such as P04 still creates its own producers. A single selected case uses one scheduler worker unless it is the load test.
+
+```sh
+./build/orbit --suite full --jobs 1 --report serial.json
+./build/orbit --suite full --report parallel.json
+./build/orbit --suite full --case P08 --jobs 4 --report load.json
+```
+
+Compare all 83 IDs and statuses with the same seed. The `parallel` object records logical CPUs, worker count, peak overlapping CPU tasks, completed batches and elapsed background time in microseconds. The peak counts tasks in progress. The OS decides where they run. The six-second animation has its own timer.
+
+P08 distributes 32 batches of 16,384 integers. Each batch allocates its own buffer, shuffles it from the seed, checks a recursive sum against the arithmetic series, sorts it and verifies every value. A mismatch fails the test. A correct run still reports blocked and exits with 3 until independent race and memory checks are reviewed.
+
 ## Frame rate
 
 The desktop renderer runs uncapped and leaves vertical sync off by default. Motion follows elapsed time, so a higher frame rate adds samples without speeding up the animation. The counter measures application frames. The display, compositor or driver can limit how many distinct frames reach the screen. An uncapped window can use more GPU power. Close it with Escape when finished.

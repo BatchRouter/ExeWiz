@@ -12,7 +12,7 @@ import math
 from pathlib import Path
 from zipfile import ZipFile
 
-from orbit import ROOT, check_apk, check_catalog, check_trial, fingerprint, require
+from orbit import ROOT, check_apk, check_catalog, check_parallel, check_trial, fingerprint, require
 from orbit_build_checks import digest, native_target, verify_archive
 from orbit_interaction import has_focus, record, value_image
 from qualify_orbit import IDS, pinned, unique
@@ -52,9 +52,16 @@ def inspect_side(folder, host, sources):
         require(abs(math.fsum(report["intervalsMs"]) - 1000 * report["elapsed"]) < .1,
                 "Raw frame times do not add up to elapsed time")
     statuses = check_catalog(folder / "catalog.json")
+    schedule = {}
+    if "parallel" in read(folder / "catalog.json"):
+        schedule["auto"] = check_parallel(folder / "catalog.json")
+        if host != "android":
+            baseline = folder / "serial.json"
+            require(check_catalog(baseline) == statuses, "Serial and parallel results differ")
+            schedule["serial"] = check_parallel(baseline, serial=True)
     return dict(binary_sha256=digest(file), environment=environment, frames=int(report["frames"]),
                 fps=float(report["fps"]), p95_ms=float(report["p95Ms"]),
-                renderer=report.get("renderer"), cases=statuses)
+                renderer=report.get("renderer"), cases=statuses, schedule=schedule)
 
 
 def inspect_input(folder, host, side, binary):
@@ -154,6 +161,18 @@ def summarize(results, pin):
         label = "Android emulator" if host == "android" else host
         values = [str(counts[k]) for k in ("pass", "blocked", "pending", "fail", "cancelled")]
         lines.append("| " + " | ".join([label, *values]) + " |")
+    if any(s["direct"].get("schedule") for s in results.values()):
+        lines += ["", "## Background scheduling", "",
+                  "Peak measures overlapping tasks. Times exclude the rendering trial and vary with host load.", "",
+                  "| Host | Build | Logical CPUs | Workers | Peak | Batches | Auto ms | Serial ms |",
+                  "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
+        for host, sides in results.items():
+            for side, result in sides.items():
+                scheduling = result["schedule"]
+                auto = scheduling["auto"]
+                serial = f"{scheduling['serial']['elapsed_us']/1000:.2f}" if "serial" in scheduling else "Not run"
+                lines.append(f"| {host} | {side} | {auto['logical_cpus']} | {auto['workers']} | "
+                             f"{auto['peak_tasks']} | {auto['batches']} | {auto['elapsed_us']/1000:.2f} | {serial} |")
     lines += ["", "## External input checks", "",
               "Each entry covers both builds. Physical device input still requires review.", ""]
     for host, sides in results.items():
