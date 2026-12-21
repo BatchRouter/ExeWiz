@@ -77,3 +77,7 @@ Compare a new install, a new app with an installed compiler and a warm launch se
 ## Conclusion
 
 The highest-value next test is a **clean, offline double-click** on a computer that has ExeWiz and its approved compiler pack but no developer setup. That test will reveal how much of the apparent simplicity of a 631-byte download depends on the environment. If compiler distribution, platform trust or first-use latency blocks adoption, compare a smaller shared compiler against that measured problem before designing a new public instruction set.
+
+## A program outside the reference fixtures
+
+The [PNGInfo experiment](../native/pnginfo/README.md) removes one assumption from Tally. The compiler accepts a new, reviewed single-file Go program without adding that program to ExeWiz. On Linux x64 the 1,350-byte archive produced an executable that agreed with a direct build on dimensions, partial transparency, three input failures, standard streams and exit codes. The build used an existing Go installation. The compiler does not start the program. Only the explicit developer command accepts this package, and ordinary file opening still rejects it. The next question is how to provide an isolated build and a trusted first launch on a clean machine.

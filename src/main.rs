@@ -57,7 +57,7 @@ enum Operation {
     },
     /// Use the optional ExeWiz SDK in a launched application.
     Sdk(exewiz::sdk::Sdk),
-    /// Build or test the fixed source-only SDK samples (experimental).
+    /// Test SDK samples or compile trusted single-file Go source (experimental).
     Lab(lab::Lab),
     /// Open the interactive builder and tester. Accepts a folder, recipe or package.
     Tui { input: Option<PathBuf> },

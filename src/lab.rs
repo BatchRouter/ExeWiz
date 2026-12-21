@@ -1,4 +1,4 @@
-//! Conformance lab for the fixed Tally samples. No general source packages are accepted.
+//! Fixed Tally samples and a separate compile-only Go developer experiment.
 use crate::{Entry, Info, sdk};
 use anyhow::{Context, Result, ensure};
 use clap::{Args, Subcommand};
@@ -12,6 +12,7 @@ use std::process::Command;
 use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 mod media;
+mod source;
 #[cfg(feature = "desktop")]
 mod window;
 
@@ -23,6 +24,15 @@ pub struct Lab {
 
 #[derive(Subcommand)]
 enum Action {
+    /// Package a trusted single-file Go program with no third-party dependencies.
+    PackGo { source: PathBuf, output: PathBuf },
+    /// Compile reviewed Go source with the local toolchain. Never runs the result.
+    CompileGo {
+        package: PathBuf,
+        #[arg(long)]
+        sha256: String,
+        output: PathBuf,
+    },
     /// Write one source-only .ewz per SDK helper to a new folder.
     Pack { directory: PathBuf },
     /// Compile and exercise one sample, including error and save checks.
@@ -128,6 +138,15 @@ impl Sample {
 impl Lab {
     pub fn run(self) -> Result<()> {
         match self.action {
+            Action::PackGo {
+                source: input,
+                output,
+            } => source::pack(&input, &output)?,
+            Action::CompileGo {
+                package,
+                sha256,
+                output,
+            } => source::compile(&package, &sha256, &output)?,
             Action::Pack { directory } => {
                 fs::create_dir(&directory).context("Choose a new output directory")?;
                 for sample in SAMPLES {
@@ -302,22 +321,7 @@ impl App {
                     .args(["--edition=2021", "-O", "main.rs", "-o"])
                     .arg(&program),
             )?,
-            "go" => build(
-                Command::new("go")
-                    .envs([
-                        ("CGO_ENABLED", "0"),
-                        ("GOTOOLCHAIN", "local"),
-                        ("GOENV", "off"),
-                        ("GOWORK", "off"),
-                        ("GOPROXY", "off"),
-                        ("GOFLAGS", ""),
-                    ])
-                    .env_remove("GOOS")
-                    .env_remove("GOARCH")
-                    .args(["build", "-trimpath", "-buildvcs=false", "-o"])
-                    .arg(&program)
-                    .arg("."),
-            )?,
+            "go" => build(source::go_compiler().arg(&program).arg("."))?,
             "c" | "cpp" => {
                 let cpp = language == "cpp";
                 if cfg!(windows) {

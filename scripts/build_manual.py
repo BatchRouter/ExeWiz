@@ -18,6 +18,7 @@ PAGES = {
     "docs/doctor.md": ("doctor", "Diagnose compatibility"),
     "docs/portable.md": ("portable", "Lua and WebAssembly"),
     "sdk/conformance/README.md": ("tally", "SDK conformance tests"),
+    "research/native/pnginfo/README.md": ("pnginfo", "Go source experiment"),
     "docs/sdk.md": ("sdk", "Application SDK"),
     "docs/engines.md": ("game", "Game engine exports"),
     "docs/distributed.md": ("distributed", "Distributed builds"),
@@ -38,6 +39,9 @@ PAGES = {
     "research/launch.md": ("launch-study", "Native and WebAssembly launch times"),
 }
 EXAMPLES = {
+    "research/native/pnginfo/main.go": ("pnginfo-src", "PNGInfo source"),
+    "scripts/check_source_go.py": ("pnginfo-check", "PNG comparison"),
+    "src/lab/source.rs": ("go-dev", "Go developer adapter"),
     "research/native/probe.go": ("go-probe", "Native Go probe"),
     "research/native/fixture/main.go": ("go-source", "Go sample source"),
     "research/native/host-runs.json": ("go-hosts", "Go host results"),
