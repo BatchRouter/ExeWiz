@@ -96,6 +96,49 @@ func main() {
             if run(binary).stdout != b"3 3 3\n":
                 raise ValueError("Go 1.21 loop-variable semantics changed")
         print("PASS go 1.21 loop-variable capture in direct and EWZ builds")
+        # Integer range is legal from Go 1.22. Check a useful error in both
+        # paths, not just nonzero exits (a missing tool also exits nonzero).
+        main_go.write_bytes(b"package main\nfunc main() { for range 3 {} }\n")
+        invalid = work / "Range.ewz"
+        run(ewiz, "lab", "pack-go", main_go, invalid)
+        digest = hashlib.sha256(invalid.read_bytes()).hexdigest()
+        for name, command in (
+            ("range-direct", ("go", "build", "-trimpath", "-buildvcs=false", "-o")),
+            ("range-ewz", (ewiz, "lab", "compile-go", invalid, "--sha256", digest)),
+        ):
+            output = work / (name + suffix)
+            args = [*command, output]
+            if name == "range-direct":
+                args.append(".")
+            rejected = run(*args, success=False)
+            if output.exists() or b"main.go:2:" not in rejected.stderr or b"range" not in rejected.stderr:
+                raise ValueError(f"{name} must reject the Go 1.22 syntax at main.go:2 without output")
+        print("PASS go 1.21 rejects integer range with a source location and no executable")
+
+        # Keep file size and timestamp constant while changing the source.
+        # A previous build must never substitute for the changed program.
+        stamp = main_go.stat().st_mtime_ns
+        count_source = source.parent.parent / "utf8count/main.go"
+        original = count_source.read_bytes().replace(b"\r\n", b"\n")
+        for index, label in enumerate((b"bytes", b"octet")):
+            main_go.write_bytes(original.replace(b"%d bytes", b"%d " + label))
+            os.utime(main_go, ns=(stamp, stamp))
+            package_path = work / f"Count-{index}.ewz"
+            output = work / (f"count-{index}" + suffix)
+            run(ewiz, "lab", "pack-go", main_go, package_path)
+            digest = hashlib.sha256(package_path.read_bytes()).hexdigest()
+            if index == 0 and digest != "cb4309c5f90dc8d3ab26e43a78cd43fc6a3fb3a02dfab440da37744ad25530cf":
+                raise ValueError("Unexpected UTF-8 counter package")
+            run(ewiz, "lab", "compile-go", package_path, "--sha256", digest, output)
+            count = run(output, data="Å雪🧭".encode())
+            if count.stdout != b"9 " + label + b", 3 code points\n" or count.stderr:
+                raise ValueError("Unexpected UTF-8 count or stale program")
+            for bad in (b"\xff", b"a" * 4097):
+                invalid_input = run(output, data=bad, success=False)
+                if (invalid_input.returncode != 2 or invalid_input.stdout
+                        or invalid_input.stderr != b"invalid input\n"):
+                    raise ValueError("UTF-8 counter must reject invalid or oversized input")
+        print("PASS independent counter, invalid UTF-8, size limit and same-size source change")
         print(f"PASS PNGInfo {sha} ({package.stat().st_size} bytes): direct and EWZ builds, "
               "RGBA decode, malformed input, separate streams, exit status, overwrite refusal")
 

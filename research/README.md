@@ -1,6 +1,21 @@
 # Research: one .ewz that runs natively on every machine
 
-Start with [Native execution for ExeWiz](reports/Native%20execution%20for%20ExeWiz.md). On 21 December 2026, six hosts compiled the same 631-byte source package into local programs and ran them. The package contained Go source and a manifest. The test used the installed Go compiler and a fixed fixture. [Raw host results](native/host-runs.json) · [Test code](native/probe.go)
+Start with [Compiler qualification and language support](reports/Compiler%20qualification%20and%20language%20support.md) for what works today, which compilers to reuse and what to test next. The [83-case qualification catalog](reports/EWZ%20platform%20qualification.md) drives the lab. Read the [test results and reproduction steps](results/README.md) or inspect the [per-host results at 814c629](results/814c629.json).
+
+## Compiler studies
+
+| Decision | Technical notes |
+| --- | --- |
+| Which projects and systems to prioritize | [Developer demand](research_notes/Compiler%20qualification%20and%20language%20support/languages-demand.md), [language and host feasibility](research_notes/Compiler%20qualification%20and%20language%20support/languages-feasibility.md) |
+| Which compilers to reuse | [Systems languages](research_notes/Compiler%20qualification%20and%20language%20support/compilers-systems.md), [managed languages](research_notes/Compiler%20qualification%20and%20language%20support/compilers-managed.md), [dynamic languages](research_notes/Compiler%20qualification%20and%20language%20support/compilers-dynamic.md), [portable source](research_notes/Compiler%20qualification%20and%20language%20support/compilers-portable.md), [compiler infrastructure](research_notes/Compiler%20qualification%20and%20language%20support/compilers-infrastructure.md) |
+| How to check a build | [Language semantics](research_notes/Compiler%20qualification%20and%20language%20support/test-semantics.md), [native loading and ABI](research_notes/Compiler%20qualification%20and%20language%20support/test-abi.md), [offline builds and distribution](research_notes/Compiler%20qualification%20and%20language%20support/test-builds.md) |
+| How to check an application | [OS services and networking](research_notes/Compiler%20qualification%20and%20language%20support/test-services.md), [graphics, input, audio and performance](research_notes/Compiler%20qualification%20and%20language%20support/test-graphics.md) |
+
+## Independent programs and the first Go experiment
+
+[PNGInfo](native/pnginfo/README.md) and the [UTF-8 counter](native/utf8count/main.go) use the separate Go developer command. [Run PNGInfo offline on Linux x64](native/offline-png.sh) with an existing Go installation.
+
+[Native execution for ExeWiz](reports/Native%20execution%20for%20ExeWiz.md) describes the first experiment. On 21 December 2026, six hosts compiled the same 631-byte source package into local programs and ran them. The package contained Go source and a manifest. The test used the installed Go compiler and a fixed fixture. [Raw host results](native/host-runs.json) · [Test code](native/probe.go)
 
 The current research target excludes embedded executables, emulation, interpreters and WebAssembly. The earlier Wasmtime proposal and the [startup comparison](launch.md) remain here as background. Existing ExeWiz formats continue to support native payloads, Lua, WASI and web apps.
 
@@ -12,6 +27,20 @@ The current research target excludes embedded executables, emulation, interprete
 | --- | --- |
 | Which code can be compiled on the destination? | [Compiler inputs](research_notes/Native%20execution%20for%20ExeWiz/compilers.md), [language profiles](research_notes/Native%20execution%20for%20ExeWiz/languages.md), [platform requirements](research_notes/Native%20execution%20for%20ExeWiz/platforms.md) |
 | What proves that the program works? | [Functions and calculations](research_notes/Testing%20native%20EWZ%20applications/semantics.md), [graphics and audio](research_notes/Testing%20native%20EWZ%20applications/media.md), [release qualification](research_notes/Testing%20native%20EWZ%20applications/qualification.md) |
+
+## Native-source checklist
+
+Build one reviewed source archive per app and use each host's native toolchain. Keep compiler packs separate from the app. An app that needs an interpreter, translation or embedded executable belongs to a different profile.
+
+- [x] Compare fixed source fixtures on six OS and CPU combinations. Record Java gaps and runtime dependencies separately.
+- [x] Compare [independent Go programs](results/README.md#independent-go-applications) with expected outputs. Verify an isolated Linux rebuild using a preinstalled toolchain.
+- [x] Run all eight variants in native windows on Linux x64, Windows x64 and macOS ARM64. Preserve software renderer names and raw frame intervals.
+- [ ] Start without developer tools. Provision an authenticated offline compiler pack, build under restricted permissions and check the actual child architecture and loaded dependencies.
+- [ ] Repeat launch through a verified cache. Change one input at a time, interrupt the build and recover without losing user data. Check OS signing, first launch and updates on clean accounts.
+- [ ] Qualify independent programs in Rust, C, C++ and C# against the same SDK contract. Resolve the two Java gaps. Trial Zig and Dart with the same acceptance tests.
+- [ ] Run the remaining window combinations. Exercise language-specific networking and rendering, accessibility, audio routing, permission changes and real GPUs against the catalog.
+
+CoreWiz maintains the [suite goal and release checklist](https://github.com/BatchRouter/CoreWiz/blob/codex/wiz-release-audit/.fleet/wiz-goal.md), [app audit](https://github.com/BatchRouter/CoreWiz/blob/f1c61e3/docs/wiz-audit.md), [release ledger](https://github.com/BatchRouter/CoreWiz/blob/f1c61e3/docs/ewz-coverage.md) and [desktop workflow used for the archived results](https://github.com/BatchRouter/CoreWiz/blob/f1c61e3/.github/workflows/ewz-desktop.yml). The [headless workflow](../.github/workflows/native-source.yml) lives here.
 
 ## Earlier research
 

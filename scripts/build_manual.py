@@ -31,6 +31,29 @@ PAGES = {
     "docs/macos-testing.md": ("mac", "Testing on macOS"),
     "packaging/README.md": ("build", "Building ExeWiz"),
     "ARCHITECTURE.md": ("format", "Format and runtime"),
+    "research/README.md": ("library", "Research library"),
+    "research/reports/Compiler qualification and language support.md": ("compiler-study", "Compiler qualification and language support"),
+    "research/results/README.md": ("lab-results", "Platform results and reproduction"),
+    "research/research_notes/Compiler qualification and language support/test-semantics.md": ("test-semantics", "Language semantics and test oracles"),
+    "research/research_notes/Compiler qualification and language support/test-abi.md": ("test-abi", "Native calling conventions and linking"),
+    "research/research_notes/Compiler qualification and language support/test-builds.md": ("test-builds", "Offline builds and distribution"),
+    "research/research_notes/Compiler qualification and language support/test-services.md": ("test-services", "Network and OS services"),
+    "research/research_notes/Compiler qualification and language support/test-graphics.md": ("test-graphics", "Graphics, audio and input"),
+    "research/research_notes/Compiler qualification and language support/compilers-infrastructure.md": ("compilers-infrastructure", "Compiler infrastructure"),
+    "research/research_notes/Compiler qualification and language support/compilers-systems.md": ("compilers-systems", "Systems compilers"),
+    "research/research_notes/Compiler qualification and language support/compilers-managed.md": ("compilers-managed", "Managed language AOT"),
+    "research/research_notes/Compiler qualification and language support/compilers-dynamic.md": ("compilers-dynamic", "Dynamic languages"),
+    "research/research_notes/Compiler qualification and language support/compilers-portable.md": ("compilers-portable", "Portable compiler inputs"),
+    "research/research_notes/Compiler qualification and language support/languages-demand.md": ("languages-demand", "Language demand"),
+    "research/research_notes/Compiler qualification and language support/languages-feasibility.md": ("languages-feasibility", "Language and target feasibility"),
+    "research/research_notes/Native execution for ExeWiz/compilers.md": ("original-compilers", "Native compiler inputs"),
+    "research/research_notes/Native execution for ExeWiz/platforms.md": ("original-platforms", "Platform requirements"),
+    "research/research_notes/Native execution for ExeWiz/languages.md": ("original-languages", "Native language profiles"),
+    "research/plan.md": ("earlier-plan", "Original portability plan"),
+    "research/capabilities.md": ("earlier-capabilities", "Original capability map"),
+    "research/findings.md": ("earlier-findings", "Earlier research findings"),
+    "research/prior-art.md": ("earlier-prior-art", "Prior art"),
+    "research/sources.md": ("earlier-sources", "Earlier sources"),
     "research/reports/Native execution for ExeWiz.md": ("native-study", "Native execution"),
     "research/reports/EWZ platform qualification.md": ("platform-checks", "Platform qualification checklist"),
     "research/reports/Testing native EWZ applications.md": ("conformance", "Testing native EWZ apps"),
@@ -40,6 +63,21 @@ PAGES = {
     "research/launch.md": ("launch-study", "Native and WebAssembly launch times"),
 }
 EXAMPLES = {
+    "research/results/814c629.json": ("lab-archive", "Platform test archive"),
+    "scripts/collect_suite_reports.py": ("lab-collector", "Report collector"),
+    "research/native/offline-png.sh": ("offline-go", "Isolated PNGInfo check"),
+    "research/native/utf8count/main.go": ("utf8-go", "UTF-8 counter"),
+    "sdk/conformance/Tally.csproj": ("dotnet-tally", "C# Tally project"),
+    "sdk/conformance/main.mjs": ("js-tally", "JavaScript Tally"),
+    "src/dotnet.rs": ("dotnet-adapter", "C# builder"),
+    "src/lab/suite.rs": ("suite-driver", "Suite checks"),
+    "src/lab/suite/display.rs": ("suite-display", "Suite window"),
+    "src/lab/suite/morph.frag": ("suite-shader", "Cube and sphere shader"),
+    "src/lab/suite/network.rs": ("suite-network", "Suite loopback checks"),
+    "src/lab/suite/render.rs": ("suite-render", "Suite renderer"),
+    "src/manager.rs": ("app-manager", "Application manager"),
+    "src/package.rs": ("package-reader", "Package reader"),
+    "src/package/native.rs": ("package-native", "Native package reader"),
     "research/native/pnginfo/main.go": ("pnginfo-src", "PNGInfo source"),
     "scripts/check_source_go.py": ("pnginfo-check", "PNG comparison"),
     "src/lab/source.rs": ("go-dev", "Go developer adapter"),
@@ -128,6 +166,12 @@ def build(output):
                 title = tokens[i + 1].content
                 slug = re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
                 anchor = page if token.tag == "h1" else page + "-" + slug
+                # Each research question may repeat the same subsection names.
+                if path.startswith("research/") and token.tag != "h1":
+                    base, n = anchor, 0
+                    while anchor in anchors:
+                        n += 1
+                        anchor = f"{base}-{n}"
                 if anchor in anchors:
                     raise ValueError(f"Repeated heading {anchor} in {path}")
                 token.attrSet("id", anchor)
@@ -159,10 +203,20 @@ def build(output):
         # even when a Windows checkout has converted line endings.
         data = (ROOT / path).read_text(encoding="utf-8").encode("utf-8")
         encoded = b64encode(data).decode("ascii")
+        source = escape(data.decode("utf-8"))
+        # Preserve the line references in research citations, checking their bounds.
+        if any(link.startswith(anchor + "-L") for link in links):
+            lines = source.splitlines(keepends=True)
+            for i, line in enumerate(lines):
+                line_id = f"{anchor}-L{i + 1}"
+                if line_id in links:
+                    anchors.add(line_id)
+                    lines[i] = f'<span id="{line_id}">{line}</span>'
+            source = "".join(lines)
         articles.append(
             f'<h2 id="{anchor}">{escape(label)}</h2><p><code>{escape(path)}</code></p>'
             f'<p><a download="{Path(path).name}" href="data:application/octet-stream;base64,{encoded}">Save {Path(path).name}</a></p>'
-            f'<details><summary>Read source</summary><pre><code>{escape(data.decode("utf-8"))}</code></pre></details>'
+            f'<details><summary>Read source</summary><pre><code>{source}</code></pre></details>'
         )
     articles.append('<a href="#top" class="back">Back to contents ↑</a></article>')
     index.append(("samples", "Example files", samples))
