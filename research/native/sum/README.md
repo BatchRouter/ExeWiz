@@ -42,6 +42,29 @@ The [comparison driver](../../../scripts/check_source.py) used 25 cases per exec
 
 The driver also rejected changed digests, accidental overwrites and malformed source. A syntax error had to name the original entry and leave no executable. Direct and packaged builds produced identical executable bytes for each language on this host. The same four hashes matched in a second run with a fresh home, an empty Go build cache, read-only toolchains and no outside network interface. Binary equality on other toolchains is an observation to record, not a condition for semantic correctness.
 
+## Which libraries did Linux actually load?
+
+The [Linux x64 measurements](linux-x64-dependencies.json) compare ELF metadata with a snapshot of executable mappings in each running child on 21 December 2026. Each live image had the expected CPU and the same SHA-256 as its [earlier packaged build](linux-x64.json). A repeat with a fresh home and no external network interface produced identical JSON.
+
+| Program | Direct ELF dependencies | Other executable files observed |
+| --- | --- | --- |
+| Rust | Linux loader, libc, libgcc_s | None |
+| C | libc | Linux loader |
+| C++ | libc, libgcc_s, libstdc++ | Linux loader and libm |
+| Go | None | None |
+
+For C++, the runtime mapped `libstdc++.so.6.0.33` for the requested `libstdc++.so.6`. A dependency check that reads only the top-level ELF entries misses the math library. Go used the standard library with cgo disabled. Other applications, compiler flags or targets can produce different requirements.
+
+The [Linux inspection script](../../../scripts/inspect_source_linux.py) rebuilds the four pinned inputs. It uses `readelf` to read the interpreter and dynamic section. It keeps standard input open, hashes the running executable through procfs and records the file names of executable mappings for that child only. It then supplies three integers and checks both streams and the exit code. This is one snapshot during startup. Libraries loaded later or mapped without executable permission may be absent. The recorded tool versions describe the commands on PATH, including the available linker. They do not prove which internal linker each compiler used.
+
+To repeat this measurement on Linux, use the physical launcher binary and install GNU binutils. The second command uses the same isolated environment as the comparison below.
+
+```sh
+python3 -B scripts/inspect_source_linux.py target/debug/ewiz > dependencies.json
+bash research/native/sum/offline.sh target/debug/ewiz --dependencies > isolated.json
+diff -u dependencies.json isolated.json
+```
+
 ## Reproduce the comparison
 
 Run the following from the repository root. The [isolated check](offline.sh) needs Bubblewrap on a merged-/usr Linux machine with the toolchains already available. It does not install compilers. The [six-host workflow](../../../.github/workflows/native-source.yml) also runs the comparison and records independent results separately from the 83-case catalog.

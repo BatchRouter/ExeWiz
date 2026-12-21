@@ -15,7 +15,7 @@ The [installer study](reports/Installer%20compatibility.md) covers 136 releases 
 
 ## Independent programs and the first Go experiment
 
-[Sum in Rust, C, C++ and Go](native/sum/README.md) compares one command-line application built by four native compilers. On Linux x64 all four EWZ builds matched direct builds byte for byte, including a repeat without network access. The [results](native/sum/linux-x64.json) record the exact input and output digests.
+[Sum in Rust, C, C++ and Go](native/sum/README.md) compares one command-line application built by four native compilers. On Linux x64 all four EWZ builds matched direct builds byte for byte, including a repeat without network access. The [results](native/sum/linux-x64.json) record the exact input and output digests. The [Linux loader study](native/sum/README.md#which-libraries-did-linux-actually-load) compares ELF metadata with running children.
 
 [PNGInfo](native/pnginfo/README.md) and the [UTF-8 counter](native/utf8count/main.go) use the separate Go developer command. [Run PNGInfo offline on Linux x64](native/offline-png.sh) with an existing Go installation.
 

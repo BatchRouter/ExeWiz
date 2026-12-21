@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Run only the reviewed Sum comparison in a fresh Linux namespace.
 set -euo pipefail
-if [[ $# != 1 ]]; then
-    echo "Usage: $0 /path/to/ewiz" >&2
+if [[ $# != 1 && ( $# != 2 || ${2:-} != --dependencies ) ]]; then
+    echo "Usage: $0 /path/to/ewiz [--dependencies]" >&2
     exit 2
 fi
 root=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -13,6 +13,7 @@ timeout 300 bwrap --die-with-parent --new-session --unshare-all --cap-drop ALL \
     --ro-bind "$(rustc --print sysroot)" /rust --ro-bind "$(go env GOROOT)" /go \
     --ro-bind "$(realpath -- "$1")" /ewiz \
     --ro-bind "$root/scripts/check_source.py" /src/scripts/check_source.py \
+    --ro-bind "$root/scripts/inspect_source_linux.py" /src/scripts/inspect_source_linux.py \
     --ro-bind "$root/research/native/sum" /src/research/native/sum \
     --clearenv --setenv HOME /home --setenv PATH /tools:/rust/bin:/go/bin:/usr/bin \
     --setenv GOCACHE /home/cache --setenv GOMAXPROCS 4 --setenv GOTELEMETRY off \
@@ -23,5 +24,8 @@ timeout 300 bwrap --die-with-parent --new-session --unshare-all --cap-drop ALL \
         go version >&2
         cc --version | head -1 >&2
         c++ --version | head -1 >&2
+        if [ "$1" = --dependencies ]; then
+            exec python3 -B /src/scripts/inspect_source_linux.py /ewiz
+        fi
         python3 -B /src/scripts/check_source.py /ewiz --report /work/results.json >&2
-        cat /work/results.json'
+        cat /work/results.json' sh "${2:-}"
