@@ -126,8 +126,24 @@ def inspect_input(folder, host, side, binary):
                 if phase == "cancelled" else states["G04"] == "pending"), f"Unexpected {phase} status")
     restarted = check_catalog(path / "restarted.json")
     require(all(restarted[i] == "pass" for i in ("G01", "G02", "G03", "G04", "G06")), "Incomplete rerun")
+    inspect_presses(folder / (side + "-presses"), binary, pixels)
     inspect_recovery(folder / (side + "-recovery"), binary, pixels)
     return "Private X display, focus, migration, interrupted saves, cancellation, export and restart"
+
+
+def inspect_presses(path, binary, pixels):
+    data = read(path / "presses.json")
+    expected = [("single", [0], 1, 0), ("double", [0, 0, 1], 2, 3),
+                ("ordered", [0, 2, 0], 1, 0), ("undo", [1], 0, 1)]
+    require(data["binary_sha256"] == binary and data["status"] == "pass"
+            and len(data["steps"]) == len(expected), "Missing queued press results")
+    for step, (name, buttons, current, previous) in zip(data["steps"], expected):
+        frame = check_image(path / (name + ".png"))
+        require(step["name"] == name and step["buttons"] == buttons and step["expected"] == current
+                and step["saved"] == record(current).hex() and step["previous"] == record(previous).hex()
+                and frame.size == (1120, 760)
+                and sha256(value_image(frame)).hexdigest() == step["pixels"] == pixels[current],
+                f"Invalid queued press result {name}")
 
 
 def inspect_recovery(path, binary, pixels):

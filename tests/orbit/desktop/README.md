@@ -15,7 +15,7 @@ ctest --test-dir build -C Release --output-on-failure
 
 On Windows use `./build/orbit.exe`. Move the executable and the adjacent `assets` directory together. Change `assets/limit.txt` to set the window's maximum between 1 and 999. Right adds, Left undoes and R resets.
 
-Tab moves focus through Add, Undo, Reset, Export and Run all tests. Shift+Tab goes back. Use Enter or Space on the highlighted control. Mouse actions and keyboard shortcuts also move the focus ring.
+Tab moves focus through Add, Undo, Reset, Export and Run all tests. Shift+Tab goes back. Use Enter or Space on the highlighted control. Mouse actions and keyboard shortcuts also move the focus ring. A press and release between frames still count. The window records up to 64 pending left-button presses in order, preserving the position of each press. It consumes one per frame, clears pending input when focus is lost and reports overflow on standard error.
 
 Interactive windows store the tally after each change. Linux uses `$XDG_DATA_HOME/orbit-lab` or `~/.local/share/orbit-lab`. Windows uses `%LOCALAPPDATA%\Orbit Lab`. macOS uses `~/Library/Application Support/Orbit Lab`. Keep `tally.sav` and `tally.previous` together. The app reserves `tally.pending` for a write in progress. After a crash it checks the committed record and discards a recognized partial write under the profile lock. It refuses to overwrite an unexpected file, hard link or symbolic link in that slot. If another window holds the profile, the save is damaged or the directory is unavailable, the window shows **Unsaved** and keeps changes in memory. Closing this window leaves the original saved count intact. The unattended suite and command-line transforms ignore the interactive profile.
 

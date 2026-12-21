@@ -3,6 +3,7 @@
 #include "geometry.hpp"
 #include "dashboard.hpp"
 #include "profile.hpp"
+#include "presses.hpp"
 #include <sstream>
 #include <iomanip>
 #include <algorithm>
@@ -60,13 +61,13 @@ struct Scene {
     }
 };
 
-bool button(float x, float y, float width, const char *label, int key, bool primary=false) {
+bool button(Vector2 press, float x, float y, float width, const char *label, int key, bool primary=false) {
     Rectangle area{x,y,width,46};
     bool hover = CheckCollisionPointRec(GetMousePosition(),area);
     Color fill = primary ? active : Color{51,61,97,255};
     DrawRectangleRounded(area,0.35f,6,hover ? ColorBrightness(fill,0.2f) : fill);
     DrawText(label,x+(width-MeasureText(label,20))/2,y+13,20,primary ? bg : text);
-    return IsKeyPressed(key) || (hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT));
+    return IsKeyPressed(key) || CheckCollisionPointRec(press,area);
 }
 
 Pixels capture(Rectangle bounds, Rectangle track) {
@@ -121,6 +122,7 @@ int run(const std::filesystem::path &assets, orbit::Tally tally, const Options &
     using Clock = std::chrono::steady_clock;
     const auto setup = Clock::now();
     Window window;
+    Presses presses;
     Scene scene(assets);
     const bool reference = scene.shape.verify(options.evidence);
     result.renderer = glString(0x1F01);
@@ -142,6 +144,7 @@ int run(const std::filesystem::path &assets, orbit::Tally tally, const Options &
         const Rectangle shape{28,84,x-48,panelY-100.f};
         const Rectangle track{x+20,295,332,panelY-328.f};
         const bool activeRun = trial.running || suite.running();
+        const auto press = presses.next();
         BeginDrawing();
         ClearBackground(bg);
         DrawText("Orbit Lab",28,24,40,text);
@@ -156,7 +159,7 @@ int run(const std::filesystem::path &assets, orbit::Tally tally, const Options &
         }
         const auto control = [&](int id, float left, float y, float width,
                                  const char *label, int shortcut, bool primary=false) {
-            const bool pressed = button(left,y,width,label,shortcut,primary);
+            const bool pressed = button(press,left,y,width,label,shortcut,primary);
             if (pressed) focus = id;
             if (focus != id || !IsWindowFocused()) return false;
             DrawRectangleLinesEx({left-3,y-3,width+6,52},2,Color{255,209,111,255});
@@ -208,7 +211,7 @@ int run(const std::filesystem::path &assets, orbit::Tally tally, const Options &
         }
         DrawText(TextFormat("MORPH   %.0f%%",pose.morph*100),48,104,17,active);
         DrawText(TextFormat("%.1f s   /   %d FPS   /   UNCAPPED",now,GetFPS()),48,panelY-55,17,dim);
-        dashboard.draw(suite,panelY,result,now,cancelled);
+        dashboard.draw(suite,panelY,result,now,cancelled,press);
         if (finalFrame && !options.evidence.empty()) {
             // Capture only this application's framebuffer after diagnostics have updated the rows.
             rlDrawRenderBatchActive();

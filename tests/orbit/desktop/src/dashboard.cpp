@@ -64,7 +64,7 @@ void Dashboard::focusResult(const orbit::Suite &suite) {
     }
 }
 
-void Dashboard::draw(const orbit::Suite &suite, int y, const Result &result, double now, bool cancelled) {
+void Dashboard::draw(const orbit::Suite &suite, int y, const Result &result, double now, bool cancelled, Vector2 press) {
     const int w = GetScreenWidth(), h = GetScreenHeight(), split = int(w*.55);
     const auto &trial = result.trial;
     const auto rows = suite.snapshot();
@@ -72,7 +72,7 @@ void Dashboard::draw(const orbit::Suite &suite, int y, const Result &result, dou
     int passed=0, failed=0, blocked=0, pending=0, stopped=0;
     Rectangle filter{float(w-192),float(y),164,32};
     const bool hover = CheckCollisionPointRec(GetMousePosition(),filter);
-    if (IsKeyPressed(KEY_P) || (hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))) {
+    if (IsKeyPressed(KEY_P) || CheckCollisionPointRec(press,filter)) {
         navigated = true;
         pendingOnly = !pendingOnly;
         selected = top = 0;
@@ -114,8 +114,9 @@ void Dashboard::draw(const orbit::Suite &suite, int y, const Result &result, dou
     for (int i=0; i<capacity && top+i<count; ++i) {
         auto &row = *visible[top+i];
         const int rowY=first+26*i;
-        const bool over = CheckCollisionPointRec(GetMousePosition(),{28,float(rowY),float(split-40),26});
-        if (over && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        const Rectangle bounds{28,float(rowY),float(split-40),26};
+        const bool over = CheckCollisionPointRec(GetMousePosition(),bounds);
+        if (CheckCollisionPointRec(press,bounds)) {
             selected = top+i;
             navigated = true;
         }
