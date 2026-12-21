@@ -8,6 +8,8 @@
 namespace orbit {
 std::string_view title(std::string_view id);
 
+struct Trial;
+
 struct Schedule {
     unsigned cpus = 0, workers = 0, peak = 0, batches = 0;
     std::int64_t elapsedUs = 0;
@@ -21,6 +23,7 @@ class Suite {
     std::uint32_t seed_ = 0;
     std::string selection_;
     Schedule schedule_;
+    std::string graphics_;
     void dispatch(unsigned workers, bool load);
 
 public:
@@ -33,6 +36,7 @@ public:
     bool running() const { return running_; }
     std::vector<Check> snapshot() const;
     void record(Check check);
+    void captureGraphics(const Trial &trial, std::string_view renderer, std::string_view version);
     // Rendering can continue after the background worker has finished.
     std::string json(bool measuring = false) const;
     bool complete() const;

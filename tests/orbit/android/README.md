@@ -15,6 +15,8 @@ adb shell am start -n org.orbitlab.android/.MainActivity
 
 Tap Add, Undo or Reset. Changes are stored in the activity's private preferences and restored at launch. Right, Left and R do the same on a keyboard. Edit `app/src/main/assets/limit.txt` before rebuilding to change the maximum (1–999). Back or Escape closes the app.
 
+The Android build downloads [LodePNG](https://github.com/lvandeve/lodepng/tree/95678a980e3f3d5633fa4a58a8d3e7b3854d64ee) by Lode Vandevenne through CMake. CMake verifies the pinned archive digest. G06 uses it to retain RGB values at every alpha level, including zero. The normal scene uses Android’s bitmap decoder.
+
 ## Test
 
 Run the portable C++ model tests on a development machine.
@@ -36,6 +38,16 @@ Wait for a new `ORBIT_LAB_RESULT status=PASS` or `status=FAIL` entry from the cu
 ```sh
 adb exec-out run-as org.orbitlab.android cat files/orbit-results.json > catalog.json
 ```
+
+For a serial comparison, save the first report, then run a fresh process with one worker.
+
+```sh
+adb shell am start -S -W -n org.orbitlab.android/.MainActivity --ez selfTest true --ei jobs 1
+```
+
+Wait for the new process to log `ORBIT_SUITE_EXPORTED` before copying its report as `serial.json`. The app accepts limits from 1 to 8. Omit the extra for automatic scheduling. Compare the 83 case IDs and statuses, then inspect `parallel` and `graphics` for the worker counters, GL driver, frame intervals in milliseconds and three pairs of pixel signatures. The slow-frame count uses a reference budget of 1/60 second, independent of the display refresh rate.
+
+G10 draws two different 7 × 5 textures through the planet shader into an RGBA8 framebuffer. It checks all four channels against the expected flipped rows. The second image must differ from the contents before the second draw. A software renderer can verify the GLES calls. Physical GPU qualification remains separate.
 
 ## Exercise touch, keyboard and reopening
 

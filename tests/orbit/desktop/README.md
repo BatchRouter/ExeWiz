@@ -56,6 +56,8 @@ P08 distributes 32 batches of 16,384 integers. Each batch allocates its own buff
 
 The desktop renderer runs uncapped and leaves vertical sync off by default. Motion follows elapsed time, so a higher frame rate adds samples without speeding up the animation. The counter measures application frames. The display, compositor or driver can limit how many distinct frames reach the screen. An uncapped window can use more GPU power. Close it with Escape when finished.
 
+The full catalog and interactive JSON export include a `graphics` object once a trial finishes. Its `intervalsMs` entries are chronological. Recompute `slowFramesOver60Hz` by counting intervals longer than 1000/60 ms. This threshold is a reference budget. The renderer remains uncapped. The three pairs in `samples` describe shape and moving image readbacks.
+
 ## Check the renderer
 
 The mesh has six subdivided faces with coincident edges. A vertex shader deforms it into a sphere and transforms the surface normals. The app compares real OpenGL readbacks with independent ray intersections and lighting calculations at both endpoints. It also renders a damaged seam and requires that control to fail. Pass `--evidence DIR` to save the cube, sphere and damaged control as PNGs. The log shows coverage and shading errors for each image.

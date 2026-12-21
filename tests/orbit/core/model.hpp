@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <iosfwd>
 #include <cstdint>
 #include <string_view>
 #include <vector>
@@ -31,5 +32,7 @@ struct Trial {
     void begin(double now);
     bool needsSample(double now) const;
     void update(double now);
+    std::size_t slowFrames() const;
+    void writeMeasurements(std::ostream &out) const;
 };
 }

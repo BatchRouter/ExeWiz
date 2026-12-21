@@ -30,7 +30,10 @@ int main() {
         assert(trial.done && trial.checks[2] == (pass != 0) && trial.checks[3] == (pass != 1));
         assert(trial.passed == (pass == 2 ? 4 : 3));
     }
+    trial.intervals = {0.25, 1000.0/60, 16.67, 25.0};
+    assert(trial.slowFrames() == 2);
     trial.begin(8.0);
+    assert(trial.slowFrames() == 0);
     trial.update(14.0);
     assert(trial.done && trial.passed == 1);  // One frame cannot establish timing.
 }

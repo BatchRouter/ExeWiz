@@ -1,4 +1,5 @@
 #include "suite.hpp"
+#include "model.hpp"
 #include "logic.hpp"
 #include "network.hpp"
 #include "transport.hpp"
@@ -101,6 +102,7 @@ void Suite::start(std::uint32_t seed, std::string id, unsigned jobs) {
     {
         std::lock_guard<std::mutex> lock(guard_);
         rows_ = initial(id);
+        graphics_.clear();
         schedule_ = {cpus, workers};
         seed_ = seed;
         selection_ = id;
@@ -208,6 +210,17 @@ bool Suite::complete() const {
         std::all_of(rows_.begin(), rows_.end(), [](const Check &c) { return c.status == "pass"; });
 }
 
+void Suite::captureGraphics(const Trial &trial, std::string_view renderer, std::string_view version) {
+    if (!trial.done) throw std::invalid_argument("Incomplete frame trial");
+    std::ostringstream data;
+    data.imbue(std::locale::classic());
+    data << "{\"renderer\":" << quote(renderer) << ",\"glVersion\":" << quote(version) << ',';
+    trial.writeMeasurements(data);
+    data << '}';
+    std::lock_guard<std::mutex> lock(guard_);
+    if (!stop_) graphics_ = data.str();
+}
+
 std::string Suite::json(bool measuring) const {
     std::lock_guard<std::mutex> lock(guard_);
     std::ostringstream stream;
@@ -217,7 +230,9 @@ std::string Suite::json(bool measuring) const {
            << ",\"parallel\":{\"logical_cpus\":" << schedule_.cpus
            << ",\"workers\":" << schedule_.workers << ",\"peak_tasks\":" << schedule_.peak
            << ",\"batches\":" << schedule_.batches << ",\"elapsed_us\":" << schedule_.elapsedUs
-           << "},\"cases\":[\n";
+           << '}';
+    if (!graphics_.empty()) stream << ",\"graphics\":" << graphics_;
+    stream << ",\"cases\":[\n";
     bool first = true;
     for (const auto &row : rows_) {
         if (!first) stream << ",\n";

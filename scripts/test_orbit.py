@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
-from orbit import IDS, check_apk, check_catalog, check_parallel, check_report, check_trial
+from orbit import IDS, check_apk, check_catalog, check_graphics, check_parallel, check_report, check_trial
 
 
 class OrbitTests(unittest.TestCase):
@@ -42,6 +42,18 @@ class OrbitTests(unittest.TestCase):
                            ("checks", {**report["checks"], "image": False})):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 check_trial({**report, key: value})
+
+    def test_graphics_rejects_bad_timings_and_frozen_panels(self):
+        good = dict(renderer="Test device", glVersion="3.0", elapsed=6.0, frames=6, fps=1,
+                    medianMs=1000, p95Ms=1000, intervalsMs=[1000] * 6, slowFramesOver60Hz=6,
+                    passed=4, failed=0, untested=0, samples=[[1, 4], [2, 5], [3, 6]],
+                    checks=dict(model=True, timing=True, shape=True, image=True))
+        check_graphics(good)
+        for changes in (dict(glVersion=""), dict(renderer="Unknown"), dict(slowFramesOver60Hz=5),
+                        dict(intervalsMs=[800] + [1000]*5), dict(samples=[[1, 4], [1, 5], [1, 6]]),
+                        dict(samples=[[1, 4], [2, 4], [3, 4]]), dict(samples=[[0, 4], [2, 5], [3, 6]])):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                check_graphics({**good, **changes})
 
     def test_parallel_workload_counters(self):
         with TemporaryDirectory() as root:

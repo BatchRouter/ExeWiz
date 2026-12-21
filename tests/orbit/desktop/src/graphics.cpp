@@ -95,10 +95,11 @@ std::string glString(unsigned key) {
 }
 void recordFrames(orbit::Suite &suite, const Result &result, bool reference) {
     const auto &t = result.trial;
+    suite.captureGraphics(t, result.renderer, result.glVersion);
     std::ostringstream metrics, shape, image;
     metrics << std::fixed << std::setprecision(2) << t.intervals.size() << " frames / "
             << t.last-t.start << " s, " << t.fps << " FPS, median " << t.median
-            << " ms, p95 " << t.p95 << " ms";
+            << " ms, p95 " << t.p95 << " ms, " << t.slowFrames() << " over 16.67 ms";
     shape << (reference ? "Cube and sphere matched, damaged seam rejected" : "Render reference failed")
           << ", " << t.samples.size() << " live readbacks";
     image << "64 x 64 PNG, " << t.samples.size() << " live readbacks";

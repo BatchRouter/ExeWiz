@@ -1,4 +1,5 @@
 #include "diagnostics.hpp"
+#include "png_fixture.hpp"
 #include <array>
 #include <cstring>
 #include <raylib.h>
@@ -60,13 +61,7 @@ bool qoiAlpha() {
 
 orbit::Check checkPng() {
     orbit::Check row{"G06","fail","Exact 16 x 16 RGBA PNG, bad header and truncation rejected","PNG encode failed"};
-    std::array<unsigned char,1024> bytes{};
-    for (unsigned i=0; i<256; ++i) {
-        bytes[4*i] = static_cast<unsigned char>(i*31);
-        bytes[4*i+1] = static_cast<unsigned char>(255-i);
-        bytes[4*i+2] = static_cast<unsigned char>(i^0xa5);
-        bytes[4*i+3] = static_cast<unsigned char>(i);
-    }
+    auto bytes = orbit::pngFixture();
     Image original{bytes.data(),16,16,1,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
     int size = 0;
     unsigned char *png = ExportImageToMemory(original,".png",&size);

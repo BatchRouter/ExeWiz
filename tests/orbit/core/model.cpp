@@ -1,6 +1,8 @@
 #include "model.hpp"
 #include <algorithm>
 #include <cmath>
+#include <iomanip>
+#include <ostream>
 
 namespace orbit {
 int parseLimit(std::string_view text) {
@@ -76,5 +78,33 @@ void Trial::update(double now) {
     passed = int(std::count(checks.begin(), checks.end(), true));
     running = false;
     done = true;
+}
+
+std::size_t Trial::slowFrames() const {
+    return std::count_if(intervals.begin(), intervals.end(), [](double ms) { return ms > 1000.0/60; });
+}
+
+void Trial::writeMeasurements(std::ostream &out) const {
+    const auto &t = *this;
+    out << std::boolalpha << std::setprecision(17)
+        << "\"slowFramesOver60Hz\":" << slowFrames() << ','
+        << "\n  \"elapsed\":" << t.last - t.start
+        << ",\n  \"passed\":" << t.passed << ",\n  \"failed\":" << (t.done ? 4 - t.passed : 0)
+        << ",\n  \"untested\":" << (t.done ? 0 : 4)
+        << ",\n  \"checks\":{\"model\":" << t.checks[0] << ",\"timing\":" << t.checks[1]
+        << ",\"shape\":" << t.checks[2] << ",\"image\":" << t.checks[3] << "}"
+        << ",\n  \"frames\":" << t.intervals.size() << ",\n  \"fps\":" << t.fps
+        << ",\n  \"medianMs\":" << t.median << ",\n  \"p95Ms\":" << t.p95
+        << ",\n  \"intervalsMs\":[";
+    for (size_t i = 0; i < t.intervals.size(); ++i) {
+        if (i) out << ',';
+        out << t.intervals[i];
+    }
+    out << "],\n  \"samples\":[";
+    for (size_t i = 0; i < t.samples.size(); ++i) {
+        if (i) out << ',';
+        out << '[' << t.samples[i][0] << ',' << t.samples[i][1] << ']';
+    }
+    out << "]";
 }
 }

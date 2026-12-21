@@ -32,24 +32,9 @@ void writeReport(const std::filesystem::path &path, const Result &result) {
     out << ",\n  \"glVersion\":";
     stringValue(out, result.glVersion);
     out << ",\n  \"software\":" << result.software
-        << ",\n  \"setupMs\":" << result.setupMs << ",\n  \"elapsed\":" << t.last - t.start
-        << ",\n  \"passed\":" << t.passed << ",\n  \"failed\":" << (t.done ? 4 - t.passed : 0)
-        << ",\n  \"untested\":" << (t.done ? 0 : 4)
-        << ",\n  \"checks\":{\"model\":" << t.checks[0] << ",\"timing\":" << t.checks[1]
-        << ",\"shape\":" << t.checks[2] << ",\"image\":" << t.checks[3] << "}"
-        << ",\n  \"frames\":" << t.intervals.size() << ",\n  \"fps\":" << t.fps
-        << ",\n  \"medianMs\":" << t.median << ",\n  \"p95Ms\":" << t.p95
-        << ",\n  \"intervalsMs\":[";
-    for (size_t i = 0; i < t.intervals.size(); ++i) {
-        if (i) out << ',';
-        out << t.intervals[i];
-    }
-    out << "],\n  \"samples\":[";
-    for (size_t i = 0; i < t.samples.size(); ++i) {
-        if (i) out << ',';
-        out << '[' << t.samples[i][0] << ',' << t.samples[i][1] << ']';
-    }
-    out << "]\n}\n";
+        << ",\n  \"setupMs\":" << result.setupMs << ',';
+    t.writeMeasurements(out);
+    out << "\n}\n";
     out.close();
 }
 

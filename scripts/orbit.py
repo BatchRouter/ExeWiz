@@ -89,6 +89,36 @@ def check_trial(report):
             require(abs(float(report[key]) - samples[index]) < 0.1, f"Bad percentile {key}")
 
 
+def check_graphics(data):
+    """Recompute the reported metrics and check both sets of GPU readbacks."""
+    check_trial(data)
+    for key in ("renderer", "glVersion"):
+        require(isinstance(data.get(key), str) and data[key].strip() and
+                not data[key].startswith("Unknown"), f"Missing graphics {key}")
+    times = data.get("intervalsMs")
+    require(isinstance(times, list) and all(type(t) in (float, int) for t in times),
+            "Missing raw frame times")
+    require(math.isclose(math.fsum(times), 1000 * data["elapsed"], abs_tol=1e-6),
+            "Raw frame times do not add up to elapsed time")
+    require(type(data.get("slowFramesOver60Hz")) is int and
+            data["slowFramesOver60Hz"] == sum(t > 1000 / 60 for t in times), "Wrong slow frame count")
+    pairs = data.get("samples")
+    require(isinstance(pairs, list) and len(pairs) == 3 and
+            all(isinstance(pair, list) and len(pair) == 2 and
+                all(type(value) is int and 0 < value < 2**64 for value in pair) for pair in pairs),
+            "Invalid GPU readback")
+    require(all(len(set(panel)) > 1 for panel in zip(*pairs)), "Frozen panel")
+
+
+def check_rendered_catalog(path):
+    doc = json.loads(path.read_bytes(), object_pairs_hook=unique)
+    states = {row["id"]: row["status"] for row in doc["cases"]}
+    for case in ("G01", "G02", "G03", "G04", "G06", "G10"):
+        require(states.get(case) == "pass", f"{case} did not complete successfully")
+    check_graphics(doc["graphics"])
+    return doc["graphics"]
+
+
 def check_catalog(path, code=None):
     data = json.loads(path.read_bytes(), object_pairs_hook=unique)
     rows = data["cases"]
@@ -191,37 +221,46 @@ def android_test(apk, device, out):
             "Use an empty emulator without Orbit Lab")
     sp.run([*adb, "install", str(apk)], check=True)
     try:
-        # Start a new log stream for this process only. Do not clear system logs.
-        sp.run([*adb, "shell", "am", "start", "-S", "-W", "-n", ANDROID + "/.MainActivity",
-                "--ez", "selfTest", "true"], check=True)
-        pid = output(*adb, "shell", "pidof", ANDROID)
-        require(pid.isdigit(), "App did not start")
+        # Record each launch separately. The app writes its own report on completion.
+        def trial(serial):
+            args = ["--ei", "jobs", "1"] if serial else []
+            sp.run([*adb, "shell", "am", "start", "-S", "-W", "-n", ANDROID + "/.MainActivity",
+                    "--ez", "selfTest", "true", *args], check=True, timeout=60)
+            pid = output(*adb, "shell", "pidof", ANDROID)
+            require(pid.isdigit(), "App did not start")
+            log = out / ("serial.log" if serial else "app.log")
+            screen = out / ("serial.png" if serial else "screen.png")
+            path = out / ("serial.json" if serial else "catalog.json")
 
-        def read():
-            logs = output(*adb, "logcat", "-d", "--pid=" + pid, "-v", "raw", "OrbitLab:I", "*:S")
-            (out / "app.log").write_text(logs + "\n")
-            return next((line for line in logs.splitlines()
-                         if line.startswith("ORBIT_LAB_RESULT ")), None)
+            def completed():
+                logs = output(*adb, "logcat", "-d", "--pid=" + pid, "-v", "raw", "OrbitLab:I", "*:S")
+                log.write_text(logs + "\n")
+                result = next((line for line in logs.splitlines() if line.startswith("ORBIT_LAB_RESULT ")), None)
+                if result and ("status=FAIL" in result or "ORBIT_SUITE_EXPORTED" in logs):
+                    return result
 
-        try:
-            result = wait_for(read)
-        finally:
-            (out / "screen.png").write_bytes(sp.check_output([*adb, "exec-out", "screencap", "-p"]))
-        report = dict(pair.split("=", 1) for pair in result.split() if "=" in pair)
-        require(report.get("status") == "PASS" and int(report["frames"]) > 1
-                and int(report["passed"]) == 4 and float(report["elapsed"]) >= 6, result)
-        def exported():
-            logs = output(*adb, "logcat", "-d", "--pid=" + pid, "-v", "raw", "OrbitLab:I", "*:S")
-            (out / "app.log").write_text(logs + "\n")
-            return "ORBIT_SUITE_EXPORTED" in logs
-        wait_for(exported, 25)
-        path = out / "catalog.json"
-        path.write_bytes(sp.check_output([*adb, "exec-out", "run-as", ANDROID,
-                                          "cat", "files/orbit-results.json"]))
-        check_catalog(path)
-        check_parallel(path)
+            try:
+                line = wait_for(completed)
+            finally:
+                screen.write_bytes(sp.check_output([*adb, "exec-out", "screencap", "-p"], timeout=25))
+            report = dict(pair.split("=", 1) for pair in line.split() if "=" in pair)
+            require(report.get("status") == "PASS", line)
+            path.write_bytes(sp.check_output([*adb, "exec-out", "run-as", ANDROID,
+                                              "cat", "files/orbit-results.json"], timeout=25))
+            states = check_catalog(path)
+            check_parallel(path, serial=serial)
+            graphics = check_rendered_catalog(path)
+            require(all(int(report[key]) == graphics[key] for key in ("passed", "failed", "untested", "frames"))
+                    and all(abs(float(report[key]) - graphics[key]) <= .0051
+                            for key in ("elapsed", "fps", "medianMs", "p95Ms"))
+                    and all(report[key] == "1" for key in graphics["checks"]),
+                    "Android log and export disagree")
+            return pid, states, dict(graphics, status="PASS", execution="Android emulator")
+
+        pid, states, report = trial(False)
+        other, serial_states, _ = trial(True)
+        require(pid != other and states == serial_states, "Serial Android launch or outcomes differ")
         android_interactions(adb, out)
-        report["checks"] = {k: report.pop(k) == "1" for k in ("model", "timing", "shape", "image")}
         return report
     finally:
         sp.run([*adb, "uninstall", ANDROID], check=True)
@@ -271,6 +310,7 @@ def desktop_test(project, out):
                         "--report", path, "--evidence", out / "graphics"],
                        cwd=folder, stdin=sp.DEVNULL, timeout=120)
         automatic = check_catalog(path, trial.returncode)
+        check_rendered_catalog(path)
         check_parallel(path)
         serial = out / "serial.json"
         baseline = sp.run([relocated / executable, "--suite", "full", "--jobs", "1",
@@ -279,8 +319,10 @@ def desktop_test(project, out):
         require(check_catalog(serial, baseline.returncode) == automatic,
                 "Serial and parallel case outcomes differ")
         check_parallel(serial, serial=True)
+        check_rendered_catalog(serial)
     report = json.loads((out / "report.json").read_text())
     require(report["status"] == "PASS", "Desktop trial failed")
+    check_graphics(report)
     return report
 
 

@@ -8,11 +8,10 @@ import argparse
 from collections import Counter
 from hashlib import sha256
 import json
-import math
 from pathlib import Path
 from zipfile import ZipFile
 
-from orbit import ROOT, check_apk, check_catalog, check_parallel, check_trial, fingerprint, require
+from orbit import ROOT, check_apk, check_catalog, check_parallel, check_rendered_catalog, check_graphics, fingerprint, require
 from orbit_build_checks import digest, native_target, verify_archive
 from orbit_interaction import has_focus, record, value_image
 from qualify_orbit import IDS, pinned, unique
@@ -28,7 +27,7 @@ def inspect_side(folder, host, sources):
     require(read(folder / "sources.json") == sources, "Wrong source inventory")
     report = read(folder / "report.json")
     require(report["status"] == "PASS", "Smoke checks did not pass")
-    check_trial(report)
+    check_graphics(report)
     environment = read(folder / "environment.json")
     if host == "android":
         require(environment["device_type"] == "virtual" and environment["target"] == "android",
@@ -48,17 +47,14 @@ def inspect_side(folder, host, sources):
         require(native_target(file.read_bytes()) == host, "Incorrect machine code")
         require(read(folder / "native.json") == dict(name=file.name, sha256=digest(file), target=host),
                 "Recorded native executable identity changed")
-        require("intervalsMs" in report, "Desktop trial is missing frame intervals")
-        require(abs(math.fsum(report["intervalsMs"]) - 1000 * report["elapsed"]) < .1,
-                "Raw frame times do not add up to elapsed time")
-    statuses = check_catalog(folder / "catalog.json")
-    schedule = {}
-    if "parallel" in read(folder / "catalog.json"):
-        schedule["auto"] = check_parallel(folder / "catalog.json")
-        if host != "android":
-            baseline = folder / "serial.json"
-            require(check_catalog(baseline) == statuses, "Serial and parallel results differ")
-            schedule["serial"] = check_parallel(baseline, serial=True)
+    path, baseline = folder / "catalog.json", folder / "serial.json"
+    statuses = check_catalog(path)
+    require(check_catalog(baseline) == statuses, "Serial and parallel results differ")
+    schedule = dict(auto=check_parallel(path), serial=check_parallel(baseline, serial=True))
+    graphics = check_rendered_catalog(path)
+    check_rendered_catalog(baseline)
+    if host == "android":
+        require(all(report.get(k) == v for k, v in graphics.items()), "Android trial and export differ")
     return dict(binary_sha256=digest(file), environment=environment, frames=int(report["frames"]),
                 fps=float(report["fps"]), p95_ms=float(report["p95Ms"]),
                 renderer=report.get("renderer"), cases=statuses, schedule=schedule)

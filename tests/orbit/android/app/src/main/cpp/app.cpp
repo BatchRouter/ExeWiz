@@ -9,6 +9,11 @@
 #include <cstdio>
 #include <stdexcept>
 
+namespace orbit {
+Check checkAndroidPng();
+Check checkGlesDrawing(GLuint planet);
+}
+
 namespace {
 using Clock = std::chrono::steady_clock;
 struct App {
@@ -16,7 +21,8 @@ struct App {
     orbit::Tally tally;
     orbit::Trial trial;
     Clock::time_point opened;
-    std::string renderer;
+    std::string renderer, glVersion;
+    unsigned jobs = 0;
     double nextUpdate = 0, lastUpdate = 0, fps = 0;
     int frames = 0;
     bool request = false, cancelled = false;
@@ -35,11 +41,14 @@ void fail(JNIEnv *env, const std::exception &error) {
 
 extern "C" JNIEXPORT void JNICALL
 Java_org_orbitlab_android_MainActivity_initialize(JNIEnv *env, jclass, jobject manager,
-                                                  jint texture, jint saved, jboolean start, jint seed, jstring cache) {
+                                                  jint texture, jint saved, jboolean start, jint seed, jint jobs, jstring cache) {
     try {
         app = App{};
         app.suite = std::make_unique<orbit::Suite>();
         app.seed = std::uint32_t(seed);
+        if (jobs < 0 || unsigned(jobs) > orbit::Suite::maxWorkers)
+            throw std::invalid_argument("Invalid worker limit");
+        app.jobs = unsigned(jobs);
         const char *path = env->GetStringUTFChars(cache, nullptr);
         if (!path) return;
         setenv("TMPDIR", path, 1);
@@ -52,6 +61,8 @@ Java_org_orbitlab_android_MainActivity_initialize(JNIEnv *env, jclass, jobject m
         app.scene.load(assets, GLuint(texture));
         const auto *name = glGetString(GL_RENDERER);
         app.renderer = name ? reinterpret_cast<const char *>(name) : "Unknown driver";
+        const auto *version = glGetString(GL_VERSION);
+        app.glVersion = version ? reinterpret_cast<const char *>(version) : "Unknown version";
         for (auto part : {"llvmpipe", "SwiftShader", "softpipe"}) {
             if (app.renderer.find(part) != std::string::npos) {
                 app.renderer += " (software)";
@@ -87,7 +98,7 @@ Java_org_orbitlab_android_MainActivity_render(JNIEnv *env, jclass, jint width, j
         if (app.request && now >= 0.4) {
             app.request = false;
             app.cancelled = false;
-            app.suite->start(app.seed);
+            app.suite->start(app.seed, {}, app.jobs);
             test.begin(now);
         }
         app.scene.draw(width, height, orbit::Motion::at(now), test, now);
@@ -95,7 +106,10 @@ Java_org_orbitlab_android_MainActivity_render(JNIEnv *env, jclass, jint width, j
         test.update(now);
         const bool finished = running && test.done;
         if (finished) {
-            app.suite->record({"G01", "pass", "Compile and link GLES programs", app.renderer});
+            app.suite->captureGraphics(test, app.renderer, app.glVersion);
+            app.suite->record({"G01", "pass", "Compile and link GLES programs", app.renderer + " / " + app.glVersion});
+            app.suite->record(orbit::checkAndroidPng());
+            app.suite->record(orbit::checkGlesDrawing(app.scene.planetProgram()));
             app.suite->record({"G02", test.checks[2] ? "pass" : "fail",
                 "Three nonblank samples and changing shape", "GLES pixel readback from the shape panel"});
             app.suite->record({"G03", test.checks[3] ? "pass" : "fail",
@@ -103,7 +117,7 @@ Java_org_orbitlab_android_MainActivity_render(JNIEnv *env, jclass, jint width, j
             app.suite->record({"G04", test.checks[1] ? "pass" : "fail",
                 "Measure a complete cycle", std::to_string(test.intervals.size()) + " intervals, " +
                 std::to_string(test.fps) + " fps, median " + std::to_string(test.median) +
-                " ms, p95 " + std::to_string(test.p95) + " ms"});
+                " ms, p95 " + std::to_string(test.p95) + " ms, " + std::to_string(test.slowFrames()) + " over 16.67 ms"});
             __android_log_print(ANDROID_LOG_INFO, "OrbitLab",
                 "ORBIT_LAB_RESULT status=%s passed=%d failed=%d untested=0 frames=%zu fps=%.2f medianMs=%.2f p95Ms=%.2f elapsed=%.3f model=%d timing=%d shape=%d image=%d",
                 test.passed == 4 ? "PASS" : "FAIL", test.passed, 4-test.passed, test.intervals.size(),

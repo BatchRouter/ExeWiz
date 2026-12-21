@@ -33,7 +33,7 @@ import javax.microedition.khronos.opengles.GL10;
 
 public final class MainActivity extends Activity implements GLSurfaceView.Renderer {
     static { System.loadLibrary("orbit"); }
-    private static native void initialize(AssetManager assets, int texture, int saved, boolean start, int seed, String cache);
+    private static native void initialize(AssetManager assets, int texture, int saved, boolean start, int seed, int jobs, String cache);
     private static native byte[] results();
     private static native int action(int event);
     private static native String render(int width, int height);
@@ -234,7 +234,8 @@ public final class MainActivity extends Activity implements GLSurfaceView.Render
     @Override public void onSurfaceCreated(GL10 unused, EGLConfig config) {
         try {
             initialize(getAssets(), uploadPlanet(), count, auto,
-                       getIntent().getIntExtra("seed", 42), getCacheDir().getAbsolutePath());
+                       getIntent().getIntExtra("seed", 42), getIntent().getIntExtra("jobs", 0),
+                       getCacheDir().getAbsolutePath());
             auto = false;
             ready = true;
         } catch (IOException | RuntimeException error) {

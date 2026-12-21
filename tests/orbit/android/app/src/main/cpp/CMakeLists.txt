@@ -10,3 +10,14 @@ target_compile_options(orbit PRIVATE -Wall -Wextra -ffp-contract=off)
 target_link_options(orbit PRIVATE "-Wl,-z,max-page-size=16384")
 target_compile_definitions(orbit PRIVATE ORBIT_ZLIB)
 target_link_libraries(orbit PRIVATE android log GLESv3 z)
+
+# Preserve straight RGBA including hidden RGB at alpha zero for the PNG test.
+include(FetchContent)
+FetchContent_Declare(lodepng
+    URL https://codeload.github.com/lvandeve/lodepng/tar.gz/95678a980e3f3d5633fa4a58a8d3e7b3854d64ee
+    URL_HASH SHA256=3a02f2598876d9e668f3db08dd053eb7f98a1811d72fb9aac39537079d423d33
+    TLS_VERIFY TRUE)
+FetchContent_MakeAvailable(lodepng)
+target_sources(orbit PRIVATE png.cpp drawing.cpp "${lodepng_SOURCE_DIR}/lodepng.cpp")
+target_include_directories(orbit PRIVATE "${lodepng_SOURCE_DIR}")
+target_compile_definitions(orbit PRIVATE LODEPNG_NO_COMPILE_DISK)

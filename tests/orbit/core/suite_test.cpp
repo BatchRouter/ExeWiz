@@ -1,4 +1,5 @@
 #include "suite.hpp"
+#include "model.hpp"
 #include "storage.hpp"
 #include "logic.hpp"
 #include "process.hpp"
@@ -43,7 +44,16 @@ int main() {
     assert(suite.complete() && suite.json().find("\\\"line\\n\\t\\\\") != std::string::npos);
     assert(suite.json(true).find("\"running\":true") != std::string::npos);
     assert(suite.json(false).find("\"running\":false") != std::string::npos);
+    Trial trial;
+    trial.begin(0);
+    try { suite.captureGraphics(trial, "GPU", "3"); assert(false); }
+    catch (const std::invalid_argument &) {}
+    trial.update(1);
+    trial.update(6);
+    suite.captureGraphics(trial, "GPU", "3");
+    assert(suite.json().find("\"intervalsMs\":[1000,5000]") != std::string::npos);
     suite.start(42, "G10");
+    assert(suite.json().find("\"graphics\":") == std::string::npos);
     suite.record({"G10", "fail", "context recovery", "missing texture"});
     finish(suite);
     suite.record({"G10", "pending", "renderer", "waiting"});
