@@ -30,9 +30,29 @@ PAGES = {
     "docs/macos-testing.md": ("mac", "Testing on macOS"),
     "packaging/README.md": ("build", "Building ExeWiz"),
     "ARCHITECTURE.md": ("format", "Format and runtime"),
+    "research/reports/Native execution for ExeWiz.md": ("native-study", "Native execution"),
+    "research/reports/Testing native EWZ applications.md": ("conformance", "Testing native EWZ apps"),
+    "research/research_notes/Testing native EWZ applications/semantics.md": ("semantics", "Language tests"),
+    "research/research_notes/Testing native EWZ applications/media.md": ("media", "Graphics and sound tests"),
+    "research/research_notes/Testing native EWZ applications/qualification.md": ("qualification", "Release qualification"),
     "research/launch.md": ("launch-study", "Native and WebAssembly launch times"),
 }
 EXAMPLES = {
+    "research/native/probe.go": ("go-probe", "Native Go probe"),
+    "research/native/fixture/main.go": ("go-source", "Go sample source"),
+    "research/native/host-runs.json": ("go-hosts", "Go host results"),
+    "research/native/linux-x64.json": ("go-linux", "Go local results"),
+    ".github/workflows/native-source.yml": ("native-ci", "Native test matrix"),
+    "src/builder/native.rs": ("native-adapter", "Native builder"),
+    "src/lab.rs": ("lab-host", "Tally host"),
+    "src/lab/media.rs": ("lab-media", "Tally media fixture"),
+    "src/lab/window.rs": ("lab-window", "Tally renderer"),
+    "sdk/conformance/SHA256SUMS": ("lab-digests", "Tally archive checksums"),
+    "sdk/conformance/main.py": ("lab-python", "Tally Python implementation"),
+    "scripts/check_lab.py": ("lab-check", "SDK sample checks"),
+    "scripts/check_lab_window.py": ("lab-pixels", "Window comparison"),
+    "tests/lab.rs": ("lab-tests", "SDK archive tests"),
+    "tests/terminal.rs": ("terminal-tests", "Foreground command tests"),
     "research/measure.py": ("launch-driver", "Launch benchmark driver"),
     "research/workload.rs": ("launch-workload", "Rust benchmark workload"),
     "research/linux-x64.json": ("launch-results", "Linux x64 launch timings"),
@@ -70,6 +90,8 @@ def internal_link(path, href):
     if ref.scheme or ref.netloc:
         raise ValueError(f"{path} contains an unsupported URL {href}")
     dest = posixpath.normpath(posixpath.join(posixpath.dirname(path), unquote(ref.path))) if ref.path else path
+    if dest == "sdk/conformance":
+        dest = "sdk/conformance/README.md"
     if dest == "integrations/godot/addons/exewiz":
         dest = "integrations/godot/addons/exewiz/plugin.cfg"
     if dest not in PAGES and dest not in EXAMPLES:

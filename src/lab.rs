@@ -106,7 +106,10 @@ const SAMPLES: &[Sample] = &[
 impl Sample {
     fn archive(&self) -> Result<Vec<u8>> {
         let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+        // The ZIP writer defaults to a different creator OS on Windows.
+        // Match the suite packer so a reviewed sample has one digest everywhere.
         let options = SimpleFileOptions::default()
+            .system(zip::System::Unix)
             .compression_method(zip::CompressionMethod::Stored)
             .last_modified_time(zip::DateTime::default());
         zip.start_file("manifest.json", options)?;
