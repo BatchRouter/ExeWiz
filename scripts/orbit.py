@@ -6,6 +6,7 @@ disposable virtual devices. No application signing credentials are needed.
 import argparse
 from collections import Counter
 import platform
+import re
 
 from qualify_orbit import IDS, unique
 from orbit_build_checks import inspect_native
@@ -140,6 +141,33 @@ def wait_for(read, seconds=100):
     raise TimeoutError("App did not report a result")
 
 
+def android_interactions(adb, out):
+    """Run on the already verified, disposable emulator with a separate test APK."""
+    test = ANDROID + ".test"
+    component = test + "/" + ANDROID + ".OrbitInteraction"
+    sp.run([*adb, "install", str(out / "OrbitLab-controls.apk")], check=True, timeout=100)
+    try:
+        processes = set()
+        for phase in ("controls", "reopen"):
+            sp.run([*adb, "shell", "am", "force-stop", ANDROID], check=True, timeout=20)
+            command = [*adb, "shell", "am", "instrument", "-w", "-e", "phase", phase, component]
+            result = sp.run(command, stdout=sp.PIPE, stderr=sp.STDOUT, timeout=140)
+            (out / (phase + ".log")).write_bytes(result.stdout)
+            log = result.stdout.decode("utf-8", errors="replace")
+            pid = re.search(r"^INSTRUMENTATION_RESULT: pid=([0-9]+)\s*$", log, re.M)
+            require(result.returncode == 0 and pid and pid.group(1) not in processes
+                    and f"INSTRUMENTATION_RESULT: orbit={phase} passed" in log
+                    and "INSTRUMENTATION_CODE: -1" in log, log[-3000:])
+            processes.add(pid.group(1))
+            png = sp.check_output([*adb, "exec-out", "run-as", ANDROID,
+                                   "cat", f"files/{phase}.png"], timeout=25)
+            require(png.startswith(b"\x89PNG\r\n\x1a\n") and len(png) > 5000,
+                    "Missing interaction screenshot")
+            (out / (phase + ".png")).write_bytes(png)
+    finally:
+        sp.run([*adb, "uninstall", test], check=True, timeout=60)
+
+
 def android_test(apk, device, out):
     adb = ["adb", "-s", device]
     require(device.startswith("emulator-") and
@@ -177,6 +205,7 @@ def android_test(apk, device, out):
         path.write_bytes(sp.check_output([*adb, "exec-out", "run-as", ANDROID,
                                           "cat", "files/orbit-results.json"]))
         check_catalog(path)
+        android_interactions(adb, out)
         report["checks"] = {k: report.pop(k) == "1" for k in ("model", "timing", "shape", "image")}
         return report
     finally:
@@ -242,12 +271,19 @@ def build(root, target, out, device):
     if target == "desktop":
         report = desktop_test(project, out)
     elif target == "android":
-        sp.run(["gradle", "--no-daemon", ":app:assembleDebug"], cwd=project, check=True)
+        tasks = [":app:assembleDebug"]
+        if device:
+            tasks.append(":app:assembleDebugAndroidTest")
+        sp.run(["gradle", "--no-daemon", *tasks], cwd=project, check=True)
         apk = out / "OrbitLab-debug.apk"
         shutil.copyfile(project / "app/build/outputs/apk/debug/app-debug.apk", apk)
         check_apk(apk)
         sp.run(["apksigner", "verify", "--verbose", "--print-certs", str(apk)], check=True)
         if device:
+            tests = list((project / "app/build/outputs/apk/androidTest/debug").glob("*.apk"))
+            require(len(tests) == 1, "Expected one instrumentation APK")
+            shutil.copyfile(tests[0], out / "OrbitLab-controls.apk")
+            sp.run(["apksigner", "verify", str(out / "OrbitLab-controls.apk")], check=True)
             report = android_test(apk, device, out)
     else:
         for sdk, name in (("iphoneos", "iOS"), ("iphonesimulator", "iOS Simulator")):

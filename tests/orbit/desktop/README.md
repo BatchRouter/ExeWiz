@@ -15,6 +15,10 @@ ctest --test-dir build -C Release --output-on-failure
 
 On Windows use `./build/orbit.exe`. Move the executable and the adjacent `assets` directory together. Change `assets/limit.txt` to set the window's maximum between 1 and 999. Right adds, Left undoes and R resets.
 
+Tab moves focus through Add, Undo, Reset, Export and Run all tests. Shift+Tab goes back. Use Enter or Space on the highlighted control. Mouse actions and keyboard shortcuts also move the focus ring.
+
+Interactive windows store the tally after each change. Linux uses `$XDG_DATA_HOME/orbit-lab` or `~/.local/share/orbit-lab`. Windows uses `%LOCALAPPDATA%\Orbit Lab`. macOS uses `~/Library/Application Support/Orbit Lab`. Keep `tally.sav` and `tally.previous` together. If another window holds the profile, the save is damaged or the directory is unavailable, the window shows **Unsaved** and keeps changes in memory. Closing this window leaves the original saved count intact. The unattended suite and command-line transforms ignore the interactive profile.
+
 ## Run and inspect the catalog
 
 Select **Run all tests** or press T. To start immediately and leave the interactive window open, run `./build/orbit --watch`. After the run the app selects the first failure or the GPU result unless you already moved to another row. The background worker runs the available local checks while the window measures six seconds of animation. Checks that need another fixture or a device stay pending or blocked. Cancel with C or the Cancel button. Escape closes the window.

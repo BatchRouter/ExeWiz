@@ -32,7 +32,7 @@ endif()
 target_include_directories(orbit_core PUBLIC ../core)
 target_compile_features(orbit_core PUBLIC cxx_std_17)
 
-add_executable(orbit src/main.cpp src/graphics.cpp src/geometry.cpp src/report.cpp src/dashboard.cpp
+add_executable(orbit src/main.cpp src/graphics.cpp src/geometry.cpp src/report.cpp src/dashboard.cpp src/profile.cpp
     src/codec.cpp src/pipeline.cpp src/context.cpp)
 target_include_directories(orbit PRIVATE "${raylib_SOURCE_DIR}/src/external/glfw/include" "${raylib_SOURCE_DIR}/src")
 target_link_libraries(orbit PRIVATE orbit_core raylib)

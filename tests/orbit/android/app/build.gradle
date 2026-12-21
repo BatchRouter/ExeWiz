@@ -9,6 +9,7 @@ android {
 
     defaultConfig {
         applicationId 'org.orbitlab.android'
+        testInstrumentationRunner 'org.orbitlab.android.OrbitInteraction'
         minSdk 26
         targetSdk 35
         versionCode 1

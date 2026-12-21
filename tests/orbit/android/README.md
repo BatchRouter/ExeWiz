@@ -13,7 +13,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n org.orbitlab.android/.MainActivity
 ```
 
-Tap Add, Undo or Reset. Right, Left and R do the same on a keyboard. Edit `app/src/main/assets/limit.txt` before rebuilding to change the maximum (1–999). Back or Escape closes the app.
+Tap Add, Undo or Reset. Changes are stored in the activity's private preferences and restored at launch. Right, Left and R do the same on a keyboard. Edit `app/src/main/assets/limit.txt` before rebuilding to change the maximum (1–999). Back or Escape closes the app.
 
 ## Test
 
@@ -36,3 +36,18 @@ Wait for a new `ORBIT_LAB_RESULT status=PASS` or `status=FAIL` entry from the cu
 ```sh
 adb exec-out run-as org.orbitlab.android cat files/orbit-results.json > catalog.json
 ```
+
+## Exercise touch, keyboard and reopening
+
+Use an empty emulator. The first phase changes the saved tally, checks focus, starts a measurement and cancels it. The second phase checks that a new process restores 2. The test APK is separate from the application.
+
+```sh
+gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+adb install app/build/outputs/apk/debug/app-debug.apk
+adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell am instrument -w -e phase controls org.orbitlab.android.test/org.orbitlab.android.OrbitInteraction
+adb shell am force-stop org.orbitlab.android
+adb shell am instrument -w -e phase reopen org.orbitlab.android.test/org.orbitlab.android.OrbitInteraction
+```
+
+Check for an explicit pass for each phase, different process IDs and `INSTRUMENTATION_CODE: -1`. The two screenshots are stored as `files/controls.png` and `files/reopen.png` in the debug application. Pull them with `adb exec-out run-as org.orbitlab.android cat files/controls.png > controls.png` and the equivalent command for reopen.

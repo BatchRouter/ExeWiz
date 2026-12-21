@@ -76,13 +76,18 @@ public final class MainActivity extends Activity implements GLSurfaceView.Render
 
     private void send(int event) {
         surface.queueEvent(() -> {
-            if (ready) count = action(event);
+            if (!ready) return;
+            int next = action(event);
+            if (next != count) {
+                count = next;
+                getPreferences(MODE_PRIVATE).edit().putInt("count", count).apply();
+            }
         });
     }
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
-        count = saved == null ? 0 : saved.getInt("count");
+        count = saved == null ? getPreferences(MODE_PRIVATE).getInt("count", 0) : saved.getInt("count");
         auto = saved == null && getIntent().getBooleanExtra("selfTest", false);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);

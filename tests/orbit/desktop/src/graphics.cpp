@@ -2,6 +2,7 @@
 #include "diagnostics.hpp"
 #include "geometry.hpp"
 #include "dashboard.hpp"
+#include "profile.hpp"
 #include <sstream>
 #include <iomanip>
 #include <algorithm>
@@ -130,6 +131,8 @@ int run(const std::filesystem::path &assets, orbit::Tally tally, const Options &
     const auto ready = Clock::now();
     result.setupMs = std::chrono::duration<double, std::milli>(ready - setup).count();
     const bool automatic = options.smoke || options.full;
+    Profile profile(tally, !automatic);
+    int focus = -1;
     bool started = false, cancelled = false, diagnose = false, finalFrame = false;
     while (!WindowShouldClose()) {
         double now = std::chrono::duration<double>(Clock::now()-ready).count();
@@ -142,8 +145,20 @@ int run(const std::filesystem::path &assets, orbit::Tally tally, const Options &
         ClearBackground(bg);
         DrawText("Orbit Lab",28,24,40,text);
         DrawText("C++   /   NATIVE",246,37,18,active);
-        if (button(w-372,22,126,"Export",KEY_E)) dashboard.exportReport(suite,now);
-        const bool pressed = button(w-226,22,198,activeRun ? "Cancel" : "Run all tests",KEY_T,true);
+        if (IsKeyPressed(KEY_TAB)) {
+            const bool backwards = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
+            focus = focus < 0 ? (backwards ? 4 : 0) : (focus + (backwards ? 4 : 1)) % 5;
+        }
+        const auto control = [&](int id, float left, float y, float width,
+                                 const char *label, int shortcut, bool primary=false) {
+            const bool pressed = button(left,y,width,label,shortcut,primary);
+            if (pressed) focus = id;
+            if (focus != id || !IsWindowFocused()) return false;
+            DrawRectangleLinesEx({left-3,y-3,width+6,52},2,Color{255,209,111,255});
+            return pressed || IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE);
+        };
+        if (control(3,w-372,22,126,"Export",KEY_E)) dashboard.exportReport(suite,now);
+        const bool pressed = control(4,w-226,22,198,activeRun ? "Cancel" : "Run all tests",KEY_T,true);
         if (activeRun && (pressed || IsKeyPressed(KEY_C))) {
             suite.cancel();
             trial = {};
@@ -163,9 +178,13 @@ int run(const std::filesystem::path &assets, orbit::Tally tally, const Options &
         DrawRectangleRounded({x,248,372,panelY-264.f},.12f,8,tile);
         DrawText("TALLY",x+20,105,18,dim);
         DrawText(TextFormat("%d / %d",tally.count,tally.limit),x+118,99,36,text);
-        if (button(x+20,151,102,"Add",KEY_RIGHT)) tally.change(1);
-        if (button(x+135,151,102,"Undo",KEY_LEFT)) tally.change(-1);
-        if (button(x+250,151,102,"Reset",KEY_R)) tally.change(0);
+        if (!automatic && !profile.canSave())
+            DrawText("Unsaved",x+20,127,15,Color{255,209,111,255});
+        const int before = tally.count;
+        if (control(0,x+20,151,102,"Add",KEY_RIGHT)) tally.change(1);
+        if (control(1,x+135,151,102,"Undo",KEY_LEFT)) tally.change(-1);
+        if (control(2,x+250,151,102,"Reset",KEY_R)) tally.change(0);
+        if (before != tally.count) profile.store(tally.count);
         DrawText("Right",x+48,203,15,dim);
         DrawText("Left",x+170,203,15,dim);
         DrawText("R",x+296,203,15,dim);
