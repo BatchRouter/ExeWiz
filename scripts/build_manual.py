@@ -65,6 +65,7 @@ PAGES = {
 }
 EXAMPLES = {
     "research/results/installer-matrix.tsv": ("installer-matrix", "Installer digests and target checks"),
+    "research/results/8a0c58f.json": ("kit-archive", "Six-host results for the installed test kit"),
     "research/results/0d80da0.json": ("frame-archive", "Six-host results after the frame sampling fix"),
     "research/results/814c629-macos-arm64-js-failure.json": ("apple-stall", "Incomplete macOS frame samples"),
     "research/results/linux-x64-js-delayed.json": ("linux-stall", "Controlled frame delay"),

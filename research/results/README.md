@@ -13,6 +13,12 @@ The [combined workflow at d47205a](https://github.com/BatchRouter/ExeWiz/actions
 
 All six jobs also tested the [independent Go applications](#independent-go-applications), including the loop-variable result, rejection of newer syntax and the same-size edit. The packaged applications used the same eight source digests as the earlier runs. The shared renderer used software on every host. No physical GPU or speaker was measured.
 
+## Recheck of the installed test kit
+
+The [six-host rerun at 8a0c58f](https://github.com/BatchRouter/ExeWiz/actions/runs/50842096291) reproduced all eight source digests and every per-case outcome from 0d80da0. The [92 reports](8a0c58f.json) include the original report hashes and frame intervals. The two unavailable Java targets remain open. The strongest result for one profile was 27 of 83 checks in a desktop window. A green run means the implemented checks passed.
+
+I also tested the [Linux x64 build from the same commit](https://github.com/BatchRouter/ExeWiz/actions/runs/50842096401) in an isolated X11 session. Rust passed 27 checks. JavaScript passed 26 using its runtime. The foreground runner matched GrepWiz on a Unicode file path, literal shell metacharacters, piped bytes, output streams, exit codes 0, 1 and 2, and Ctrl+C. This build is a development kit. The public 0.5.1 runner lacks that foreground command.
+
 ## Repeat after correcting the frame sampler
 
 [Run 50839913355 at 0d80da0](https://github.com/BatchRouter/ExeWiz/actions/runs/50839913355) passed the same 46 profiles in both modes. The [92 reports](0d80da0.json) retain 1,046 headless and 1,230 window passes. The JavaScript profile on macOS ARM64 recorded 53 frame intervals and four screenshots in 6.24 seconds on Apple Software Renderer. The [collector](../../scripts/collect_suite_reports.py) independently checked all 46 sets of frame timings and motion samples against their reported outcomes. The run did not reproduce the earlier multi-second stall. A controlled delay tested that condition separately.
