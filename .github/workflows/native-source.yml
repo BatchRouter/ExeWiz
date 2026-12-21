@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - research/native/**
+      - sdk/**
+      - src/lab.rs
+      - src/lab/**
+      - scripts/check_lab.py
       - .github/workflows/native-source.yml
   workflow_dispatch:
 
@@ -13,7 +17,7 @@ jobs:
   probe:
     name: Native source on ${{ matrix.host }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 10
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -39,3 +43,27 @@ jobs:
           GOPROXY: 'off'
           EXPECTED_HOST: ${{ matrix.host }}
         run: go run probe.go
+      - name: Build the host CLI and check the SDK samples
+        shell: pwsh
+        env:
+          EXPECTED_HOST: ${{ matrix.host }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $arch = if ($env:EXPECTED_HOST.EndsWith('/arm64')) { 'arm64' } else { 'x64' }
+          if ($IsWindows) {
+            $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+            $vs = & $vswhere -latest -products '*' -property installationPath
+            Import-Module "$vs/Common7/Tools/Microsoft.VisualStudio.DevShell.dll"
+            Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments "-arch=$arch -host_arch=$arch"
+          }
+          $cpu = if ($arch -eq 'arm64') { 'aarch64' } else { 'x86_64' }
+          $platform = if ($IsWindows) { 'pc-windows-msvc' } elseif ($IsMacOS) { 'apple-darwin' } else { 'unknown-linux-gnu' }
+          $env:RUSTUP_TOOLCHAIN = "stable-$cpu-$platform"
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal
+          cargo build --locked --no-default-features --bin ewiz
+          if ($IsWindows) {
+            python scripts/check_lab.py target/debug/ewiz.exe rust go c cpp
+          } else {
+            python3 scripts/check_lab.py target/debug/ewiz rust go c cpp
+          }

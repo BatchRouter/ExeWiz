@@ -53,6 +53,21 @@ pub const NATIVE_TARGETS: [&str; 6] = [
     "linux-x64",
     "linux-arm64",
 ];
+/// Select the native target for this launcher.
+pub fn host_target() -> Result<String> {
+    let arch = match std::env::consts::ARCH {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        other => bail!("Unsupported host CPU {other}"),
+    };
+    let name = format!("{}-{arch}", std::env::consts::OS);
+    ensure!(
+        NATIVE_TARGETS.contains(&name.as_str()),
+        "Unsupported host {name}"
+    );
+    Ok(name)
+}
+
 /// Default extension for new packages, without the dot.
 pub const PRIMARY_EXTENSION: &str = "ewz";
 /// Supported extensions, with the preferred extension first.

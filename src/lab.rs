@@ -1,0 +1,384 @@
+//! Conformance lab for the fixed Tally samples. No general source packages are accepted.
+use crate::{Entry, Info, sdk};
+use anyhow::{Context, Result, ensure};
+use clap::{Args, Subcommand};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::fs;
+use std::io::{Cursor, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
+
+#[cfg(feature = "desktop")]
+mod window;
+
+#[derive(Args)]
+pub struct Lab {
+    #[command(subcommand)]
+    action: Action,
+}
+
+#[derive(Subcommand)]
+enum Action {
+    /// Write one source-only .ewz per SDK helper to a new folder.
+    Pack { directory: PathBuf },
+    /// Compile and exercise one sample, including error and save checks.
+    Check { package: PathBuf },
+    /// Open the shared native window with a selected sample.
+    #[cfg(feature = "desktop")]
+    Open { package: PathBuf },
+}
+
+struct Sample {
+    language: &'static str,
+    files: &'static [(&'static str, &'static str)],
+}
+
+macro_rules! file {
+    ($name:literal,$path:literal) => {
+        ($name, include_str!(concat!("../sdk/", $path)))
+    };
+}
+
+const C_HEADER: (&str, &str) = file!("c/exewiz_sdk.h", "c/exewiz_sdk.h");
+const SAMPLES: &[Sample] = &[
+    Sample {
+        language: "rust",
+        files: &[
+            file!("main.rs", "conformance/main.rs"),
+            file!("exewiz_sdk.rs", "rust/exewiz_sdk.rs"),
+        ],
+    },
+    Sample {
+        language: "go",
+        files: &[
+            file!("main.go", "conformance/main.go"),
+            file!("exewizsdk/exewizsdk.go", "go/exewizsdk.go"),
+            ("go.mod", "module tally\n\ngo 1.21\n"),
+        ],
+    },
+    Sample {
+        language: "c",
+        files: &[file!("main.c", "conformance/main.c"), C_HEADER],
+    },
+    Sample {
+        language: "cpp",
+        files: &[
+            file!("main.cpp", "conformance/main.cpp"),
+            C_HEADER,
+            file!("cpp/exewiz_sdk.hpp", "cpp/exewiz_sdk.hpp"),
+        ],
+    },
+    Sample {
+        language: "csharp",
+        files: &[
+            file!("Program.cs", "conformance/Program.cs"),
+            file!("ExeWizSdk.cs", "csharp/ExeWizSdk.cs"),
+            file!("Tally.csproj", "conformance/Tally.csproj"),
+        ],
+    },
+    Sample {
+        language: "java",
+        files: &[
+            file!("Tally.java", "conformance/Tally.java"),
+            file!("ExeWizSdk.java", "java/ExeWizSdk.java"),
+        ],
+    },
+    Sample {
+        language: "python",
+        files: &[
+            file!("main.py", "conformance/main.py"),
+            file!("exewiz_sdk.py", "python/exewiz_sdk.py"),
+        ],
+    },
+    Sample {
+        language: "js",
+        files: &[
+            file!("main.mjs", "conformance/main.mjs"),
+            file!("exewiz-sdk.mjs", "js/exewiz-sdk.mjs"),
+        ],
+    },
+];
+
+impl Sample {
+    fn archive(&self) -> Result<Vec<u8>> {
+        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+        let options = SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored)
+            .last_modified_time(zip::DateTime::default());
+        zip.start_file("manifest.json", options)?;
+        serde_json::to_writer(
+            &mut zip,
+            &serde_json::json!({"format":"ewz-sdk-lab-1","sdk":sdk::VERSION,"language":self.language,"entry":self.files[0].0,"name":"Tally"}),
+        )?;
+        for &(name, source) in self.files {
+            zip.start_file(name, options)?;
+            zip.write_all(source.replace("\r\n", "\n").as_bytes())?;
+        }
+        Ok(zip.finish()?.into_inner())
+    }
+}
+
+impl Lab {
+    pub fn run(self) -> Result<()> {
+        match self.action {
+            Action::Pack { directory } => {
+                fs::create_dir(&directory).context("Choose a new output directory")?;
+                for sample in SAMPLES {
+                    let path = directory.join(format!("Tally-{}.ewz", sample.language));
+                    let bytes = sample.archive()?;
+                    fs::write(&path, &bytes)?;
+                    println!(
+                        "{}  {}",
+                        hex::encode(Sha256::digest(&bytes)),
+                        path.display()
+                    );
+                }
+            }
+            Action::Check { package } => {
+                let app = App::compile(&package)?;
+                for (n, action, expected) in [
+                    (0, "add", 1),
+                    (1, "add", 2),
+                    (2, "undo", 1),
+                    (0, "undo", 0),
+                    (999, "add", 999),
+                    (42, "reset", 0),
+                ] {
+                    ensure!(
+                        app.step(n, action)? == expected,
+                        "Unexpected {action} result for {n}"
+                    );
+                }
+                let invalid = app.command().args(["0", "unknown"]).output()?;
+                ensure!(
+                    invalid.status.code() == Some(2) && invalid.stdout.is_empty(),
+                    "Unknown event must exit 2 without a result"
+                );
+                // SDK storage is derived from the app ID, never a caller-supplied path.
+                sdk::write_save(&app.env, "lab-check", "42")?;
+                ensure!(
+                    sdk::read_save(&app.env, "lab-check")?.as_deref() == Some("42"),
+                    "Save round trip failed"
+                );
+                println!(
+                    "PASS {} ({}) on {}: six transitions, invalid event, SDK save and reload",
+                    app.language,
+                    app.engine,
+                    crate::package::host_target()?
+                );
+            }
+            #[cfg(feature = "desktop")]
+            Action::Open { package } => window::open(App::compile(&package)?)?,
+        }
+        Ok(())
+    }
+}
+
+struct App {
+    dir: tempfile::TempDir,
+    env: BTreeMap<String, OsString>,
+    language: &'static str,
+    engine: &'static str,
+    program: PathBuf,
+    prefix: Vec<&'static str>,
+}
+
+/// Only byte-identical built-in fixtures qualify for the special lab dialog.
+#[cfg(feature = "desktop")]
+pub fn sample_language(path: &Path) -> Option<&'static str> {
+    let meta = path.symlink_metadata().ok()?;
+    if !meta.is_file() || meta.len() > 65536 {
+        return None;
+    }
+    read_sample(path).ok().map(|(sample, _)| sample.language)
+}
+
+/// The desktop asks for explicit build permission before calling this function.
+#[cfg(feature = "desktop")]
+pub fn open_sample(path: &Path, expected: &str) -> Result<()> {
+    let (sample, bytes) = read_sample(path)?;
+    ensure!(
+        sample.language == expected,
+        "The sample changed after review"
+    );
+    window::open(App::build(sample, bytes)?)
+}
+
+fn read_sample(path: &Path) -> Result<(&'static Sample, Vec<u8>)> {
+    ensure!(
+        crate::package::is_package(path) && path.symlink_metadata()?.is_file(),
+        "Select a regular .ewz sample"
+    );
+    let mut bytes = Vec::new();
+    fs::File::open(path)?.take(65537).read_to_end(&mut bytes)?;
+    ensure!(bytes.len() <= 65536, "Sample exceeds the lab limit");
+    // Compare the entire input before parsing ZIP or invoking a compiler.
+    let mut known = None;
+    for sample in SAMPLES {
+        if sample.archive()? == bytes {
+            known = Some(sample);
+            break;
+        }
+    }
+    let sample = known.context(
+        "Unrecognized package. Only unchanged samples generated by this build of ewiz lab pack are accepted",
+    )?;
+    Ok((sample, bytes))
+}
+
+impl App {
+    fn compile(path: &Path) -> Result<Self> {
+        let (sample, bytes) = read_sample(path)?;
+        Self::build(sample, bytes)
+    }
+
+    fn build(sample: &Sample, bytes: Vec<u8>) -> Result<Self> {
+        let dir = tempfile::Builder::new().prefix("ewiz-lab-").tempdir()?;
+        let root = dir.path();
+        let mut archive = ZipArchive::new(Cursor::new(&bytes))?;
+        for &(name, _) in sample.files {
+            let path = root.join(name);
+            fs::create_dir_all(path.parent().unwrap())?;
+            std::io::copy(&mut archive.by_name(name)?, &mut fs::File::create(path)?)?;
+        }
+        let language = sample.language;
+        let mut program = root.join(format!("Tally{}", std::env::consts::EXE_SUFFIX));
+        let mut prefix = vec![];
+        let mut engine = "native";
+        let build = |cmd: &mut Command| -> Result<()> {
+            let name = cmd.get_program().to_string_lossy().into_owned();
+            let status = cmd
+                .current_dir(root)
+                .status()
+                .with_context(|| format!("Install the {name} toolchain for {language}"))?;
+            ensure!(status.success(), "{name} failed for {language} ({status})");
+            Ok(())
+        };
+        match language {
+            "rust" => build(
+                Command::new("rustc")
+                    .args(["--edition=2021", "-O", "main.rs", "-o"])
+                    .arg(&program),
+            )?,
+            "go" => build(
+                Command::new("go")
+                    .envs([
+                        ("CGO_ENABLED", "0"),
+                        ("GOTOOLCHAIN", "local"),
+                        ("GOENV", "off"),
+                        ("GOWORK", "off"),
+                        ("GOPROXY", "off"),
+                        ("GOFLAGS", ""),
+                    ])
+                    .env_remove("GOOS")
+                    .env_remove("GOARCH")
+                    .args(["build", "-trimpath", "-buildvcs=false", "-o"])
+                    .arg(&program)
+                    .arg("."),
+            )?,
+            "c" | "cpp" => {
+                let cpp = language == "cpp";
+                if cfg!(windows) {
+                    build(Command::new("cl").args([
+                        "/nologo",
+                        "/O2",
+                        "/EHsc",
+                        if cpp { "/std:c++17" } else { "/std:c17" },
+                        sample.files[0].0,
+                        "/Fe:Tally.exe",
+                    ]))?;
+                } else {
+                    build(
+                        Command::new(if cpp { "c++" } else { "cc" })
+                            .args([
+                                "-O2",
+                                if cpp { "-std=c++17" } else { "-std=c17" },
+                                sample.files[0].0,
+                                "-o",
+                            ])
+                            .arg(&program),
+                    )?;
+                }
+            }
+            "csharp" => {
+                build(Command::new("dotnet").args([
+                    "publish",
+                    "Tally.csproj",
+                    "-c",
+                    "Release",
+                    "-o",
+                    "out",
+                ]))?;
+                program = root.join("out").join(program.file_name().unwrap());
+            }
+            "java" => {
+                build(Command::new("javac").args(["Tally.java", "ExeWizSdk.java"]))?;
+                program = "java".into();
+                prefix = vec!["-cp", ".", "Tally"];
+                engine = "JVM compatibility";
+            }
+            "python" => {
+                program = if cfg!(windows) { "python" } else { "python3" }.into();
+                prefix = vec!["-E", "-s", "main.py"];
+                engine = "Python compatibility";
+            }
+            "js" => {
+                program = "node".into();
+                prefix = vec!["main.mjs"];
+                engine = "Node compatibility";
+            }
+            _ => unreachable!(),
+        }
+        let target = crate::package::host_target()?;
+        let info = Info {
+            format: "ewz-sdk-lab-1".into(),
+            id: format!("org.exewiz.lab.tally.{language}"),
+            name: "Tally".into(),
+            version: "1.0.0".into(),
+            mode: "run".into(),
+            update: None,
+            signer: None,
+            targets: vec![target.clone()],
+            digest: hex::encode(Sha256::digest(&bytes)),
+        };
+        let env = sdk::environment(
+            &info,
+            &Entry {
+                path: root.join(sample.files[0].0),
+                target,
+            },
+        )?;
+        Ok(Self {
+            dir,
+            env,
+            language,
+            engine,
+            program,
+            prefix,
+        })
+    }
+
+    fn command(&self) -> Command {
+        let mut cmd = Command::new(&self.program);
+        cmd.current_dir(self.dir.path())
+            .envs(&self.env)
+            .args(&self.prefix);
+        cmd
+    }
+
+    fn step(&self, count: u16, event: &str) -> Result<u16> {
+        let out = self.command().arg(count.to_string()).arg(event).output()?;
+        ensure!(
+            out.status.success(),
+            "{} sample failed: {}",
+            self.language,
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let n = std::str::from_utf8(&out.stdout)?.trim().parse::<u16>()?;
+        ensure!(n <= 999, "Invalid counter value");
+        Ok(n)
+    }
+}

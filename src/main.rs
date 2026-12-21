@@ -10,6 +10,7 @@ use std::process::ExitCode;
 mod builder;
 mod creator;
 mod dotnet;
+use exewiz::lab;
 mod tui;
 
 #[derive(Parser)]
@@ -56,6 +57,8 @@ enum Operation {
     },
     /// Use the optional ExeWiz SDK in a launched application.
     Sdk(exewiz::sdk::Sdk),
+    /// Build or test the fixed source-only SDK samples (experimental).
+    Lab(lab::Lab),
     /// Open the interactive builder and tester. Accepts a folder, recipe or package.
     Tui { input: Option<PathBuf> },
     /// Verify and temporarily extract every target without running code.
@@ -409,6 +412,7 @@ fn main() -> Result<ExitCode> {
         Operation::Build(options) => options.run()?,
         Operation::Stage(options) => options.run()?,
         Operation::Sdk(command) => command.run()?,
+        Operation::Lab(lab) => lab.run()?,
         Operation::Doctor { project, json } => {
             let result = exewiz::doctor::inspect(&project);
             if json {

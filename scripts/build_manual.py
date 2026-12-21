@@ -17,6 +17,7 @@ PAGES = {
     "docs/build.md": ("builder", "Build projects"),
     "docs/doctor.md": ("doctor", "Diagnose compatibility"),
     "docs/portable.md": ("portable", "Lua and WebAssembly"),
+    "sdk/conformance/README.md": ("tally", "SDK conformance tests"),
     "docs/sdk.md": ("sdk", "Application SDK"),
     "docs/engines.md": ("game", "Game engine exports"),
     "docs/distributed.md": ("distributed", "Distributed builds"),

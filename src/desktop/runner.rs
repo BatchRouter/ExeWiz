@@ -8,6 +8,23 @@ use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
 
 pub fn open(path: &Path) -> i32 {
     let result = (|| -> anyhow::Result<Option<direct::Ran>> {
+        if let Some(language) = exewiz::lab::sample_language(path) {
+            let network = if language == "csharp" {
+                " This build may download .NET dependencies."
+            } else {
+                ""
+            };
+            let prompt = Prompt {
+                title: "Open the Tally SDK sample?".to_owned(),
+                body: format!(
+                    "This file matches the built-in {language} example. Build and run it using your local developer tools?{network} The program runs with your account's permissions."
+                ),
+            };
+            if confirm(&prompt) {
+                exewiz::lab::open_sample(path, language)?;
+            }
+            return Ok(None);
+        }
         let app = match direct::prepare(path)? {
             Next::Run(app) => app,
             Next::Confirm(app, prompt) if confirm(&prompt) => app,
