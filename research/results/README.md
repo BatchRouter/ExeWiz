@@ -13,6 +13,14 @@ The [combined workflow at d47205a](https://github.com/BatchRouter/ExeWiz/actions
 
 All six jobs also tested the [independent Go applications](#independent-go-applications), including the loop-variable result, rejection of newer syntax and the same-size edit. The packaged applications used the same eight source digests as the earlier runs. The shared renderer used software on every host. No physical GPU or speaker was measured.
 
+## A slow macOS run exposed a timing error
+
+In a [repeat on macOS ARM64](https://github.com/BatchRouter/CoreWiz/actions/runs/50836904655/job/156898500941) at ExeWiz 814c629, the JavaScript window recorded [three frame intervals](814c629-macos-arm64-js-failure.json) of 279, 2,537 and 4,874 ms. Apple Software Renderer returned one screenshot in 7.69 seconds. The lab closed the measurement after its 6.2-second minimum. A single screenshot could not establish motion, so the cube, moving image and frame delivery checks failed. The evidence does not establish why the renderer was slow.
+
+The lab now requests one screenshot at a time and waits for four samples and at least four frame intervals. It still measures at least one full six-second cycle. At 30 seconds it stops requesting samples and reports missing evidence as a failure on the next update once the worker finishes. Slow intervals count toward the reported frame times. A pass establishes movement and frame delivery. It sets no minimum acceptable frame rate.
+
+For a [controlled delay on Linux x64](linux-x64-js-delayed.json), I started the JavaScript suite in an Xvfb window, waited 1.45 seconds after the window appeared, suspended the lab process for 7.5 seconds with SIGSTOP and resumed it with SIGCONT. The report retained the 7,637 ms interval and all four screenshots. It measured 2.01 FPS over 9.93 seconds and passed 26 checks. This tests recovery from a stall. It does not measure typical performance.
+
 ## Earlier three-window run
 
 At [ExeWiz 814c629](https://github.com/BatchRouter/ExeWiz/tree/814c6296fbf51fe782d01024de81c6e60802dfa7), the suite passed every check it executed. It implemented at most 27 of the [83 catalog entries](../reports/EWZ%20platform%20qualification.md) per run. A passing run establishes only the checks reported for that app, machine and mode.

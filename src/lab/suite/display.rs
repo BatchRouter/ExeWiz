@@ -15,6 +15,15 @@ use std::{
 };
 use wiz_ui::{Button, Icon, Product};
 
+const LOOP_SECONDS: f64 = 6.2;
+const READBACK_LIMIT: f64 = 30.;
+const SAMPLE_COUNT: usize = 4;
+
+fn sampling_complete(seconds: f64, frames: usize, samples: usize) -> bool {
+    seconds >= READBACK_LIMIT
+        || (seconds >= LOOP_SECONDS && frames >= SAMPLE_COUNT && samples == SAMPLE_COUNT)
+}
+
 struct Run {
     start: Instant,
     last: Instant,
@@ -156,15 +165,17 @@ impl Lab {
                 .push(now.duration_since(run.last).as_secs_f64() * 1000.);
         }
         run.last = now;
-        if let Some(img) = ui.input(|i| {
-            i.events.iter().find_map(|e| {
-                if let egui::Event::Screenshot { image, .. } = e {
-                    Some(image.clone())
-                } else {
-                    None
-                }
+        if run.samples.len() < run.requested
+            && let Some(img) = ui.input(|i| {
+                i.events.iter().find_map(|e| {
+                    if let egui::Event::Screenshot { image, .. } = e {
+                        Some(image.clone())
+                    } else {
+                        None
+                    }
+                })
             })
-        }) {
+        {
             let ppp = ui.ctx().pixels_per_point();
             // Exclude the independently animated birds. A frozen PNG scene
             // must fail even while the overlay continues to move.
@@ -173,12 +184,20 @@ impl Lab {
             run.samples
                 .push([sample(&img, rects[0], ppp), sample(&img, landscape, ppp)]);
         }
-        if run.requested < 4 && elapsed > 0.25 + run.requested as f64 * 1.65 {
+        // Keep at most one readback in flight. Under load a single frame
+        // can take longer than the interval between scheduled samples.
+        if run.requested < SAMPLE_COUNT
+            && run.requested == run.samples.len()
+            && elapsed < READBACK_LIMIT
+            && elapsed > 0.25 + run.requested as f64 * 1.65
+        {
             run.requested += 1;
             ui.ctx()
                 .send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
         }
-        if elapsed < 6.2 || !run.worker.is_finished() {
+        if !sampling_complete(elapsed, run.frames.len(), run.samples.len())
+            || !run.worker.is_finished()
+        {
             return Ok(());
         }
         let run = self.run.take().unwrap();
@@ -202,7 +221,7 @@ impl Lab {
             .map_err(|s| anyhow::anyhow!("{s}"));
         result.record("G01", driver, 0.);
         for (index, id) in ["G02", "G03"].into_iter().enumerate() {
-            let moving = run.samples.len() == 4
+            let moving = run.samples.len() == SAMPLE_COUNT
                 && run.samples.iter().all(|s| s[index].1 > 20)
                 && run
                     .samples
@@ -220,7 +239,7 @@ impl Lab {
         }
         result.record(
             "G04",
-            if intervals.len() >= 4 && run.samples.len() == 4 {
+            if intervals.len() >= SAMPLE_COUNT && run.samples.len() == SAMPLE_COUNT {
                 Ok(format!("{fps:.1} FPS • p95 {:.1} ms", percentile(0.95)))
             } else {
                 Err(anyhow::anyhow!("Too few frames"))
@@ -546,9 +565,12 @@ impl eframe::App for Lab {
                     let n=run.frames.len();
                     let recent=&run.frames[n.saturating_sub(60)..];
                     ui.horizontal(|ui|{
-                        ui.label(RichText::new("Measuring motion and running checks").color(p.accent));
+                        let label=if run.start.elapsed().as_secs_f64()>=LOOP_SECONDS && run.samples.len()<SAMPLE_COUNT {
+                            format!("Waiting for frame samples ({}/{SAMPLE_COUNT})",run.samples.len())
+                        }else{"Measuring motion and running checks".to_owned()};
+                        ui.label(RichText::new(label).color(p.accent));
                         ui.label(format!("{:.1} FPS",recent.len() as f64*1000./recent.iter().sum::<f64>().max(1.)));
-                        ui.add(egui::ProgressBar::new((run.start.elapsed().as_secs_f32()/6.2).min(1.)).desired_width(ui.available_width()));
+                        ui.add(egui::ProgressBar::new((run.start.elapsed().as_secs_f32()/LOOP_SECONDS as f32).min(1.)).desired_width(ui.available_width()));
                     });
                 }else if self.result.graphics.is_some(){
                     ui.horizontal(|ui|{
@@ -590,6 +612,18 @@ impl eframe::App for Lab {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn slow_renderer_gets_time_to_return_all_four_samples() {
+        assert!(!sampling_complete(6.1, 150, 4));
+        assert!(sampling_complete(6.2, 150, 4));
+        // Observed on Apple Software Renderer. Finishing here lost three samples.
+        assert!(!sampling_complete(7.691, 3, 1));
+        assert!(!sampling_complete(12., 5, 3));
+        assert!(sampling_complete(16., 6, 4));
+        // Missing screenshots still reach the normal failure checks.
+        assert!(sampling_complete(30., 5, 0));
+    }
+
     #[test]
     fn framebuffer_fingerprint_distinguishes_channel_swaps() {
         let rect = Rect::from_min_size(egui::Pos2::ZERO, vec2(64., 48.));
