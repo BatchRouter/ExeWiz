@@ -1,5 +1,7 @@
 # Plan: one .ewz that runs natively on every machine
 
+> This is the original Wasm and native payload proposal. The [source-only native study](reports/Native%20execution%20for%20ExeWiz.md) supersedes that direction for the new format and records which targets have run.
+
 ## Summary
 
 The goal: a developer writes software in any language, picks **ewz** as the build target, and gets one file that

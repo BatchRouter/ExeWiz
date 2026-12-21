@@ -1,15 +1,10 @@
 # Research: one .ewz that runs natively on every machine
 
-The first [local launch experiment](launch.md) measures the cost of compiling WebAssembly on each start. The portable native runtime remains a proposal.
+Start with [Native execution for ExeWiz](reports/Native%20execution%20for%20ExeWiz.md). On 21 December 2026, six hosts compiled the same 631-byte source package into local programs and ran them. The package contained Go source and a manifest. The test used the installed Go compiler and a fixed fixture. [Raw host results](native/host-runs.json) · [Test code](native/probe.go)
 
-**The goal.** A developer writes software in any language, picks **ewz** as the build target, and gets one file
-that runs as real native code on Windows, macOS and Linux, on x64 and ARM64. That includes full games. No
-emulation, no Wine, no Rosetta, no interpreter.
+The current research target excludes embedded executables, emulation, interpreters and WebAssembly. The earlier Wasmtime proposal and the [startup comparison](launch.md) remain here as background. Existing ExeWiz formats continue to support native payloads, Lua, WASI and web apps.
 
-**The idea in one paragraph.** One file of finished machine code cannot run on every CPU and OS. So the `.ewz`
-carries the program as WebAssembly, a CPU-neutral form, and ExeWiz compiles it into native machine code on each
-machine, once, then caches it. The compiled program calls the OS through ExeWiz's native platform layer (SDL3 for
-windows, input and audio; wgpu for the GPU). Android, GPU drivers and WebAssembly runtimes already work this way.
+## Earlier research
 
 | File | What it holds |
 | --- | --- |
