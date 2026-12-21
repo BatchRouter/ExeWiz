@@ -65,6 +65,14 @@ Open a Suite file with the development desktop launcher or use the third command
 
 The automated window run measures application frame intervals during a mixed workload, including framebuffer readbacks. It records the renderer, frame samples, median, p95 and FPS. Four screenshots stay in memory only long enough to sample motion and contrast. The report retains numerical fingerprints. A changing image alone cannot verify exact geometry, color accuracy, hardware acceleration or latency to a physical display. Compare like-for-like display scale, window size, renderer, refresh and power settings. Do not rank language rendering speed from a shared Rust renderer.
 
+### Test networking in the selected language
+
+N12 starts the selected program twice. Each process connects to an ephemeral IPv4 loopback port and requests `/probe` over TCP. The host checks the request, declares an eight-byte HTTP/1.0 body and sends a fresh hexadecimal value in two writes. The first client must return all eight bytes unchanged. The second receives only seven bytes and must exit with status 2 and empty stdout. The host enforces timeouts and reaps stalled clients. TCP may combine the writes into a single read.
+
+The [host fixture](../../src/lab/suite/network.rs) and [C and C++ helper](http_probe.h) show the byte contract. The other six samples each implement their own client. A pass covers that fixed response, local sockets, stream reads, EOF handling and the process result. DNS, TLS, redirects, proxy settings and external network access have separate requirements. N01–N05 still exercise the host.
+
+Regenerate both Tally and Suite packages after updating the samples. The development launcher accepts only the exact packages it generates. Use an earlier checkout to reproduce an older set of package hashes.
+
 The headless mode leaves the four window tests untested. All networking in this run stays on loopback. Camera, microphone, system settings and external endpoints are outside this button's scope. A successful command means the executed checks passed. The report keeps full qualification false while requirements are outstanding.
 
 Use `python3 scripts/check_suite.py target/debug/ewiz results` to run all eight profiles on a machine with their toolchains. Append profile names to select a subset. Add `--window` on a desktop or isolated graphical test display. The harness verifies report identity, full catalog presence and the exact expected outcome per test. It gives each profile a separate report. See the [driver](../../scripts/check_suite.py) and [host matrix](../../.github/workflows/native-source.yml).

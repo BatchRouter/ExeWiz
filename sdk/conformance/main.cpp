@@ -1,3 +1,4 @@
+#include "http_probe.h"
 #include "cpp/exewiz_sdk.hpp"
 #include <cstdio>
 #include <algorithm>
@@ -32,6 +33,7 @@ int main(int argc, char **argv) {
     catch (const std::runtime_error &) {}
     int count = std::stoi(argv[1]);
     std::string action(argv[2]);
+    if (action == "http") return http_probe(count);
     if (action == "media") return media();
     if (action == "add") count = std::min(count + 1, 999);
     else if (action == "undo") count = std::max(count - 1, 0);

@@ -84,6 +84,7 @@ macro_rules! file {
 }
 
 const C_HEADER: (&str, &str) = file!("c/exewiz_sdk.h", "c/exewiz_sdk.h");
+const HTTP_PROBE: (&str, &str) = file!("http_probe.h", "conformance/http_probe.h");
 const SAMPLES: &[Sample] = &[
     Sample {
         language: "rust",
@@ -102,13 +103,14 @@ const SAMPLES: &[Sample] = &[
     },
     Sample {
         language: "c",
-        files: &[file!("main.c", "conformance/main.c"), C_HEADER],
+        files: &[file!("main.c", "conformance/main.c"), C_HEADER, HTTP_PROBE],
     },
     Sample {
         language: "cpp",
         files: &[
             file!("main.cpp", "conformance/main.cpp"),
             C_HEADER,
+            HTTP_PROBE,
             file!("cpp/exewiz_sdk.hpp", "cpp/exewiz_sdk.hpp"),
         ],
     },

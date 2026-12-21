@@ -42,6 +42,10 @@ def main():
                     raise ValueError("Invalid report identity or coverage")
                 if args.window != bool(report["graphics"]):
                     raise ValueError("Wrong graphics mode")
+                network = next((c for c in report["cases"] if c["id"] == "N12"), None)
+                if (not network or network["evidence"] != "Language" or network["status"] != "pass"
+                        or network["detail"] != f"{lang} read 8 bytes and rejected a 7-byte body"):
+                    raise ValueError(f"Missing language HTTP result for {lang}")
                 for case in report["cases"]:
                     status = {"Device": "device", "Lab": "planned", "Permission": "permission",
                               "Window": "pass" if args.window else "untested"}.get(case["evidence"], "pass")

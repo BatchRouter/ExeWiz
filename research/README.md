@@ -46,7 +46,8 @@ Build one reviewed source archive per app and use each host's native toolchain. 
 - [x] Repeat the [independent four-language comparison](native/sum/README.md#four-programs-on-six-native-hosts) on all six hosts. Check the original ZIP digests and record differences in executable bytes.
 - [ ] Qualify an independent C# program and exercise the shared SDK contract in each language. Resolve the two Java gaps. Trial Zig and Dart with the same acceptance tests.
 - [x] Run all 46 available profiles in both modes on [six hosts](https://github.com/BatchRouter/ExeWiz/actions/runs/50834013820). Keep the two unavailable Java targets visible.
-- [ ] Exercise language-specific networking and rendering, accessibility, audio routing, permission changes and real GPUs against the catalog.
+- [x] Add a [local TCP and HTTP fixture](../sdk/conformance/README.md#test-networking-in-the-selected-language) to all eight language samples. Check a complete response and a truncated body independently.
+- [ ] Extend the language tests to DNS, TLS, redirects, interrupted transfers and reconnection. Exercise language-specific rendering, accessibility, audio routing, permission changes and real GPUs against the catalog.
 
 ## Suite records available offline
 

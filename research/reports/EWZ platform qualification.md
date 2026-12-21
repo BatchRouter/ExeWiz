@@ -60,7 +60,7 @@ The default network tests bind only to loopback with ephemeral ports and synthet
 | N09 | Network | HTTP semantics | Lab | Test redirects, pagination, status errors, compression, chunking, ranges, bounded uploads, resumption and rate limits. |
 | N10 | Network | Streaming and IPC | Lab | Exercise WebSockets, server events, local sockets or named pipes, message framing, split reads and orderly close where supported. |
 | N11 | Network | Proxy and policy | Permission | Test an authorized proxy, firewall denial, network change and restricted local-network access. Verify credential boundaries and no unexpected traffic. |
-| N12 | Network | Language bindings | Lab | Run socket and HTTP fixtures through each adapter itself. Host loopback success alone gives no language binding credit. |
+| N12 | Network | Language bindings | Language | Open a TCP socket from the selected sample, issue a fixed HTTP/1.0 GET, return the exact split eight-byte body and reject a truncated response. |
 | G01 | Graphics | Shader compilation | Window | Compile and link the actual vertex and fragment shaders. Record the graphics backend, renderer and version. |
 | G02 | Graphics | Cube to sphere | Window | Sample rendered pixels across a complete rotating morph cycle. Require visible color variation and changed frames. |
 | G03 | Graphics | Moving images | Window | Capture the moving image panel at separate times. Require distinct nonblank pixels. |

@@ -5,6 +5,91 @@ use std::time::{Duration, Instant};
 
 const LIMIT: Duration = Duration::from_secs(2);
 
+const GET: &[u8] = b"GET /probe HTTP/1.0\r\n\r\n";
+const HEADER: &[u8] = b"HTTP/1.0 200 OK\r\nContent-Length: 8\r\n\r\n";
+
+/// The adapter must read its own socket. Two runs distinguish a working reader
+/// from one which silently accepts a short response.
+pub(super) fn language(app: &super::App) -> Result<String> {
+    for truncated in [false, true] {
+        let listener = TcpListener::bind("127.0.0.1:0")?;
+        listener.set_nonblocking(true)?;
+        let mut random = [0; 4];
+        getrandom::fill(&mut random)?;
+        let token = hex::encode(random);
+        let mut child = app
+            .command()
+            .arg(listener.local_addr()?.port().to_string())
+            .arg("http")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .spawn()?;
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let result = (|| -> Result<()> {
+            let (mut socket, peer) = loop {
+                match listener.accept() {
+                    Ok(pair) => break pair,
+                    Err(e)
+                        if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::Interrupted) =>
+                    {
+                        ensure!(
+                            child.try_wait()?.is_none(),
+                            "Adapter exited before connecting"
+                        );
+                        ensure!(Instant::now() < deadline, "Adapter connection timed out");
+                        std::thread::sleep(Duration::from_millis(2));
+                    }
+                    Err(e) => return Err(e.into()),
+                }
+            };
+            ensure!(peer.ip().is_loopback(), "Expected loopback");
+            socket.set_nonblocking(false)?;
+            socket.set_read_timeout(Some(LIMIT))?;
+            socket.set_write_timeout(Some(LIMIT))?;
+            socket.set_nodelay(true)?;
+            serve(&mut socket, &token, truncated)?;
+            drop(socket);
+            while child.try_wait()?.is_none() {
+                ensure!(Instant::now() < deadline, "Adapter did not exit");
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            Ok(())
+        })();
+        if result.is_err() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        result?;
+        let out = child.wait_with_output()?;
+        if truncated {
+            ensure!(
+                out.status.code() == Some(2) && out.stdout.is_empty(),
+                "Expected rejection of a short HTTP response"
+            );
+        } else {
+            ensure!(
+                out.status.success() && out.stdout == token.as_bytes(),
+                "HTTP body mismatch"
+            );
+        }
+    }
+    Ok(format!(
+        "{} read 8 bytes and rejected a 7-byte body",
+        app.language
+    ))
+}
+
+fn serve(socket: &mut TcpStream, token: &str, truncated: bool) -> Result<()> {
+    let mut request = [0; GET.len()];
+    socket.read_exact(&mut request)?;
+    ensure!(request == GET, "Unexpected adapter request");
+    socket.write_all(HEADER)?;
+    socket.write_all(&token.as_bytes()[..3])?;
+    std::thread::sleep(Duration::from_millis(8));
+    socket.write_all(&token.as_bytes()[3..if truncated { 7 } else { 8 }])?;
+    Ok(())
+}
+
 pub(super) fn check(id: &str) -> Result<String> {
     if id == "N03" {
         let a = UdpSocket::bind("127.0.0.1:0")?;

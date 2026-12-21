@@ -331,6 +331,7 @@ fn probe(app: &App, id: &str) -> Result<String> {
                 "Incorrect PNG decode"
             );
         }
+        "N12" => return network::language(app),
         code if code.starts_with('N') => return network::check(code),
         _ => bail!("Missing implementation for {id}"),
     }

@@ -115,6 +115,7 @@ EXAMPLES = {
     "research/native/utf8count/main.go": ("utf8-go", "UTF-8 counter"),
     "sdk/conformance/main.rs": ("rust-tally", "Rust Tally"),
     "sdk/conformance/main.go": ("go-tally", "Go Tally"),
+    "sdk/conformance/http_probe.h": ("lab-http-probe", "C and C++ loopback client"),
     "sdk/conformance/main.c": ("c-tally", "C Tally"),
     "sdk/conformance/main.cpp": ("cpp-tally", "C++ Tally"),
     "sdk/conformance/Program.cs": ("csharp-tally", "C# Tally"),

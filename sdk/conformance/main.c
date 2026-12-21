@@ -1,3 +1,4 @@
+#include "http_probe.h"
 #include "c/exewiz_sdk.h"
 #include <stdio.h>
 
@@ -28,6 +29,7 @@ int main(int argc, char **argv) {
     if (argc != 3 || !ewiz_save_path("tally", slot, 4096) ||
         ewiz_save_path("../escape", slot, 4096)) return 2;
     int count = atoi(argv[1]);
+    if (!strcmp(argv[2], "http")) return http_probe(count);
     if (!strcmp(argv[2], "media")) return media();
     if (!strcmp(argv[2], "add")) count += count < 999;
     else if (!strcmp(argv[2], "undo")) count -= count > 0;
