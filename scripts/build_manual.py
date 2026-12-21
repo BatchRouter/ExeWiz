@@ -100,6 +100,8 @@ EXAMPLES = {
     "research/results/reopen-macos-x64.tsv": ("reopen-macos-x64", "Two desktop launches on macos-x64"),
     "research/results/windows-first.tsv": ("windows-first", "Windows launch failures and executable checksums"),
     "research/results/doc-links.tsv": ("doc-links", "Public release links in the DocWiz candidate"),
+    "research/results/mesa-windows-arm64.tsv": ("mesa-windows-arm64", "Software-rendered Windows arm64 desktop launches"),
+    "research/results/windows-mesa-partial.tsv": ("windows-mesa-partial", "Incomplete Windows x64 software rendering trial"),
     "research/results/e415a53-linux.json": ("platform-e415-local", "Eight Linux clients and the network check"),
     "research/results/d37e6bc.json": ("platform-d37", "Platform reports at d37e6bc"),
     "research/results/d37e6bc-sum.json": ("sum-d37", "Independent native builds at d37e6bc"),

@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-REVISION = "3766c219ba2052ee1672d46fed720f52d10609f3"
+REVISION = "585c0603ec9f2788f6d0fc82b35c16085857940c"
 SOURCE = f"https://github.com/BatchRouter/CoreWiz/blob/{REVISION}/"
 OUTPUT = Path(__file__).resolve().parents[1] / "research" / "suite"
 FILES = {

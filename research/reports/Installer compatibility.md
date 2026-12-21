@@ -107,7 +107,33 @@ The [hosted run](https://github.com/BatchRouter/CoreWiz/actions/runs/50872440453
 
 The [Windows record](../results/windows-first.tsv) includes the package and executable hashes for each target. FileWiz, KeyWiz and ShellWiz showed windows 149 pixels tall on both attempts and uninstalled. All three applications can display an error dialog. The first probe accepted them because they cleared its 120-pixel threshold. We cannot confirm that any of the three reached its main view. The [updated probe](../suite/desktop.ps1) checks the window class, a minimum height of 240 pixels and the process exit code. The other 19 cases reached the first launch but produced no matching window. A timeout alone cannot identify the cause.
 
-The [software rendering experiment](../suite/packaging.md#windows-software-rendering) keeps the original packages intact. It adds a pinned OpenGL library to a temporary package for each Windows target and records the executable hash so we can compare it against the original. A successful result here would establish compatibility with that renderer. The original packages still need a Windows desktop test with a working graphics driver.
+### What changed with a software renderer
+
+We kept the original EWZ files for the install and command checks. The [test builder](../suite/software_graphics.py) verified each archive and copied its target into a temporary single-platform project alongside a pinned [Mesa llvmpipe](https://docs.mesa3d.org/drivers/llvmpipe.html) DLL. This software renderer runs on the CPU. Packaging a second EWZ also changed the manifest and archive layout. The [hosted trial](https://github.com/BatchRouter/CoreWiz/actions/runs/50875779894) used a fresh worker, so these results cannot by themselves establish which change fixed startup.
+
+| Windows host | Verified first and repeat window with removal | Evidence |
+| --- | ---: | --- |
+| [ARM64](https://github.com/BatchRouter/CoreWiz/actions/runs/50875779894/job/157036692374) | 5 / 5 | [Executable, renderer and archive checksums with dimensions](../results/mesa-windows-arm64.tsv) |
+| [x64](https://github.com/BatchRouter/CoreWiz/actions/runs/50875779894/job/157036692409) | 15 / 17 | [Incomplete run with both failures retained](../results/windows-mesa-partial.tsv) |
+
+DiskWiz opened twice and reported removal, then Windows refused to delete its temporary directory. SearchWiz did not exit on close and left the loaded renderer locked. The [SearchWiz source](https://github.com/BatchRouter/SearchWiz/blob/0a7354710f249741814eee0a01625765e93e8f92/src/bin/searchwiz/tray.rs#L614-L628) confirms that closing its main window can leave the program running in the tray. The x64 job failed. The table preserves its 15 completed pairs separately from the two failures. Blank cells mean the probe did not emit a complete pair. The [revised Windows test](../suite/desktop.ps1) checks the SearchWiz executable and owner before invoking its Quit command. The [installer test](../suite/check_install.py) now waits for temporary directory cleanup before printing success. Both changes still require a hosted rerun.
+
+The [collector](../../scripts/collect_desktop_launches.py) requires a passing original installation and removal, a new archive digest, the original entry name and executable digest, and the renderer checksum from the CoreWiz snapshot. It also checks both window sizes against the stricter Windows minimum. This trial ran before the new window class and exit code checks. Keep its results separate from the [original installer outcomes](../results/windows-first.tsv). No renderer was installed system-wide.
+
+To reproduce the ARM64 table, download the completed job log as text, then run this command from ExeWiz.
+
+```sh
+python3 scripts/collect_desktop_launches.py windows-arm64 windows-arm64.log --mesa
+```
+
+### How to choose a Windows graphics backend
+
+A working command and a blank desktop can coexist even when the executable is identical. ExeWiz currently selects the Glow backend in [eframe 0.34.3](https://github.com/emilk/egui/blob/0.34.3/crates/eframe/src/epi.rs#L622-L647). Its [cube and sphere test](../../src/lab/suite/render.rs) uses OpenGL shader compilation and readback. A different UI backend would also need an equivalent shader test.
+
+1. Repeat the original and a single-target repack without Mesa on the same host as the Mesa build. Log the actual adapter, graphics API and driver where available. Require a main window with known content, keyboard input, normal exit and a successful reopen.
+2. Keep the temporary library in CI. The DLL alone measured 55,581,184 bytes on ARM64 and 58,330,112 on x64 before compression. Compare download size, cold startup, CPU and peak memory before considering distribution.
+3. Prototype a Windows Direct3D path in one application. [Microsoft WARP](https://learn.microsoft.com/en-us/windows/win32/direct3darticles/directx-warp) is a software option for Direct3D. A Glow application cannot select it as an OpenGL driver. Verify which adapter the prototype actually selects on each architecture. Keep a working native error message if initialization fails.
+4. Repeat on a physical GPU, a software-only Windows worker and a remote desktop. Keep frame times and image comparisons separate for each. Require an unmodified production installer to pass the supported configurations before closing the Windows task.
 
 ## Public download links
 

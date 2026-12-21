@@ -51,10 +51,15 @@ def collect(lines, target, *, mesa=False):
     base_passes = set()
     for raw in lines:
         line = re.sub(r"^\d{4}-\d\d-\d\dT[0-9:.]+Z ", "", raw.strip())
+        if line.startswith("FAIL "):
+            raise ValueError("This job reported a failure and cannot certify a complete host")
         if mesa and line.startswith("PASS "):
             parts = line.split()
-            if len(parts) < 6 or parts[2] not in pins or parts[2] in base_passes:
-                raise ValueError("Wrong original installer result")
+            # check_history runs after this matrix and also prints PASS lines.
+            if len(parts) < 4 or parts[2] not in pins or parts[3] != pins[parts[2]][0]:
+                continue
+            if parts[2] in base_passes:
+                raise ValueError("Duplicate original installer result")
             app = parts[2]
             steps = removal_steps(app)
             if line != f"PASS {target} {app} {pins[app][0]} {steps}":

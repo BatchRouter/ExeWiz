@@ -1,11 +1,14 @@
 """Install and remove suite candidates in disposable profiles on the actual target."""
 import argparse
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
 import platform
+import shutil
 import subprocess
 import tempfile
+import time
 
 import desktop
 import package_apps as apps
@@ -22,6 +25,27 @@ def host():
     return f"{os_name}-{cpu}"
 
 
+def cleanup(work):
+    # A Windows file handle can outlive the process that owned the last window.
+    for attempt in range(21):
+        try:
+            shutil.rmtree(work)
+            return
+        except OSError as exc:
+            if getattr(exc, "winerror", None) not in (5, 32, 145) or attempt == 20:
+                raise
+            time.sleep(0.25)
+
+
+@contextmanager
+def disposable_profile():
+    work = Path(tempfile.mkdtemp(prefix="Wiz QA å "))
+    try:
+        yield work
+    finally:
+        cleanup(work)
+
+
 def check(ewiz, package, name, version, expected, *, cli=None, show_desktop=False, setup=False, graphics=None):
     if cli is None:
         cli = name in apps.CLI
@@ -29,10 +53,9 @@ def check(ewiz, package, name, version, expected, *, cli=None, show_desktop=Fals
     title = name + " Setup" if setup else name
     if digest(package) != expected:
         raise ValueError(f"Bad checksum for {package.name}")
-    with tempfile.TemporaryDirectory(prefix="Wiz QA å ") as temp:
-        work = Path(temp)
+    with disposable_profile() as work:
         profile = work / "profile"
-        env = dict(os.environ, HOME=temp, EXEWIZ_HOME=str(profile),
+        env = dict(os.environ, HOME=str(work), EXEWIZ_HOME=str(profile),
                    XDG_CONFIG_HOME=str(work / "config"), XDG_CACHE_HOME=str(work / "cache"),
                    XDG_DATA_HOME=str(work / "data"))
 
@@ -64,9 +87,9 @@ def check(ewiz, package, name, version, expected, *, cli=None, show_desktop=Fals
         run("remove", "--yes", app_id)
         if installed.exists() or app_id in run("list") or digest(package) != expected:
             raise ValueError("Removal left a managed copy or changed the source")
-        label = "MESA_PASS" if graphics else "PASS"
-        print(f"{label} {host()} {name} {version} install, "
-              + ("CLI help, " if cli else "") + "remove", flush=True)
+    label = "MESA_PASS" if graphics else "PASS"
+    print(f"{label} {host()} {name} {version} install, "
+          + ("CLI help, " if cli else "") + "remove", flush=True)
 
 
 def main():

@@ -1,8 +1,8 @@
 # Wiz suite goal and release checklist
 
-Snapshot of [CoreWiz 3766c21](https://github.com/BatchRouter/CoreWiz/blob/3766c219ba2052ee1672d46fed720f52d10609f3/.fleet/wiz-goal.md) on 21 December 2026. Links point to local copies where available. Run commands from CoreWiz.
+Snapshot of [CoreWiz 585c060](https://github.com/BatchRouter/CoreWiz/blob/585c0603ec9f2788f6d0fc82b35c16085857940c/.fleet/wiz-goal.md) on 21 December 2026. Links point to local copies where available. Run commands from CoreWiz.
 
-Updated 21 December 2026. Start here after a handoff. The [suite audit](audit.md) covers each repository. The [release ledger](published.md) covers each published tag. Keep the [earlier rollout record](https://github.com/BatchRouter/CoreWiz/blob/3766c219ba2052ee1672d46fed720f52d10609f3/.fleet/wiz-suite.md) intact.
+Updated 21 December 2026. Start here after a handoff. The [suite audit](audit.md) covers each repository. The [release ledger](published.md) covers each published tag. Keep the [earlier rollout record](https://github.com/BatchRouter/CoreWiz/blob/585c0603ec9f2788f6d0fc82b35c16085857940c/.fleet/wiz-suite.md) intact.
 
 ## Reusable goal
 
