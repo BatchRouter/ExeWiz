@@ -1,6 +1,7 @@
 #include "suite.hpp"
 #include "logic.hpp"
 #include "network.hpp"
+#include "transport.hpp"
 #include "process.hpp"
 #include "storage.hpp"
 
@@ -46,6 +47,7 @@ std::string quote(std::string_view value) {
 Check local(std::string_view id, std::uint32_t seed) {
     if (id.front() == 'L' || id == "G05" || id == "A01") return checkLogic(id, seed);
     if ((id >= "N01" && id <= "N05") || id == "N12") return checkNetwork(id, seed);
+    if (id >= "N06" && id <= "N11") return checkTransport(id, seed);
     if (id.front() == 'S') return checkStorage(id, seed);
     if (id.front() == 'P') return checkProcess(id, seed);
     const auto pending = [&](const char *why) {
@@ -92,8 +94,6 @@ void Suite::start(std::uint32_t seed, std::string id) {
                 if (!id.empty() && id != item.id) continue;
                 try {
                     auto result = local(item.id, seed);
-                    // A renderer can finish before the background worker reaches this row.
-                    if (result.status == "pending" && result.id >= "G01" && result.id <= "G04") continue;
                     if (result.id != item.id) throw std::runtime_error("Mismatched check ID");
                     record(std::move(result));
                 } catch (...) {
@@ -121,6 +121,8 @@ void Suite::record(Check check) {
     std::lock_guard<std::mutex> lock(guard_);
     if (stop_) return;
     for (auto &row : rows_) if (row.id == check.id) {
+        // The render thread can finish a case before the worker reaches it.
+        if (check.status == "pending" && row.status != "pending") return;
         row = std::move(check);
         return;
     }

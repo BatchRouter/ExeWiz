@@ -37,6 +37,11 @@ int main() {
     suite.record({"G01", "pass", "quotes", "\"line\n\t\\"});
     finish(suite);
     assert(suite.complete() && suite.json().find("\\\"line\\n\\t\\\\") != std::string::npos);
+    suite.start(42, "G10");
+    suite.record({"G10", "fail", "context recovery", "missing texture"});
+    finish(suite);
+    suite.record({"G10", "pending", "renderer", "waiting"});
+    assert(suite.snapshot().front().status == "fail");
     suite.start(7);
     finish(suite);
     assert(!suite.complete() && suite.snapshot().size()==83);

@@ -14,9 +14,26 @@ Use this as the working brief for the first complete ExeWiz language. Start with
 
 ## Starting point
 
-The current button checks **model, timing, shape and image** over one six-second cycle. Those are four smoke checks. They do not establish that four catalog rows are complete. The previous Tally and Suite samples exercise an SDK and a shared renderer. Keep those results separate from the independent app.
+The first version of the button checked **model, timing, shape and image** over one six-second cycle. Those are four smoke checks. They do not establish that four catalog rows are complete. The previous Tally and Suite samples exercise an SDK and a shared renderer. Keep those results separate from the independent app.
 
 The first Linux x64 comparison used source digest `a92e8390307c6c480f88f07487039fad1a9ca32f547898ae5dd18da79d29b34c`. Both 48-file inventories matched and the two native executables had the same SHA-256, `d227de0797c39e84201b253e2268cd7b9e17e7a4db727e9e319e64ed839dda78`. Mesa llvmpipe rendered both runs. A screenshot near 2% morph showed jagged cube edges even though all four smoke checks passed. Make that a regression test. The [current digest](../../tests/orbit.sha256) will change as the application evolves.
+
+## Recorded comparisons
+
+The first complete catalog export came from commit `3ed9b46e0a18e53d95b38fc87a92c65289104ae6`. The EWZ contained 68 project files and its SHA-256 was `2994d802a1266157fe1ada3a929603d0204822de9775a7f73529eaee77d929ed`. Keep that digest with this record when the current source changes.
+
+In [run 50905983914](https://github.com/BatchRouter/ExeWiz/actions/runs/50905983914), both ordinary and packaged builds passed the four smoke checks on Linux x64 and ARM64, Windows x64 and ARM64, and an Android x86-64 emulator. Each pair returned the same 83 case IDs in order, with **27 passed, 3 blocked and 53 pending**. The blockers were L09, S06 and S07. Each job produced the same source EWZ. The downloaded desktop binaries had executable entry points in matching ELF or PE images. The Android package contained ARM64 and x86-64 ELF libraries. Only the emulator ran the Android code.
+
+On a separate Linux x64 machine the two executables had SHA-256 `1e1d76e69dbb2a72e420112c924d71282242637867309c1c7050897b04634363`. The desktop ran both with an Intel HD Graphics 620 and Mesa 25.2.8. Each measurement covers one six-second animation with seed 42. The small difference does not establish a performance advantage.
+
+| Launch | Frames | Frames/s | Median interval | 95th percentile |
+| --- | ---: | ---: | ---: | ---: |
+| Ordinary executable | 358 | 59.63 | 16.67 ms | 17.51 ms |
+| Reviewed EWZ with cached executable | 359 | 59.79 | 16.67 ms | 17.23 ms |
+
+Two earlier Android emulator runs, [50901909326](https://github.com/BatchRouter/ExeWiz/actions/runs/50901909326) and [50903618154](https://github.com/BatchRouter/ExeWiz/actions/runs/50903618154), returned three of four smoke checks. The shape samples were empty. Explicit vertex and index buffers and corrected drawing order restored the samples in [50904780032](https://github.com/BatchRouter/ExeWiz/actions/runs/50904780032). Keep the failed images alongside the corrected ones. A smoke pass alone still cannot detect a jagged face. The desktop regression now compares the cube and sphere to reference silhouettes and requires a deliberately damaged seam to fail.
+
+Use `tests/build/C++/runs/3ed9b46e0a/` in the local archive. Each hosted target has `direct/` and `packaged/` reports, plus `comparison.md`. The Intel trials are in `linux-x64-intel/`. The build controls, process controls and app reports stay separate. A hosted comparison or a local check contributes observations to the review below. Neither grants a release pass.
 
 ## Definition of a full pass
 

@@ -1,11 +1,12 @@
 """Small, host-independent checks for the native mobile experiment."""
+import json
 from pathlib import Path
 import struct
 from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
-from orbit import check_apk, check_report, check_trial
+from orbit import IDS, check_apk, check_catalog, check_report, check_trial
 
 
 class OrbitTests(unittest.TestCase):
@@ -41,3 +42,31 @@ class OrbitTests(unittest.TestCase):
                            ("checks", {**report["checks"], "image": False})):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 check_trial({**report, key: value})
+
+    def test_incomplete_catalog_cannot_claim_success(self):
+        rows = [dict(id=case, name="Test", status="pending", expected="42", observed="Not run")
+                for case in IDS]
+        session = dict(schema=1, seed=42, language="C++", selection="", running=False, cases=rows)
+        with TemporaryDirectory() as root:
+            path = Path(root) / "catalog.json"
+            path.write_text(json.dumps(session))
+            self.assertEqual(len(check_catalog(path, 3)), 83)
+            with self.assertRaises(ValueError):
+                check_catalog(path, 0)
+            for changes in (dict(running=True), dict(selection="N03"), dict(seed=0),
+                            dict(cases=rows[:-1]), dict(cases=rows[::-1]),
+                            dict(cases=[rows[1], *rows[1:]])):
+                path.write_text(json.dumps({**session, **changes}))
+                with self.assertRaises(ValueError):
+                    check_catalog(path, 3)
+            for state in ("pass", "fail", "skipped", "cancelled"):
+                rows[0]["status"] = state
+                path.write_text(json.dumps(session))
+                with self.subTest(state=state), self.assertRaises(ValueError):
+                    check_catalog(path, 3)
+            for row in rows:
+                row.update(status="pass", observed="42")
+            path.write_text(json.dumps(session))
+            self.assertEqual(set(check_catalog(path, 0).values()), {"pass"})
+            with self.assertRaises(ValueError):
+                check_catalog(path, 3)

@@ -1,0 +1,67 @@
+"""Run with python -m unittest discover -s scripts -p test_orbit_transport.py.
+
+Set ORBIT_TRANSPORT_TEST to the compiled orbit_transport_test for native controls.
+"""
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import orbit_transport as probes
+
+
+class TransportControls(unittest.TestCase):
+    def test_reference_certificates(self):
+        result = probes.tls_controls()
+        if result["status"] == "blocked":
+            self.skipTest(result["reason"])
+        self.assertEqual(len(result["checks"]), 8)
+        for identity in ("orbit.test", "127.0.0.1"):
+            cases = [row for row in result["checks"] if row["identity"] == identity]
+            self.assertEqual([row["case"] for row in cases], ["intended", "expired", "unknown CA", "mismatch"])
+            self.assertEqual([row["requests"] for row in cases], [1, 0, 0, 0])
+            self.assertEqual([row["verify_code"] == 0 for row in cases], [True, False, False, False])
+
+    def test_incomplete_or_inconsistent_results(self):
+        rows = [f"{case} blocked unavailable" for case in probes.CASES]
+        for output, code in [(rows[:2], 3), (rows + rows, 3), (rows, 0)]:
+            proc = subprocess.CompletedProcess([], code, "\n".join(output), "")
+            with patch.object(probes.subprocess, "run", return_value=proc), self.assertRaises(ValueError):
+                probes.run("not executed")
+
+    def test_no_lookup_or_public_bind(self):
+        for udp in (False, True):
+            with probes.listener(udp) as server:
+                host, port = server.getsockname()
+                self.assertEqual(host, "127.0.0.1")
+                self.assertGreater(port, 0)
+                self.assertEqual(server.family, socket.AF_INET)
+
+    @unittest.skipUnless(os.getenv("ORBIT_TRANSPORT_TEST"), "Set ORBIT_TRANSPORT_TEST to include native peers")
+    def test_native_and_malformed_peers(self):
+        client = Path(os.environ["ORBIT_TRANSPORT_TEST"]).resolve(strict=True)
+        for args in (["N06", "0"], ["N06", "65536"], ["N11", "1x"], ["N07", "1"], ["N09", "1"]):
+            result = subprocess.run([client, *args], timeout=5, capture_output=True)
+            self.assertEqual(result.returncode, 2)
+        with tempfile.TemporaryDirectory() as root:
+            output = Path(root) / "results.json"
+            command = [sys.executable, probes.__file__, client, "--output", output]
+            proc = subprocess.run(command, timeout=60, capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+            report = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(report, json.loads(proc.stdout))
+        native = report["native"]
+        self.assertEqual(native["N07"]["status"], "blocked")
+        self.assertNotIn("peer_control", native["N07"])
+        for case in ("N06", "N08", "N09", "N10", "N11"):
+            self.assertEqual(native[case]["peer_control"], "pass")
+            self.assertTrue(native[case]["rejected_control"].startswith(case + " fail "))
+
+
+if __name__ == "__main__":
+    unittest.main()

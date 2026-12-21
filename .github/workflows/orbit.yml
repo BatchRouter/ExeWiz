@@ -7,8 +7,9 @@ on:
       - tests/orbit.sha256
       - .gitattributes
       - src/lab/project.rs
-      - scripts/orbit.py
-      - scripts/test_orbit.py
+      - scripts/orbit*.py
+      - scripts/test_orbit*.py
+      - scripts/qualify_orbit.py
       - .github/workflows/orbit.yml
   workflow_dispatch:
     inputs:
@@ -150,6 +151,16 @@ jobs:
           python_cmd=python3
           if [ "$RUNNER_OS" = Windows ]; then python_cmd=python; fi
           "$python_cmd" -c "from pathlib import Path; import hashlib; assert hashlib.sha256(Path('orbit-results/Orbit-cpp.ewz').read_bytes()).hexdigest() == Path('tests/orbit.sha256').read_text().split()[0]"
+      - name: Replay independent data and process checks
+        if: runner.os == 'Linux' && matrix.target == 'desktop'
+        run: |
+          python3 -B scripts/orbit_controls.py orbit-results/direct/app/orbit orbit-results/direct-controls --seed 42
+          python3 -B scripts/orbit_controls.py orbit-results/packaged/app/orbit orbit-results/packaged-controls --compare orbit-results/direct-controls/report.json
+      - name: Check archive rejection, interrupted builds and native executables
+        if: runner.os == 'Linux' && matrix.target == 'desktop'
+        run: |
+          python3 -B scripts/orbit_build_checks.py --ewiz "$PWD/target/debug/ewiz" --output orbit-results/build-controls \
+            --native orbit-results/direct/app/orbit --native orbit-results/packaged/app/orbit
       - name: Save project, binaries, screenshots and measurements
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

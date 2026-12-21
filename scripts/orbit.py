@@ -8,6 +8,7 @@ from collections import Counter
 import platform
 
 from qualify_orbit import IDS, unique
+from orbit_build_checks import inspect_native
 from hashlib import sha256
 import json
 import math
@@ -91,11 +92,12 @@ def check_catalog(path, code=None):
     data = json.loads(path.read_bytes(), object_pairs_hook=unique)
     rows = data["cases"]
     require(data["language"] == "C++" and data["schema"] == 1 and data["running"] is False
-            and data["seed"] == 42 and not data["selection"], "Wrong catalog session")
+            and data["seed"] == 42 and data["selection"] == "", "Wrong catalog session")
     require([row["id"] for row in rows] == IDS, "Missing, duplicate or reordered cases")
     for row in rows:
         require(row["status"] in {"pass", "fail", "pending", "blocked", "cancelled"}
-                and row["expected"].strip() and row["observed"].strip(),
+                and row["name"].strip() and row["expected"].strip() and row["observed"].strip()
+                and (row["status"] != "pass" or row["observed"].strip() != "Not run"),
                 f"Invalid case record {row['id']}")
     statuses = {row["id"]: row["status"] for row in rows}
     counts = Counter(statuses.values())
@@ -105,6 +107,27 @@ def check_catalog(path, code=None):
     if code is not None:
         require(code == (0 if counts["pass"] == len(IDS) else 3), "Inconsistent suite exit")
     return statuses
+
+
+def comparison_summary(out, digest, normal, rebuilt):
+    """Report partial runs separately from qualification, even when both builds agree."""
+    keys = ("pass", "fail", "blocked", "pending", "cancelled")
+    lines = ["## Orbit Lab C++ comparison", "", f"Source EWZ `{digest}`", "",
+             "| Build | Pass | Fail | Blocked | Pending | Cancelled |",
+             "| --- | ---: | ---: | ---: | ---: | ---: |"]
+    for variant, statuses in (("Ordinary", normal), ("EWZ", rebuilt)):
+        counts = Counter(statuses.values())
+        lines.append(f"| {variant} | " + " | ".join(str(counts[k]) for k in keys) + " |")
+    lines.extend(["", "These counts cover application checks only. Release review is separate.", ""])
+    for key in keys[1:]:
+        ids = [case for case in IDS if normal[case] == key or rebuilt[case] == key]
+        if ids:
+            lines.append(f"- {key.capitalize()} in either build — " + ", ".join(ids))
+    text = "\n".join(lines) + "\n"
+    (out / "comparison.md").write_text(text, encoding="utf-8")
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
+            stream.write(text)
 
 
 def wait_for(read, seconds=100):
@@ -188,6 +211,9 @@ def desktop_test(project, out):
     app.mkdir()
     shutil.copy2(build / executable, app / executable)
     shutil.copytree(build / "assets", app / "assets")
+    if platform.system() in ("Linux", "Windows"):
+        image = inspect_native(app / executable)
+        (out / "native.json").write_text(json.dumps(image, indent=2) + "\n")
     # Hosted Windows runners need a temporary software driver. Keep it out of the app.
     with tempfile.TemporaryDirectory(prefix="Launch Orbit ") as folder:
         relocated = Path(folder) / "app"
@@ -303,6 +329,7 @@ def main():
                 if args.target != "ios":
                     normal, rebuilt = [check_catalog(out / v / "catalog.json")
                                        for v in ("direct", "packaged")]
+                    comparison_summary(out, digest, normal, rebuilt)
                     require(normal == rebuilt, f"Different case outcomes: "
                             f"{[k for k in IDS if normal[k] != rebuilt[k]]}")
         (out / "sha256.txt").write_text(f"{digest}  {package.name}\n")

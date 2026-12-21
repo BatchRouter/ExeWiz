@@ -1,4 +1,5 @@
 #include "graphics.hpp"
+#include "diagnostics.hpp"
 #include "geometry.hpp"
 #include "dashboard.hpp"
 #include <sstream>
@@ -129,7 +130,7 @@ int run(const std::filesystem::path &assets, orbit::Tally tally, const Options &
     const auto ready = Clock::now();
     result.setupMs = std::chrono::duration<double, std::milli>(ready - setup).count();
     const bool automatic = options.smoke || options.full;
-    bool started = false, cancelled = false;
+    bool started = false, cancelled = false, diagnose = false;
     while (!WindowShouldClose()) {
         double now = std::chrono::duration<double>(Clock::now()-ready).count();
         float w=GetScreenWidth(), h=GetScreenHeight(), x=w-400;
@@ -147,11 +148,13 @@ int run(const std::filesystem::path &assets, orbit::Tally tally, const Options &
             suite.cancel();
             trial = {};
             cancelled = true;
+            diagnose = false;
         } else if (!activeRun && (pressed || (automatic && !started && now>.3))) {
             if (!options.smoke) suite.start(options.seed,options.selection);
             suite.record({"G01","pass","Vertex and fragment shaders compile and link",
                           result.renderer + " / " + result.glVersion});
             trial.begin(now);
+            diagnose = !options.smoke;
             started = true;
             cancelled = false;
         }
@@ -183,6 +186,21 @@ int run(const std::filesystem::path &assets, orbit::Tally tally, const Options &
         DrawText(TextFormat("%.1f s   /   %d FPS",now,GetFPS()),48,panelY-55,17,dim);
         dashboard.draw(suite,panelY,result,now,cancelled);
         EndDrawing();
+        if (diagnose && trial.done && !suite.running()) {
+            diagnose = false;
+            const auto check = [&](const char *id, auto fn) {
+                if (!options.selection.empty() && options.selection != id) return;
+                try {
+                    suite.record(fn());
+                } catch (const std::exception &e) {
+                    suite.record({id,"fail",std::string(orbit::title(id)),e.what()});
+                }
+            };
+            check("G06",checkPng);
+            check("G07",[&]{ return checkPipeline(reference,result.software,options.evidence); });
+            check("G09",checkFormats);
+            check("G10",[&]{ return checkContext(scene.planet.id); });
+        }
         if (automatic && cancelled) return 4;
         if (automatic && trial.done && !suite.running())
             return options.smoke ? (trial.passed == 4 ? 0 : 1) : suiteStatus(suite);

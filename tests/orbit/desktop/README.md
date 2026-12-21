@@ -28,13 +28,22 @@ Select a row to compare expected and observed behavior. Navigate with the mouse 
 ./build/orbit --check --report smoke.json
 ```
 
-Use `--suite full` to run the catalog or select one ID with `--case`. Single cases outside G01–G04 run without a window. Exit codes are 0 for all requested checks passed, 1 for a failure, 2 for invalid arguments or report I/O errors, 3 for incomplete coverage, 4 for cancellation and 5 for a timeout. The seed is an unsigned 32-bit integer.
+Use `--suite full` to run the catalog or select one ID with `--case`. Single cases outside G01–G04, G07 and G10 run without a window. Exit codes are 0 for all requested checks passed, 1 for a failure, 2 for invalid arguments or report I/O errors, 3 for incomplete coverage, 4 for cancellation and 5 for a timeout. The seed is an unsigned 32-bit integer.
 
 The separate `--check` command opens the window and runs four smoke checks covering the model, timing, shape and moving image. Its report records setup, the renderer and frame intervals in milliseconds. Software OpenGL can run the checks. A driver name alone cannot establish physical GPU coverage.
 
 ## Check the renderer
 
 The mesh has six subdivided faces with coincident edges. A vertex shader deforms it into a sphere and transforms the surface normals. The app compares real OpenGL readbacks with independent ray intersections and lighting calculations at both endpoints. It also renders a damaged seam and requires that control to fail. Pass `--evidence DIR` to save the cube, sphere and damaged control as PNGs. The log shows coverage and shading errors for each image.
+
+### Image and graphics checks
+
+- G06 encodes 256 RGBA pixels as PNG and compares every decoded byte. A damaged signature and a file cut in half must both fail to decode.
+- G07 compares 96 × 64 and 128 × 96 render targets against a CPU calculation. The near cube must hide the far cube even when drawn first. The overlay checks nearest sampling, clipping and alpha over the scene, black and white. Each channel may differ by at most two byte values. Disabling clipping must cause more than 100 pixel mismatches. With `--evidence DIR`, inspect `pipeline-96.png`, `pipeline-128.png` and `unclipped-96.png`. Software OpenGL leaves the physical GPU check blocked.
+- G09 checks padded, bottom-up BMP rows, two animated GIF frames, QOI transparency and truncated BMP and GIF inputs. It stays blocked until metadata, color profiles and large-image resource limits are covered for each supported format.
+- G10 opens a second unshared context. C++ compiles its own shaders and draws a textured triangle twice to a 7 × 5 RGBA8 target. Both readbacks must match all 140 bytes. Uploading the second pattern without drawing must leave the wrong pixels. The check deletes its objects, closes the context and verifies the original window still owns its texture.
+
+CTest runs the two image cases without a display. Configure with `-DORBIT_GRAPHICS_TESTS=ON` to include G07 and G10 on a desktop or virtual display. CTest marks blocked cases as skipped. Each case saves its JSON report in the build directory.
 
 ## Exercise the process interface
 

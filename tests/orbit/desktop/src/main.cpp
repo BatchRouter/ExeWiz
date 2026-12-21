@@ -1,4 +1,5 @@
 #include "graphics.hpp"
+#include "diagnostics.hpp"
 #include "network.hpp"
 #include "storage.hpp"
 #include <charconv>
@@ -59,7 +60,7 @@ fs::path exportResults(const orbit::Suite &suite) {
 }
 
 bool renderedCase(std::string_view id) {
-    return id == "G01" || id == "G02" || id == "G03" || id == "G04";
+    return id == "G01" || id == "G02" || id == "G03" || id == "G04" || id == "G07" || id == "G10";
 }
 
 int suiteStatus(const orbit::Suite &suite) {
@@ -100,6 +101,8 @@ int isolatedCase(const Options &options, orbit::Suite &suite) {
         }
         std::this_thread::sleep_for(milliseconds(5));
     }
+    if (options.selection == "G06") suite.record(checkPng());
+    if (options.selection == "G09") suite.record(checkFormats());
     return suiteStatus(suite);
 }
 }

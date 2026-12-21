@@ -1,8 +1,13 @@
 #include "storage.hpp"
 #include "logic.hpp"
 #include <algorithm>
-#include <chrono>
+#include <array>
+#include <cerrno>
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
 #include <fstream>
+#include <iterator>
 #include <random>
 #include <stdexcept>
 #include <vector>
@@ -14,15 +19,20 @@ using Bytes = std::vector<std::uint8_t>;
 
 struct Scratch {
     fs::path dir;
-    Scratch() {
-        const auto base = fs::temp_directory_path();
+    explicit Scratch(const fs::path &base = fs::temp_directory_path()) {
         std::random_device random;
         for (int i = 0; i != 16; ++i) {
             dir = base / ("orbit-" + std::to_string(random()) + "-" + std::to_string(random()));
+#ifdef _WIN32
             if (fs::create_directory(dir)) return;
+#else
+            if (::mkdir(dir.c_str(), 0700) == 0) return;
+            if (errno != EEXIST) throw std::system_error(errno, std::generic_category());
+#endif
         }
         throw std::runtime_error("Unable to create a private test directory");
     }
+    Scratch(const Scratch &) = delete;
     ~Scratch() {
         std::error_code ec;
         fs::remove_all(dir, ec);
@@ -38,11 +48,11 @@ struct Scratch {
     }
 };
 
-Bytes readBytes(const fs::path &path) {
+Bytes readBytes(const fs::path &path, std::size_t limit = mediaSize) {
     std::ifstream input(path, std::ios::binary);
     input.exceptions(std::ios::badbit);
     if (!input) throw std::runtime_error("Missing input");
-    Bytes data(mediaSize + 1);
+    Bytes data(limit + 1);
     input.read(reinterpret_cast<char *>(data.data()), std::streamsize(data.size()));
     data.resize(std::size_t(input.gcount()));
     return data;
@@ -55,6 +65,114 @@ void writeBytes(const fs::path &path, const Bytes &data) {
     if (!data.empty()) output.write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
     output.close();
 }
+
+void require(bool condition, const char *why) {
+    if (!condition) throw std::runtime_error(why);
+}
+
+std::uint32_t checksum(const Bytes &data) {
+    std::uint32_t crc = 0xffffffffu;
+    for (auto byte : data) {
+        crc ^= byte;
+        for (int bit = 0; bit < 8; ++bit)
+            crc = (crc >> 1) ^ ((crc & 1u) ? 0xedb88320u : 0u);
+    }
+    return ~crc;
+}
+
+void appendChecksum(Bytes &record, std::uint32_t crc) {
+    for (int shift : {24, 16, 8, 0}) record.push_back(std::uint8_t(crc >> shift));
+}
+
+Bytes encode(int count) {
+    require(count >= 0 && count <= 999, "Tally out of range");
+    Bytes record{2, std::uint8_t(count >> 8), std::uint8_t(count)};
+    appendChecksum(record, checksum(record));
+    return record;
+}
+
+int decode(const Bytes &record) {
+    require(record.size() >= 3, "Truncated tally");
+    const int count = 256 * record[1] + record[2];
+    require(count <= 999 && ((record[0] == 1 && record.size() == 3) || record == encode(count)),
+            "Invalid tally version, size, count or checksum");
+    return count;
+}
+
+bool present(const fs::path &path) {
+    const auto status = fs::symlink_status(path);
+    if (!fs::exists(status)) return false;
+    require(fs::is_regular_file(status) && fs::hard_link_count(path) == 1, "Unsafe save file");
+    return true;
+}
+
+fs::path current(const fs::path &dir) {
+    require(!dir.empty() && fs::is_directory(fs::symlink_status(dir)), "Invalid profile directory");
+    return dir / "tally.sav";
+}
+
+// These barriers simulate an interrupted writer. No reader opens the staging
+// file. Even a failed replacement leaves either the old or the complete new file.
+enum class Stop { none, created, partial, flushed, published };
+struct Interrupted {};
+
+void publish(const fs::path &dest, const Bytes &data, Stop stop = Stop::none) {
+    Scratch staging(dest.parent_path());
+    const auto temp = staging.dir / "new";
+    std::ofstream out;
+    out.exceptions(std::ios::badbit | std::ios::failbit);
+    out.open(temp, std::ios::binary);
+    if (stop == Stop::created) throw Interrupted{};
+    const auto n = stop == Stop::partial ? data.size() / 2 : data.size();
+    out.write(reinterpret_cast<const char *>(data.data()), std::streamsize(n));
+    if (stop == Stop::partial) throw Interrupted{};
+    out.flush();
+    out.close();
+    if (stop == Stop::flushed) throw Interrupted{};
+    fs::rename(temp, dest);
+    if (stop == Stop::published) throw Interrupted{};
+}
+
+void replaceTally(const fs::path &dir, int count, Stop stop = Stop::none) {
+    const auto record = encode(count);
+    const auto path = current(dir);
+    const auto previous = dir / "tally.previous";
+    if (present(previous)) decode(readBytes(previous));
+    if (present(path)) {
+        const auto old = readBytes(path);
+        decode(old);
+        if (old == record) return;
+        publish(previous, old);
+    }
+    publish(path, record, stop);
+}
+}
+
+void saveTally(const fs::path &dir, int count) {
+    replaceTally(dir, count);
+}
+
+int loadTally(const fs::path &dir) {
+    const auto path = current(dir);
+    require(present(path), "Missing tally");
+    const auto record = readBytes(path);
+    const int count = decode(record);
+    if (record[0] == 1) saveTally(dir, count);
+    return count;
+}
+
+int restoreTally(const fs::path &dir) {
+    const auto path = current(dir);
+    const auto previous = dir / "tally.previous";
+    require(present(previous), "Missing backup");
+    const auto backup = readBytes(previous);
+    const int count = decode(backup);
+    if (present(path)) {
+        const auto old = readBytes(path);
+        require(old.empty() || old[0] == 1 || old[0] == 2, "Unsupported tally version");
+    }
+    publish(path, backup);
+    return count;
 }
 
 // A transform only creates a new file. Never replace the caller's existing data.
@@ -65,26 +183,281 @@ int transformFile(const fs::path &input, const fs::path &output) {
         auto data = readBytes(input);
         if (data.size() != mediaSize || !std::equal(mediaHeader.begin(), mediaHeader.end(), data.begin())
             || !transformMedia(data)) return 2;
-        // Publish a complete file in one operation without following an output symlink.
-        auto temp = output;
-        temp += ".partial-" + std::to_string(std::random_device{}());
-        if (!fs::create_directory(temp)) return 2;
-        std::error_code ec;
-        try {
-            writeBytes(temp / "data", data);
-            fs::create_hard_link(temp / "data", output);
-        } catch (...) {
-            fs::remove_all(temp, ec);
-            return 2;
-        }
-        fs::remove_all(temp, ec);
+        const auto parent = output.has_parent_path() ? output.parent_path() : fs::path(".");
+        if (!fs::is_directory(fs::symlink_status(parent))) return 2;
+        Scratch temp(parent);
+        writeBytes(temp.dir / "data", data);
+        fs::create_hard_link(temp.dir / "data", output);
         return 0;
     } catch (...) { return 2; }
 }
 
+namespace {
+template<class Action>
+bool rejected(Action action) {
+    try { action(); }
+    catch (const std::runtime_error &) { return true; }
+    return false;
+}
+
+// Link an existing file into the second name exclusively. Both a collision
+// and distinct names are valid if enumeration, identity and content agree.
+std::string probeNames(const fs::path &root, const fs::path &a, const fs::path &b) {
+    Scratch pair(root);
+    const auto first = pair.dir / a;
+    const auto second = pair.dir / b;
+    const auto source = root / "source";
+    writeBytes(first, {1});
+    std::error_code ec;
+    fs::create_hard_link(source, second, ec);
+    if (ec && ec != std::errc::file_exists) return "unavailable";
+    const auto count = std::distance(fs::directory_iterator(pair.dir), fs::directory_iterator{});
+    require(readBytes(first) == Bytes{1} && fs::equivalent(first, second) == bool(ec) &&
+            count == (ec ? 1 : 2) && readBytes(second) == Bytes{std::uint8_t(ec ? 1 : 2)},
+            "Filename collision lost data or disagreed with native file identity");
+    return ec ? "collision" : "distinct";
+}
+
+std::string filesystemTrial(const Scratch &test, const Bytes &bytes) {
+    const auto slot = test.slot("con");
+    writeBytes(slot, bytes);
+    require(fs::file_size(slot) == bytes.size() && test.slot("nul").filename() == "slot-nul.sav",
+            "Reserved slot mapping or file size failed");
+    writeBytes(test.dir / "source", {2});
+    const auto cases = probeNames(test.dir, "A", "a");
+    const auto forms = probeNames(test.dir, fs::u8path(u8"\u00e9"), fs::u8path(u8"e\u0301"));
+    const auto hidden = test.dir / ".hidden";
+    writeBytes(hidden, {9});
+    const auto stamp = fs::last_write_time(hidden);
+    fs::rename(hidden, test.dir / ".moved");
+    require(fs::last_write_time(test.dir / ".moved") == stamp && readBytes(test.dir / ".moved") == Bytes{9},
+            "Dotfile metadata changed on rename");
+
+    std::error_code ec;
+    const auto hard = test.dir / "linked";
+    fs::create_hard_link(slot, hard, ec);
+    const bool hardLinks = !ec;
+    if (hardLinks) require(fs::equivalent(slot, hard) && readBytes(hard) == bytes &&
+                            fs::hard_link_count(slot) == 2, "Hard-link identity mismatch");
+    const auto alias = test.slot("alias");
+    fs::create_symlink(slot, alias, ec);
+    const bool symlinks = !ec;
+    if (symlinks) {
+        bool refused = false;
+        try { (void)test.slot("alias"); } catch (const std::invalid_argument &) { refused = true; }
+        require(refused && transformFile(slot, alias) == 2 && readBytes(slot) == bytes,
+                "Linked save escaped its slot");
+    }
+    const auto deep = test.dir / std::string(120, 'a') / std::string(120, 'b') / "end";
+    fs::create_directories(deep.parent_path(), ec);
+    const bool longPath = !ec;
+    if (longPath) {
+        writeBytes(deep, {3});
+        require(readBytes(deep) == Bytes{3}, "Long path did not round-trip");
+    }
+
+    std::ifstream handle(slot, std::ios::binary);
+    require(bool(handle), "Could not hold file open");
+    const auto next = test.dir / "next";
+    writeBytes(next, {3});
+    fs::rename(next, slot, ec);
+#ifndef _WIN32
+    require(!ec, "Open descriptor prevented POSIX replacement");
+#endif
+    Bytes held(bytes.size());
+    handle.read(reinterpret_cast<char *>(held.data()), std::streamsize(held.size()));
+    require(handle && held == bytes, "Open handle observed a torn replacement");
+    handle.close();
+    if (ec) {
+        require(readBytes(slot) == bytes, "Refused replacement still changed the destination");
+        fs::rename(next, slot);
+    }
+    require(readBytes(slot) == Bytes{3} && (!hardLinks || readBytes(hard) == bytes),
+            "Replacement lost old identity or new data");
+    return "Case " + cases + ", Unicode " + forms + ", dotfile time preserved, open replacement " +
+           (ec ? "retried" : "accepted") + ", hard link " + (hardLinks ? "verified" : "unavailable") +
+           ", symlink " + (symlinks ? "refused" : "unavailable") + ", long path " +
+           (longPath ? "verified" : "unavailable") + ". Needs second-process locks and native hidden flags.";
+}
+
+std::string durabilityTrial(const fs::path &dir) {
+    saveTally(dir, 17);
+    for (auto stop : {Stop::created, Stop::partial, Stop::flushed, Stop::published}) {
+        bool fired = false;
+        try { replaceTally(dir, 999, stop); } catch (const Interrupted &) { fired = true; }
+        require(fired && loadTally(dir) == (stop == Stop::published ? 999 : 17),
+                "Interrupted replacement did not preserve the committed tally");
+    }
+    saveTally(dir, 42);
+    require(loadTally(dir) == 42, "Next save failed after interruption");
+    std::string denial = "permission probe unavailable";
+#ifndef _WIN32
+    std::error_code ec;
+    const auto owner = fs::status(dir).permissions();
+    fs::permissions(dir, fs::perms::owner_read | fs::perms::owner_exec, ec);
+    if (!ec) {
+        bool denied = false;
+        try { saveTally(dir, 43); }
+        catch (const std::system_error &error) { denied = error.code() == std::errc::permission_denied; }
+        catch (...) { fs::permissions(dir, owner); throw; }
+        fs::permissions(dir, owner);
+        require(loadTally(dir) == (denied ? 42 : 43), "Denied save changed committed data");
+        denial = denied ? "denial preserved 42" : "permissions bypassed";
+    }
+#endif
+    return "Four simulated writer stops, reopen and retry verified, " + denial +
+           ". Needs process death, directory sync, restart and bounded quota tests.";
+}
+
+std::string migrationTrial(const fs::path &dir) {
+    const auto otherUser = dir / "other-user";
+    const auto otherApp = dir / "other-app";
+    fs::create_directory(otherUser);
+    fs::create_directory(otherApp);
+    saveTally(otherUser, 8);
+    saveTally(otherApp, 9);
+    const auto path = current(dir);
+    const auto backup = dir / "tally.previous";
+    const Bytes v1{1, 0, 17};
+    const Bytes v2{2, 0, 17, 0x96, 0x75, 0x2d, 0x8e};
+    writeBytes(path, v1);
+    require(loadTally(dir) == 17 && readBytes(path) == v2 && readBytes(backup) == v1,
+            "V1 migration or backup failed");
+    const auto stamp = fs::last_write_time(path);
+    require(loadTally(dir) == 17 && fs::last_write_time(path) == stamp && readBytes(backup) == v1,
+            "Migration repeated on second open");
+    require(restoreTally(dir) == 17 && readBytes(path) == v1, "Rollback lost the old format");
+    require(loadTally(dir) == 17, "Restored v1 failed to reopen");
+    saveTally(dir, 99);
+    auto damaged = readBytes(path);
+    damaged[1] ^= 1;
+    writeBytes(path, damaged);
+    require(rejected([&] { loadTally(dir); }) && readBytes(path) == damaged &&
+            restoreTally(dir) == 17 && readBytes(path) == v2 && loadTally(dir) == 17,
+            "Damaged v2 accepted or failed recovery");
+    require(loadTally(otherApp) == 9 && loadTally(otherUser) == 8, "Profile directories interfered");
+    return "V1 fixture migrated once, reversed and recovered count 17 after CRC failure. Three directories "
+           "isolated. Needs historical release saves and OS account and application ID boundaries.";
+}
+
+std::string streamTrial(const fs::path &path, const Bytes &bytes) {
+    constexpr int blocks = 512;
+    std::ofstream out(path, std::ios::binary);
+    out.exceptions(std::ios::badbit | std::ios::failbit);
+    for (int i = 0; i < blocks; ++i) {
+        out.put(char(i % 127));
+        out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+    }
+    out.close();
+    std::ifstream in(path, std::ios::binary);
+    Bytes buffer(bytes.size());
+    for (int i = 0; i < blocks; ++i) {
+        require(in.get() == i % 127, "Block out of order");
+        in.read(reinterpret_cast<char *>(buffer.data()), std::streamsize(buffer.size()));
+        require(in && buffer == bytes, "Partial or damaged block");
+    }
+    require(in.peek() == std::char_traits<char>::eof() && !in.bad(), "Unexpected stream tail");
+    return "512 numbered blocks matched with a 2000-byte read buffer. Needs opt-in sparse >4 GiB, "
+           "memory measurement, removable media disconnect and remote retries.";
+}
+
+// Orbit archive: 'O' 'R', version, big-endian size, payload. V1 stores raw
+// bytes. V2 stores (run length, byte) pairs and CRC32 of uncompressed data.
+// Limit expansion to one media fixture even for hostile run counts.
+Bytes pack(const Bytes &plain) {
+    require(plain.size() <= mediaSize, "Archive payload too large");
+    Bytes out{'O', 'R', 2, std::uint8_t(plain.size() >> 8), std::uint8_t(plain.size())};
+    for (std::size_t i = 0; i < plain.size();) {
+        std::size_t n = 1;
+        while (n < 255 && i + n < plain.size() && plain[i + n] == plain[i]) ++n;
+        out.push_back(std::uint8_t(n));
+        out.push_back(plain[i]);
+        i += n;
+    }
+    appendChecksum(out, checksum(plain));
+    return out;
+}
+
+Bytes unpack(const fs::path &path) {
+    std::ifstream in(path, std::ios::binary);
+    in.exceptions(std::ios::badbit | std::ios::failbit);
+    std::array<std::uint8_t, 5> head{};
+    in.read(reinterpret_cast<char *>(head.data()), head.size());
+    const std::size_t size = 256u * head[3] + head[4];
+    require(head[0] == 'O' && head[1] == 'R' && size <= mediaSize, "Invalid archive header");
+    Bytes plain;
+    if (head[2] == 1) {
+        plain.resize(size);
+        if (size) in.read(reinterpret_cast<char *>(plain.data()), std::streamsize(size));
+    } else {
+        require(head[2] == 2, "Unknown archive format");
+        while (plain.size() < size) {
+            const auto run = std::size_t(in.get());
+            require(run && run <= size - plain.size(), "Invalid run length");
+            plain.insert(plain.end(), run, std::uint8_t(in.get()));
+        }
+        std::uint32_t expected = 0;
+        for (int i = 0; i < 4; ++i) expected = (expected << 8) | std::uint32_t(in.get());
+        require(checksum(plain) == expected, "Archive checksum mismatch");
+    }
+    require(in.peek() == std::char_traits<char>::eof(), "Archive trailing data");
+    return plain;
+}
+
+struct ArchiveLock {
+    fs::path path;
+    explicit ArchiveLock(const fs::path &dir) : path(dir / "archive.lock") {
+        require(fs::create_directory(path), "Writer already active");
+    }
+    ArchiveLock(const ArchiveLock &) = delete;
+    ~ArchiveLock() {
+        std::error_code ec;
+        fs::remove(path, ec);
+    }
+};
+
+std::string archiveTrial(const fs::path &dir, const Bytes &bytes) {
+    const auto path = dir / "media.or";
+    Bytes plain(mediaSize, bytes[0]);
+    std::copy_n(bytes.begin(), 32, plain.begin());
+    Bytes old{'O', 'R', 1, 7, 208};
+    old.insert(old.end(), plain.begin(), plain.end());
+    writeBytes(path, old);
+    const auto compressed = pack(unpack(path));
+    require(compressed.size() < plain.size(), "Archive did not compress");
+    {
+        ArchiveLock writer(dir);
+        require(rejected([&] { ArchiveLock other(dir); }), "Second writer acquired the lock");
+        try { publish(path, compressed, Stop::flushed); }
+        catch (const Interrupted &) {}
+        require(readBytes(path, old.size()) == old && unpack(path) == plain, "Aborted migration changed the archive");
+    }
+    {
+        ArchiveLock writer(dir);
+        publish(path, compressed);
+        require(unpack(path) == plain, "Committed archive did not round-trip");
+    }
+    const auto bad = dir / "partial.or";
+    for (std::size_t end = 0; end < compressed.size(); ++end) {
+        writeBytes(bad, Bytes(compressed.begin(), compressed.begin() + end));
+        require(rejected([&] { unpack(bad); }), "Archive accepted a truncated record");
+    }
+    for (const auto offset : {std::size_t(2), std::size_t(3), std::size_t(5), compressed.size() - 1}) {
+        auto damaged = compressed;
+        damaged[offset] ^= 0xff;
+        writeBytes(bad, damaged);
+        require(rejected([&] { unpack(bad); }), "Archive accepted corrupt data");
+    }
+    writeBytes(bad, pack(bytes));
+    require(unpack(bad) == bytes && unpack(path) == plain, "Binary archive mismatch");
+    return "Orbit raw-to-RLE migration, exclusive writer, rollback, commit, CRC32 and " +
+           std::to_string(compressed.size()) + " truncated prefixes checked. Needs database and cross-process trials.";
+}
+}
+
 Check checkStorage(std::string_view id, std::uint32_t seed) {
     Check c{std::string(id), "pending", "Preserve exact data", "Needs a separate filesystem fixture"};
-    if (id < "S01" || id > "S07") return c;
+    if (id < "S01" || id > "S10") return c;
     try {
         Scratch test;
         const auto slot = test.slot("session-1");
@@ -133,28 +506,38 @@ Check checkStorage(std::string_view id, std::uint32_t seed) {
                 ok &= transformFile(slot, output) == 2 && !fs::exists(output);
             }
             c.observed = "Six invalid sizes tested. Process exit is checked externally.";
-        } else if (id == "S06") {
-            c.expected = "Check file identity, links, case, normalization, locks and metadata";
-            writeBytes(slot, bytes);
-            auto link = test.dir / "linked";
-            std::error_code ec;
-            fs::create_hard_link(slot, link, ec);
-            if (!ec && (!fs::equivalent(slot, link) || readBytes(link) != bytes))
-                return {c.id, "fail", c.expected, "Hard link does not refer to original bytes"};
-            c.status = "blocked";
-            c.observed = ec ? "Hard links unavailable" : "Hard link verified. Cross-volume and lock tests pending.";
-            return c;
         } else {
-            c.expected = "A failed update preserves the last good save";
-            writeBytes(slot, bytes);
-            writeBytes(test.dir / "interrupted", {1,2});
-            if (readBytes(slot) != bytes) return {c.id,"fail",c.expected,"Original record changed"};
-            return {c.id, "blocked", c.expected, "Partial write isolated. Needs power loss, quota and denial tests."};
+            c.status = "blocked";
+            if (id == "S06") {
+                c.expected = "Verify naming, links, metadata and open-file behavior";
+                c.observed = filesystemTrial(test, bytes);
+            } else if (id == "S07") {
+                c.expected = "Preserve the last committed save through failures and restarts";
+                c.observed = durabilityTrial(test.dir);
+            } else if (id == "S08") {
+                c.expected = "Migrate once, roll back and recover isolated user data";
+                c.observed = migrationTrial(test.dir);
+            } else if (id == "S09") {
+                c.expected = "Verify bounded streaming, sparse offsets and reconnect behavior";
+                c.observed = streamTrial(slot, bytes);
+            } else if (id == "S10") {
+                c.expected = "Verify archive and database transactions and partial reads";
+                c.observed = archiveTrial(test.dir, bytes);
+            } else {
+                c.status = "pending";
+            }
+            return c;
         }
         c.status = ok ? "pass" : "fail";
+    } catch (const std::system_error &error) {
+        c.status = "fail";
+        c.observed = "Filesystem operation failed in private storage, code " + std::to_string(error.code().value());
+    } catch (const std::runtime_error &error) {
+        c.status = "fail";
+        c.observed = error.what();
     } catch (...) {
         c.status = "fail";
-        c.observed = "Filesystem operation failed in private test storage";
+        c.observed = "Unexpected storage error";
     }
     return c;
 }
