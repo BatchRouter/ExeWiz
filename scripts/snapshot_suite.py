@@ -7,10 +7,17 @@ import subprocess
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-REVISION = "585c0603ec9f2788f6d0fc82b35c16085857940c"
+REVISION = "b9b13f230340112d6d13930b71ea4bb2deb8dd27"
 SOURCE = f"https://github.com/BatchRouter/CoreWiz/blob/{REVISION}/"
 OUTPUT = Path(__file__).resolve().parents[1] / "research" / "suite"
 FILES = {
+    "scripts/ewz/collection.py": "collection.py",
+    "scripts/ewz/collection.html": "collection.html",
+    "scripts/ewz/audit.py": "audit.py",
+    "scripts/ewz/check_history.py": "check_history.py",
+    "scripts/ewz/history.py": "history.py",
+    "scripts/ewz/terminal/main.go": "terminal-main.go",
+    ".github/workflows/ewz-collection.yml": "ewz-collection.yml",
     ".fleet/wiz-goal.md": "goal.md",
     "docs/wiz-audit.md": "audit.md",
     "docs/ewz-coverage.md": "published.md",

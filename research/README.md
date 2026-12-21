@@ -4,6 +4,8 @@ Start with [Compiler qualification and language support](reports/Compiler%20qual
 
 The [installer study](reports/Installer%20compatibility.md) covers 136 releases across 20 projects. Its [per-release matrix](results/installer-matrix.tsv) records package digests, extracted targets and Linux checks. It tracks the existing native payload and web formats separately from compiler tests.
 
+The [versioned installer index](results/versioned-installers.tsv) lists all 136 files. For each one, the [source inventory](results/installer-inputs.tsv) identifies the release assets used to build it. See [how to reproduce the collection and query it through McpWiz](reports/Installer%20compatibility.md#finding-a-specific-installer).
+
 The [Linux network measurements](results/README.md#language-network-checks-on-linux-x64) include a successful response and a truncated response for eight languages. The [McpWiz catalog](results/mcp-catalog-linux.json) records which operations an agent can discover for each project under the default local permissions.
 
 ## Keep an offline copy
@@ -76,7 +78,7 @@ The [performance study](suite/benchmarks.md) includes the [driver](suite/compare
 
 The [desktop study](reports/Installer%20compatibility.md#first-launch-and-reopen) includes results for all six hosted targets, including the Windows failures. Its [installer driver](suite/check_install.py), [window checks](suite/desktop.py) and [Windows renderer experiment](suite/software_graphics.py) are available offline.
 
-These 21 records come from [CoreWiz 585c060](https://github.com/BatchRouter/CoreWiz/tree/585c0603ec9f2788f6d0fc82b35c16085857940c) under its [Apache 2.0 license](suite/CoreWiz-LICENSE). They capture the state on 21 December 2026. CoreWiz maintains the [live checklist](https://github.com/BatchRouter/CoreWiz/blob/codex/wiz-release-audit/.fleet/wiz-goal.md). With both repositories checked out side by side, run `python3 scripts/snapshot_suite.py ../CoreWiz --check` from ExeWiz to reproduce the [snapshot](../scripts/snapshot_suite.py) and verify every file. The [combined headless and desktop workflow](../.github/workflows/native-source.yml) lives in ExeWiz.
+These 28 records come from [CoreWiz b9b13f2](https://github.com/BatchRouter/CoreWiz/tree/b9b13f230340112d6d13930b71ea4bb2deb8dd27) under its [Apache 2.0 license](suite/CoreWiz-LICENSE). They capture the state on 21 December 2026. CoreWiz maintains the [live checklist](https://github.com/BatchRouter/CoreWiz/blob/codex/wiz-release-audit/.fleet/wiz-goal.md). With both repositories checked out side by side, run `python3 scripts/snapshot_suite.py ../CoreWiz --check` from ExeWiz to reproduce the [snapshot](../scripts/snapshot_suite.py) and verify every file. The [combined headless and desktop workflow](../.github/workflows/native-source.yml) lives in ExeWiz.
 
 The [HashWiz follow-up](results/README.md#hashwiz-file-checksum-trial) includes the comparison script and raw measurements from the Linux SHA-256 trial.
 

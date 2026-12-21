@@ -18,6 +18,26 @@ The [GitHub release snapshot](https://github.com/BatchRouter/CoreWiz/blob/63d93a
 
 The [matrix](../results/installer-matrix.tsv) gives each file's exact SHA-256, byte length, release channel, extracted targets and Linux test. A web target counts once. A bootstrap for six targets counts six times. The numbers count repeated versions and shared components. They do not measure unique applications or compiler support.
 
+## Finding a specific installer
+
+The [collection index](../results/versioned-installers.tsv) gives every package a distinct filename, such as `SearchWiz-v0.1.0-Setup.ewz`. Use the product and release to join it to the [598 input records](../results/installer-inputs.tsv). We checked each asset name, size and SHA-256 against its GitHub release. The two tables cover 136 releases, including 25 previews. GitHub marked 87 releases immutable, including 84 without a published setup, on 21 December 2026.
+
+All 136 file digests, byte counts and target lists matched the earlier extraction matrix. Together the EWZ files occupy 4,374,938,215 bytes. The archive includes the tables and [build instructions](../suite/packaging.md). The full binary collection stays outside Git.
+
+| Index kind | Files | What happens when opened |
+| --- | ---: | --- |
+| App | 110 | Installs a native application for a listed target. |
+| Pages | 23 | Opens an offline resource or catalog. |
+| Setup | 3 | Opens the original StartWiz picker. The picker can fetch a different release. |
+
+Only the three Setup rows correspond to public EWZ downloads. The remaining 133 are review builds. A source link points to the upstream release. A matching digest establishes which bytes we checked. It cannot establish publisher approval or a successful desktop launch.
+
+To rebuild, check out [CoreWiz b9b13f2](https://github.com/BatchRouter/CoreWiz/tree/b9b13f230340112d6d13930b71ea4bb2deb8dd27) with its original directory structure and follow the [packaging guide](../suite/packaging.md). The [collection builder](../suite/collection.py) and [workflow](../suite/ewz-collection.yml) are included for inspection. The [hosted sample](https://github.com/BatchRouter/CoreWiz/actions/runs/50881731885) rebuilt six packages from 19 assets for 20 targets. We downloaded the result and compared all six EWZ files and both tables with a separate Linux build. Every byte matched. The sample covered CoreWiz, FileWiz, GrepWiz, SearchWiz, StartWiz and ZipWiz.
+
+With [McpWiz 4cfdd6a](https://github.com/BatchRouter/McpWiz/blob/4cfdd6afb884fb7e631572cf1b9cc4a56e0cad57/docs/tools.md#look-up-an-ewz-installer), call `wiz_guide` with `{"project":"SearchWiz","include_installers":true}`. Match the release and target, then check the file against the returned digest. The guide reads a fixed snapshot. It cannot tell whether the file is installed or whether a newer version exists.
+
+The [catalog audit](../../scripts/check_mcp_catalog.py) matched all 136 records on the registered Linux server. The default 20 guides and 15 read-only tools produced the same catalog as before. In a separate session rooted at the collection, we ran `exewiz_inspect` and `exewiz_test` on six files. All six returned the expected version and digest without executing the payload. SearchWiz v0.1.0 still identifies itself as `com.batchrouter.findwiz`, so code that derives the application ID from the filename would reject a valid file.
+
 ## Testing a package through an agent
 
 The [read-only Linux catalog](../results/mcp-catalog-linux.json) comes from [McpWiz 83993db](https://github.com/BatchRouter/McpWiz/tree/83993db). A fresh Codex app server discovered 15 tools. The independent [catalog check](../../scripts/check_mcp_catalog.py) matched all 20 project guides to the same server's tool list. It found 13 installed backends. ApiWiz and TaskWiz need separate permissions. FileWiz, KeyWiz and ShellWiz also require Windows. CoreWiz, DesignWiz and DocWiz have guides and resources.

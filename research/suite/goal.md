@@ -1,8 +1,8 @@
 # Wiz suite goal and release checklist
 
-Snapshot of [CoreWiz 585c060](https://github.com/BatchRouter/CoreWiz/blob/585c0603ec9f2788f6d0fc82b35c16085857940c/.fleet/wiz-goal.md) on 21 December 2026. Links point to local copies where available. Run commands from CoreWiz.
+Snapshot of [CoreWiz b9b13f2](https://github.com/BatchRouter/CoreWiz/blob/b9b13f230340112d6d13930b71ea4bb2deb8dd27/.fleet/wiz-goal.md) on 21 December 2026. Links point to local copies where available. Run commands from CoreWiz.
 
-Updated 21 December 2026. Start here after a handoff. The [suite audit](audit.md) covers each repository. The [release ledger](published.md) covers each published tag. Keep the [earlier rollout record](https://github.com/BatchRouter/CoreWiz/blob/585c0603ec9f2788f6d0fc82b35c16085857940c/.fleet/wiz-suite.md) intact.
+Updated 21 December 2026. Start here after a handoff. The [suite audit](audit.md) covers each repository. The [release ledger](published.md) covers each published tag. Keep the [earlier rollout record](https://github.com/BatchRouter/CoreWiz/blob/b9b13f230340112d6d13930b71ea4bb2deb8dd27/.fleet/wiz-suite.md) intact.
 
 ## Reusable goal
 
@@ -63,6 +63,7 @@ Updated 21 December 2026. Start here after a handoff. The [suite audit](audit.md
 - [ ] Repeat the example on Windows and macOS. Qualify Windows-only historical previews on Windows x64.
 - [x] Rebuild the 16 current pinned installers and the three resource installers from staged downloads. Compare the bytes with the candidate index. Run the new [GrepWiz packaging check](https://github.com/BatchRouter/GrepWiz/actions/runs/50844025374) on four native targets. Follow the [workflow audit](audit.md#release-workflow-checks) for the other candidates.
 - [ ] Integrate packaging into each release workflow. Fail closed on missing targets, incorrect architecture, missing notices, digest mismatch, stale version or absent desktop or CLI entry. Test clean and upgrade installs from the exact published bytes. Add integrity manifests and verified publisher identity where available.
+- [x] Build the [versioned installer collection](packaging.md#build-a-versioned-installer-collection) and compare all 136 rows with the ExeWiz matrix. Verify extraction on 479 targets, compare 598 source asset records with GitHub and test the offline index at three widths. Preserve the 25 preview labels.
 - [ ] Publish verified installers for current supported versions. For immutable historical releases use a separate indexed collection tied to the exact original tag and digest. For each historical version, record missing platforms and genuine packaging blockers. Never relabel a newer binary as an older build.
 - [ ] Verify release downloads anonymously, recompute checksums, compare exact asset names, validate URLs and update the ledger. Local files and CI artifacts do not count as published installers.
 

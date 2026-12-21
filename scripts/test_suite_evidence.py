@@ -22,6 +22,38 @@ def digests(name):
 
 
 class SuiteEvidence(unittest.TestCase):
+    def test_collection_matches_extraction_and_published_inputs(self):
+        matrix = {(r["repository"], r["release"]): r for r in rows("installer-matrix.tsv")}
+        records = rows("versioned-installers.tsv")
+        index = {(r["product"], r["release"]): r for r in records}
+        self.assertEqual(len(records), len(index))
+        self.assertEqual(matrix.keys(), index.keys())
+        self.assertEqual(sum(r["immutable"] == "Yes" for r in records), 87)
+        self.assertEqual(sum(int(r["bytes"]) for r in records), 4_374_938_215)
+        kinds = {"published-bootstrap": "Setup", "web": "Pages"}
+        for (name, tag), record in index.items():
+            extracted = matrix[name, tag]
+            self.assertEqual(record["file"], f"{name}-{tag}-Setup.ewz")
+            self.assertEqual(record["source"], f"https://github.com/BatchRouter/{name}/releases/tag/{tag}")
+            self.assertEqual(record["channel"].lower(), extracted["channel"])
+            self.assertEqual(record["kind"], kinds.get(extracted["package_kind"], "App"))
+            self.assertEqual(record["targets"].split(","), sorted(extracted["extracted_targets"].split(",")))
+            for key in ("bytes", "sha256"):
+                self.assertEqual(record[key], extracted[key])
+
+        inputs = rows("installer-inputs.tsv")
+        self.assertEqual(len(inputs), 598)
+        self.assertEqual({(r["product"], r["release"]) for r in inputs}, index.keys())
+        self.assertEqual(len({r["url"] for r in inputs}), len(inputs))
+        for asset in inputs:
+            name, tag, file = asset["product"], asset["release"], asset["file"]
+            self.assertEqual(asset["url"], f"https://github.com/BatchRouter/{name}/releases/download/{tag}/{file}")
+            self.assertRegex(asset["sha256"], r"^[0-9a-f]{64}$")
+            self.assertGreater(int(asset["bytes"]), 0)
+            if index[name, tag]["kind"] == "Setup":
+                self.assertEqual(asset["role"], "setup")
+                self.assertEqual(asset["sha256"], index[name, tag]["sha256"])
+
     def test_release_matrix_matches_inventory_and_pinned_builds(self):
         matrix = rows("installer-matrix.tsv")
         inventory = json.loads(
