@@ -48,7 +48,13 @@ Build one reviewed source archive per app and use each host's native toolchain. 
 - [x] Run all 46 available profiles in both modes on [six hosts](https://github.com/BatchRouter/ExeWiz/actions/runs/50834013820). Keep the two unavailable Java targets visible.
 - [ ] Exercise language-specific networking and rendering, accessibility, audio routing, permission changes and real GPUs against the catalog.
 
-CoreWiz maintains the [suite goal and release checklist](https://github.com/BatchRouter/CoreWiz/blob/codex/wiz-release-audit/.fleet/wiz-goal.md), [app audit](https://github.com/BatchRouter/CoreWiz/blob/f1c61e3/docs/wiz-audit.md), [release ledger](https://github.com/BatchRouter/CoreWiz/blob/f1c61e3/docs/ewz-coverage.md) and [desktop workflow used for the archived results](https://github.com/BatchRouter/CoreWiz/blob/f1c61e3/.github/workflows/ewz-desktop.yml). The [combined headless and desktop workflow](../.github/workflows/native-source.yml) lives here.
+## Suite records available offline
+
+Read the [goal and checklist](suite/goal.md), [20-project audit](suite/audit.md), [published release ledger](suite/published.md) and [candidate list](suite/candidates.md) without a second checkout. The [packaging guide](suite/packaging.md) describes how to rebuild the installers. The [Linux desktop results](results/linux-menu.tsv) cover both launch paths for 14 apps, with the published StartWiz bootstrap checked separately. See the [method and limits](reports/Installer%20compatibility.md#linux-desktop-shortcuts).
+
+The [performance study](suite/benchmarks.md) includes the [driver](suite/compare.py) and [raw observations](suite/cli-linux-x64.json). Keep the workload, versions and host with any speed comparison. The [mount inspector](suite/mount-inspector.md) shows how a native app uses the CoreWiz libraries.
+
+These 14 records come from [CoreWiz b9bb147](https://github.com/BatchRouter/CoreWiz/tree/b9bb147034a26f4e3b9335148c420a3323b45bef) under its [Apache 2.0 license](suite/CoreWiz-LICENSE). They capture the state on 21 December 2026. CoreWiz maintains the [live checklist](https://github.com/BatchRouter/CoreWiz/blob/codex/wiz-release-audit/.fleet/wiz-goal.md). With both repositories checked out side by side, run `python3 scripts/snapshot_suite.py ../CoreWiz --check` from ExeWiz to reproduce the [snapshot](../scripts/snapshot_suite.py) and verify every file. The [combined headless and desktop workflow](../.github/workflows/native-source.yml) lives in ExeWiz.
 
 ## Earlier research
 

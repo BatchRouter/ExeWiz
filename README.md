@@ -135,6 +135,8 @@ Most packages need no installation: double-clicking runs them. To keep a managed
 | **Library → Manage** | Reviews the installed copy. You can change launch approval and, when supported, its update preferences. |
 | **Remove… → Remove** | Removes the managed package and its shortcut. ExeWiz preserves your original file and leaves changed or busy runtime files in place. |
 
+The Linux system package and Windows installer supply the launcher for shortcuts. On macOS, drag ExeWiz.app into Applications first. An existing per-user registration takes precedence on Linux and Windows. If you use a portable launcher, enable file integration before installing a package.
+
 Installation in ExeWiz manages a package for one account. If the payload is another installer, running it can make its own system changes. Use that software's own uninstaller for changes outside ExeWiz.
 
 ### Create a package

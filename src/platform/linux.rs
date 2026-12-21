@@ -138,12 +138,29 @@ pub(super) fn unregister() -> Result<()> {
     Ok(())
 }
 
+// A deb/rpm install already registered the system handler. Do not copy it
+// into the user profile, where it would miss the next package upgrade.
+fn menu_launcher(personal: PathBuf, system: &Path, isolated: bool) -> Result<PathBuf> {
+    use std::os::unix::fs::PermissionsExt;
+    let executable = |path: &Path| {
+        path.metadata()
+            .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+    };
+    if executable(&personal) {
+        return Ok(personal);
+    }
+    if !isolated && executable(system) {
+        return Ok(system.to_owned());
+    }
+    anyhow::bail!("Enable ExeWiz file integration before creating menu shortcuts")
+}
+
 pub(super) fn shortcut(id: &str, name: &str, package: &Path) -> Result<()> {
-    let launcher = launcher_path()?;
-    ensure!(
-        launcher.is_file(),
-        "Enable ExeWiz file integration before creating menu shortcuts"
-    );
+    let launcher = menu_launcher(
+        launcher_path()?,
+        Path::new("/usr/lib/exewiz/ExeWiz"),
+        std::env::var_os("EXEWIZ_HOME").is_some(),
+    )?;
     let title = name.replace('\\', "\\\\").replace(' ', "\\s");
     let executable = exec_argument(&launcher)?;
     let package = exec_argument(package)?;
@@ -202,6 +219,28 @@ pub(super) fn copy_origin(_from: &Path, _to: &Path, _downloaded: bool) -> Result
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn menu_uses_the_installed_handler_only_in_a_real_profile() {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = tempfile::tempdir().unwrap();
+        let personal = temp.path().join("personal");
+        let system = temp.path().join("system");
+        fs::write(&system, b"launcher").unwrap();
+        fs::set_permissions(&system, fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(menu_launcher(personal.clone(), &system, false).is_err());
+        fs::set_permissions(&system, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(menu_launcher(personal.clone(), &system, true).is_err());
+        assert_eq!(
+            menu_launcher(personal.clone(), &system, false).unwrap(),
+            system
+        );
+        fs::copy(&system, &personal).unwrap();
+        assert_eq!(
+            menu_launcher(personal.clone(), &system, false).unwrap(),
+            personal
+        );
+    }
 
     #[test]
     fn both_extensions_share_the_mime_handler() {

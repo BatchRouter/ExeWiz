@@ -13,7 +13,7 @@ The [GitHub release snapshot](https://github.com/BatchRouter/CoreWiz/blob/63d93a
 | Current native builds | 16 | 63 | 13 commands returned help. Three Windows previews had no Linux build. |
 | Earlier native builds | 94 | 375 | 75 commands returned help. Nineteen Windows previews had no Linux build. |
 | Offline resources and catalogs | 23 | 23 | All 23 opened offline in Chromium. |
-| Published StartWiz bootstraps | 3 | 18 | All three passed extraction checks. We did not execute setup. |
+| Published StartWiz bootstraps | 3 | 18 | All three passed extraction checks. This first pass stopped at extraction. See the separate desktop check below. |
 | Total | 136 | 479 | 111 managed install and removal checks on Linux x64 |
 
 The [matrix](../results/installer-matrix.tsv) gives each file's exact SHA-256, byte length, release channel, extracted targets and Linux test. A web target counts once. A bootstrap for six targets counts six times. The numbers count repeated versions and shared components. They do not measure unique applications or compiler support.
@@ -40,6 +40,19 @@ The ExeWiz 0.5.1 kits contain four demo packages. The [new Linux x64 kit](https:
 A local replay used all 18 published files for 0.5.1. The six old kits reproduced the installer digest in the matrix. A separate compatibility check replaced only the Linux x64 input with the new kit. All six targets passed extraction. That deliberately mixed set was a test fixture. It cannot qualify a release.
 
 Keep the six kit artifacts separate until their checksums and copies of the manual agree. A flat download can silently replace one host's manual or checksum list with another's. The [release workflow](../../.github/workflows/release.yml) builds all inputs at one revision. It keeps standalone platform installers available for machines without an EWZ handler.
+
+## Linux desktop shortcuts
+
+The Debian package registered the right handler, but ExeWiz originally searched only the current user's data folder when creating a menu entry. GrepWiz installed without a shortcut. After the fix, ExeWiz found the system launcher at `/usr/lib/exewiz/ExeWiz` and created the menu entry without another registration step.
+
+On 21 December 2026, 14 Linux x64 candidates and one published StartWiz package passed [30 launches](../results/linux-menu.tsv). Both StartWiz packages reported version 0.2.14. Their digests differ. The published file matches the release matrix. We opened setup and closed it without selecting or installing products. The original matrix records the earlier extraction checks.
+
+1. Build the two release binaries and run `bash packaging/linux/package.sh 0.5.1 x64 target/release dist`. Use a trusted build on x64 Linux with Bubblewrap, the X11 and D-Bus utilities, Xvfb, xauth, xdotool, shared-mime-info, desktop-file-utils, Mesa software rendering, Python 3.11 or later, Pillow and python3-xlib.
+2. Run `bash scripts/menu_sandbox.sh dist/ExeWiz-0.5.1-linux-x64.deb /path/to/GrepWiz-Setup.ewz` with a [pinned candidate](../suite/candidates.md). Repeat for each file. The [wrapper](../../scripts/menu_sandbox.sh) extracts the Debian package into a private root, rebuilds the MIME cache and starts a fresh display, home, process namespace and offline network namespace. The host package database stays untouched.
+3. The [window test](../../scripts/check_menu_linux.py) checks the source digest, validates the desktop file and compares the managed copy with its input. It runs `gio launch` on the menu entry and `gio open` on the installed `.ewiz` file. Each time it checks the window title, executable path, size and color count, requests a normal close and waits for the process to exit. Removal must clear the managed file and shortcut. The color columns count distinct colors in 160 × 120 samples. A blank window fails below 16 colors.
+4. The [installed handler test](../../scripts/check_installed_menu.py) separately creates a signed fixture, checks cancellation and reinstall, then rejects a different signing key and a truncated update. A valid update must preserve consent and survive an attempted downgrade. Removal and reinstall must leave the portable copy unchanged. This sequence passed locally on Linux x64. The [native installer workflow](../../.github/workflows/installers.yml) also inspects Windows Start menu links and macOS Applications links on disposable runners.
+
+The launch test exercises desktop dispatch after approval. It does not cover trust prompts, physical hardware or every application feature. DiskWiz reported no drives because the private root excluded host devices. Windows-only previews and projects distributed as resources remain outside these 14 results. All 15 tested packages use prebuilt programs.
 
 ## Implications for the source format
 

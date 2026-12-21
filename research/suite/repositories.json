@@ -1,0 +1,28 @@
+{
+  "workspace": "BatchRouter/CoreWiz",
+  "developmentBranch": "dev",
+  "stableBranch": "main",
+  "projects": [
+    { "name": "SearchWiz", "repository": "BatchRouter/SearchWiz" },
+    { "name": "CopyWiz", "repository": "BatchRouter/CopyWiz" },
+    { "name": "SpaceWiz", "repository": "BatchRouter/SpaceWiz" },
+    { "name": "ZipWiz", "repository": "BatchRouter/ZipWiz" },
+    { "name": "McpWiz", "repository": "BatchRouter/McpWiz" },
+    { "name": "StartWiz", "repository": "BatchRouter/StartWiz" },
+    { "name": "DiskWiz", "repository": "BatchRouter/DiskWiz" },
+    { "name": "ApiWiz", "repository": "BatchRouter/ApiWiz" },
+    { "name": "GrepWiz", "repository": "BatchRouter/GrepWiz" },
+    { "name": "HashWiz", "repository": "BatchRouter/HashWiz" },
+    { "name": "WatchWiz", "repository": "BatchRouter/WatchWiz" },
+    { "name": "BenchWiz", "repository": "BatchRouter/BenchWiz" },
+    { "name": "TaskWiz", "repository": "BatchRouter/TaskWiz" },
+    { "name": "DocWiz", "repository": "BatchRouter/DocWiz" }
+  ],
+  "previewProjects": [
+    { "name": "DesignWiz", "repository": "BatchRouter/DesignWiz" },
+    { "name": "FileWiz", "repository": "BatchRouter/FileWiz" },
+    { "name": "KeyWiz", "repository": "BatchRouter/KeyWiz" },
+    { "name": "ShellWiz", "repository": "BatchRouter/ShellWiz" },
+    { "name": "ExeWiz", "repository": "BatchRouter/ExeWiz" }
+  ]
+}
