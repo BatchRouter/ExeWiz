@@ -1,0 +1,77 @@
+name: Native mobile experiment
+
+on:
+  pull_request:
+    paths:
+      - tests/mobile/**
+      - src/lab/project.rs
+      - scripts/mobile.py
+      - scripts/test_mobile.py
+      - .github/workflows/mobile.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: ${{ matrix.target }} native build and virtual device
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: android, runner: ubuntu-24.04}
+          - {target: ios, runner: macos-26}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build the source runner
+        run: |
+          python3 -B -m unittest discover -s scripts -p test_mobile.py
+          cargo build --locked --no-default-features --bin ewiz
+      - name: Prepare Android build tools and an empty emulator
+        if: matrix.target == 'android'
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://services.gradle.org/distributions/gradle-8.9-bin.zip -o gradle.zip
+          echo 'd725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab  gradle.zip' | sha256sum -c
+          unzip -q gradle.zip
+          echo "$RUNNER_TEMP/gradle-8.9/bin" >> "$GITHUB_PATH"
+          image='system-images;android-35;google_apis;x86_64'
+          sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0' 'build-tools;34.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1' emulator "$image"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          sudo chown "$USER" /dev/kvm
+          echo no | avdmanager create avd -n Orbit -k "$image" --device pixel_6
+          "$ANDROID_HOME/emulator/emulator" -avd Orbit -port 5554 -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 300 bash -c 'until adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail -100 emulator.log; exit 1; }
+          echo "DEVICE=emulator-5554" >> "$GITHUB_ENV"
+      - name: Boot an empty iPhone simulator
+        if: matrix.target == 'ios'
+        run: |
+          xcodebuild -version
+          xcrun -sdk iphonesimulator metal --version || xcodebuild -downloadComponent MetalToolchain
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for r, devices in json.load(sys.stdin)["devices"].items() if ".iOS-" in r for d in devices if d["name"].startswith("iPhone") and d["state"] == "Shutdown"))')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+      - name: Run both builds and compare results
+        run: |
+          python3 -B scripts/mobile.py ${{ matrix.target }} mobile-results --ewiz "$PWD/target/debug/ewiz" --device "$DEVICE"
+      - name: Save project, binaries, screenshots and measurements
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: orbit-${{ matrix.target }}
+          path: mobile-results
+          if-no-files-found: warn

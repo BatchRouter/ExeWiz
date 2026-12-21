@@ -2,6 +2,8 @@
 
 Start with [Compiler qualification and language support](reports/Compiler%20qualification%20and%20language%20support.md) for what works today, which compilers to reuse and what to test next. The [83-case qualification catalog](reports/EWZ%20platform%20qualification.md) drives the lab. Read the [test results and reproduction steps](results/README.md) or inspect the [six-host network and frame measurements](results/README.md#network-checks-on-six-hosts).
 
+The [native mobile experiment](reports/Native%20mobile%20builds.md) uses one source package to build separate Android and iOS apps. It covers signing, installation limits and virtual-device tests.
+
 The [installer study](reports/Installer%20compatibility.md) covers 136 releases across 20 projects. Its [per-release matrix](results/installer-matrix.tsv) records package digests, extracted targets and Linux checks. It tracks the existing native payload and web formats separately from compiler tests.
 
 The [versioned installer index](results/versioned-installers.tsv) lists all 136 files. For each one, the [source inventory](results/installer-inputs.tsv) identifies the release assets used to build it. See [how to reproduce the collection and query it through McpWiz](reports/Installer%20compatibility.md#finding-a-specific-installer).

@@ -785,7 +785,25 @@ fn collect(
     Ok(())
 }
 
-fn open_regular(path: &Path) -> Result<File> {
+pub(crate) fn project_files(directory: &Path) -> Result<Vec<(String, PathBuf)>> {
+    let meta = fs::symlink_metadata(directory)?;
+    ensure!(
+        meta.is_dir() && !is_link(&meta),
+        "Expected an ordinary project directory"
+    );
+    let root = fs::canonicalize(directory)?;
+    let mut files = BTreeMap::new();
+    collect(&root, &root, &mut files, &mut Budget::new(), 0)?;
+    Ok(files
+        .into_keys()
+        .map(|name| {
+            let path = root.join(&name);
+            (name, path)
+        })
+        .collect())
+}
+
+pub(crate) fn open_regular(path: &Path) -> Result<File> {
     let metadata =
         fs::symlink_metadata(path).with_context(|| format!("Open {}", path.display()))?;
     ensure!(
@@ -869,7 +887,7 @@ pub fn portable_path(path: &str) -> Result<()> {
     Ok(())
 }
 
-fn validate_paths<'a>(paths: impl IntoIterator<Item = &'a str>) -> Result<()> {
+pub(crate) fn validate_paths<'a>(paths: impl IntoIterator<Item = &'a str>) -> Result<()> {
     let mut found = BTreeMap::<String, (&str, bool)>::new();
     for path in paths {
         portable_path(path)?;

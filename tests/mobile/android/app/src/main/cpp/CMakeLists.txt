@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(orbit LANGUAGES CXX)
+add_library(orbit SHARED app.cpp model.cpp graphics.cpp)
+target_compile_features(orbit PRIVATE cxx_std_17)
+target_compile_options(orbit PRIVATE -Wall -Wextra)
+target_link_options(orbit PRIVATE "-Wl,-z,max-page-size=16384")
+target_link_libraries(orbit PRIVATE android log GLESv3)

@@ -35,6 +35,7 @@ PAGES = {
     "ARCHITECTURE.md": ("format", "Format and runtime"),
     "research/README.md": ("library", "Research library"),
     "research/reports/Compiler qualification and language support.md": ("compiler-study", "Compiler qualification and language support"),
+    "research/reports/Native mobile builds.md": ("mobile-builds", "Native Android and iOS builds"),
     "research/reports/Installer compatibility.md": ("installer-study", "Installer compatibility across 136 releases"),
     "research/suite/goal.md": ("suite-goal", "Suite goal and release checklist"),
     "research/suite/audit.md": ("suite-audit", "Audit of all 20 Wiz projects"),
@@ -199,6 +200,7 @@ EXAMPLES = {
     "research/native/sum/offline.sh": ("sum-offline", "Offline compiler comparison"),
     "research/native/sum/linux-x64.json": ("sum-linux", "Sum executable and package digests"),
     "scripts/check_source_go.py": ("pnginfo-check", "PNG comparison"),
+    "src/lab/project.rs": ("project-lab", "Independent project packaging"),
     "src/lab/source.rs": ("go-dev", "Native source compiler adapters"),
     "research/native/probe.go": ("go-probe", "Native Go probe"),
     "research/native/fixture/main.go": ("go-source", "Go sample source"),
@@ -248,6 +250,10 @@ EXAMPLES = {
 
 
 # Index the pinned catalog. Never crawl a developer's untracked build folders.
+PAGES["tests/mobile/ios/README.md"] = ("ios-app", "Orbit Lab for iOS")
+PAGES["tests/mobile/android/README.md"] = ("android-app", "Orbit Lab for Android")
+EXAMPLES[".github/workflows/mobile.yml"] = ("mobile-workflow", "Native mobile comparison workflow")
+EXAMPLES["scripts/mobile.py"] = ("mobile-driver", "Android and iOS comparison driver")
 PAGES["sdk/README.md"] = ("sdk-index", "SDK language inventory")
 PAGES["tests/graphics/PROMPT.md"] = ("graphics-contract", "Independent graphics application specification")
 PAGES["tests/apps/README.md"] = ("test-projects", "Standalone test projects")

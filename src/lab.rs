@@ -12,6 +12,7 @@ use std::process::Command;
 use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 mod media;
+mod project;
 mod source;
 mod suite;
 #[cfg(feature = "desktop")]
@@ -36,6 +37,18 @@ enum Action {
         auto: bool,
         #[arg(long)]
         report: Option<PathBuf>,
+    },
+    /// Bundle an unchanged, clean source tree without injecting an SDK.
+    PackProject { directory: PathBuf, output: PathBuf },
+    /// Use a separate trusted build recipe. Runs source with your permissions, without a sandbox.
+    RunProject {
+        package: PathBuf,
+        #[arg(long)]
+        sha256: String,
+        #[arg(long)]
+        recipe: PathBuf,
+        #[arg(last = true)]
+        args: Vec<OsString>,
     },
     /// Package one trusted .rs, .c, .cpp, .cs or .go file for a local native compiler.
     PackSource { source: PathBuf, output: PathBuf },
@@ -208,6 +221,13 @@ impl Lab {
                 auto,
                 report,
             } => suite::run(App::compile(&package)?, headless, auto, report)?,
+            Action::PackProject { directory, output } => project::pack(&directory, &output)?,
+            Action::RunProject {
+                package,
+                sha256,
+                recipe,
+                args,
+            } => return project::run(&package, &sha256, &recipe, &args).map(Some),
             Action::PackSource { source, output } => source::pack(&source, &output, false)?,
             Action::PackGo { source, output } => source::pack(&source, &output, true)?,
             Action::CompileSource {
