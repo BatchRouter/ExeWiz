@@ -6,12 +6,15 @@ OUTPUT must be new. A successful comparison still needs release review.
 """
 import argparse
 from collections import Counter
+from hashlib import sha256
 import json
+import math
 from pathlib import Path
 from zipfile import ZipFile
 
 from orbit import ROOT, check_apk, check_catalog, check_trial, fingerprint, require
 from orbit_build_checks import digest, native_target, verify_archive
+from orbit_interaction import has_focus, record, value_image
 from qualify_orbit import IDS, pinned, unique
 
 HOSTS = ("linux-x64", "linux-arm64", "windows-x64", "windows-arm64", "android")
@@ -46,17 +49,97 @@ def inspect_side(folder, host, sources):
         require(read(folder / "native.json") == dict(name=file.name, sha256=digest(file), target=host),
                 "Recorded native executable identity changed")
         require("intervalsMs" in report, "Desktop trial is missing frame intervals")
+        require(abs(math.fsum(report["intervalsMs"]) - 1000 * report["elapsed"]) < .1,
+                "Raw frame times do not add up to elapsed time")
     statuses = check_catalog(folder / "catalog.json")
     return dict(binary_sha256=digest(file), environment=environment, frames=int(report["frames"]),
                 fps=float(report["fps"]), p95_ms=float(report["p95Ms"]),
                 renderer=report.get("renderer"), cases=statuses)
 
 
-def compare(folder, host, sources, pin):
+def inspect_input(folder, host, side, binary):
+    """Check independent event traces without changing any in-app case results."""
+    if host == "android":
+        pids = set()
+        for phase in ("controls", "reopen"):
+            path = folder / side
+            lines = (path / (phase + ".log")).read_text().splitlines()
+            pid = [line.split("=")[-1] for line in lines if line.startswith("INSTRUMENTATION_RESULT: pid=")]
+            steps = [line.split("=", 1)[1] for line in lines if line.startswith("INSTRUMENTATION_RESULT: steps=")]
+            require(len(pid) == 1 and pid[0].isdigit() and int(pid[0]) > 0 and int(pid[0]) not in pids,
+                    "Expected a new Android process")
+            pids.add(int(pid[0]))
+            require(f"INSTRUMENTATION_RESULT: orbit={phase} passed" in lines
+                    and lines[-1] == "INSTRUMENTATION_CODE: -1" and len(steps) == 1
+                    and steps[0].endswith("Tally   2 / 999 | closed")
+                    and (phase == "reopen" or "measuring | tap Add | Tally   2 / 999 | KEYCODE_T | cancelled" in steps[0]),
+                    "Android interaction evidence is incomplete")
+            check_image(path / (phase + ".png"))
+        return "Android emulator input, cancellation and reopen"
+
+    path = folder / (side + "-interaction")
+    trace = read(path / "interaction.json")
+    require(trace["status"] == "pass" and trace["binary_sha256"] == binary, "Wrong interaction build or result")
+    if host.startswith("windows"):
+        expected = [("click Add", 1), ("Enter on Add", 2), ("Tab, Space on Undo", 1),
+                    ("click Reset", 0), ("Right", 1), ("click Undo", 0), ("Right again", 1),
+                    ("R", 0), ("prepare reopen", 1), ("Right after reopen", 2), ("Left", 1)]
+        require(trace["physical_input"] is False
+                and [(s["action"], s["expected"]) for s in trace["steps"]] == expected
+                and all(s["actual_hex"] == record(s["expected"]).hex() for s in trace["steps"]),
+                "Missing Windows action or wrong saved tally")
+        return "Windows messages, focus and reopen"
+    steps = trace["steps"]
+    names = [s["name"] for s in steps]
+    require(names == ("initial tab-add enter-add click-add click-undo click-reset key-add key-undo "
+                      "second-add key-reset reverse-tab forward-tab prepare-reopen isolated-zero "
+                      "isolated-one isolated-two focus-restored reopened tab-again space-add during-run "
+                      "bad-save-start bad-save-change").split(), "Incomplete Linux input sequence")
+    pixels = {}
+    for step in steps:
+        name, count, focus = step["name"], step["expected_count"], step["focus"]
+        image = check_image(path / (name + ".png"))
+        require(image.size == (1120, 760) and (focus is None or has_focus(image, focus)),
+                f"Missing focus ring at {name}")
+        actual = sha256(value_image(image)).hexdigest()
+        require(step["tally_pixels_sha256"] == actual == pixels.setdefault(count, actual),
+                f"Tally image changed at {name}")
+        if name.startswith("isolated-"):
+            require(step["save_hex"] == record(1).hex(), "Second window changed the saved count")
+        elif name.startswith("bad-save-"):
+            require(step["save_hex"] == "0200018bc23deb", "Damaged save changed")
+        elif name not in ("initial", "tab-add"):
+            require(step["save_hex"] == record(count).hex(), f"Wrong saved tally at {name}")
+    require(set(pixels) == {0, 1, 2} and len(set(pixels.values())) == 3, "Missing distinct tallies")
+    for phase in ("cancelled", "in-progress"):
+        data = read(path / (phase + ".json"))
+        rows = data["cases"]
+        require([r["id"] for r in rows] == IDS and data["running"] is (phase == "in-progress"),
+                f"Invalid {phase} export")
+        states = {r["id"]: r["status"] for r in rows}
+        require("fail" not in states.values() and ("cancelled" in states.values()
+                if phase == "cancelled" else states["G04"] == "pending"), f"Unexpected {phase} status")
+    restarted = check_catalog(path / "restarted.json")
+    require(all(restarted[i] == "pass" for i in ("G01", "G02", "G03", "G04", "G06")), "Incomplete rerun")
+    return "Private X display, focus, saves, cancellation, export and restart"
+
+
+def check_image(path):
+    from PIL import Image
+    with Image.open(path) as image:
+        require(image.format == "PNG" and path.stat().st_size > 5000 and max(image.size) <= 4096,
+                f"Invalid interaction image in {path}")
+        return image.convert("RGB")
+
+
+def compare(folder, host, sources, pin, interactions=False):
     verify_archive(folder / "Orbit-cpp.ewz", sources, pin)
     sides = {side: inspect_side(folder / side, host, sources) for side in ("direct", "packaged")}
     normal, rebuilt = [side["cases"] for side in sides.values()]
     require(normal == rebuilt, f"{host} mismatches {[i for i in IDS if normal[i] != rebuilt[i]]}")
+    if interactions:
+        for name, result in sides.items():
+            result["input"] = inspect_input(folder, host, name, result["binary_sha256"])
     return sides
 
 
@@ -71,6 +154,10 @@ def summarize(results, pin):
         label = "Android emulator" if host == "android" else host
         values = [str(counts[k]) for k in ("pass", "blocked", "pending", "fail", "cancelled")]
         lines.append("| " + " | ".join([label, *values]) + " |")
+    lines += ["", "## External input checks", "",
+              "Each entry covers both builds. Physical device input still requires review.", ""]
+    for host, sides in results.items():
+        lines.append(f"- {host} — {sides['direct'].get('input', 'Not audited')}")
     lines += ["", "## Case outcomes", "", "| Case | " + " | ".join(results) + " |",
               "| --- |" + " --- |" * len(results)]
     for case in IDS:
@@ -83,10 +170,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("artifacts", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--interactions", action="store_true", help="Require external input evidence on all five hosts")
     args = parser.parse_args()
     sources = fingerprint(ROOT / "tests/orbit")
     pin = pinned()
-    results = {host: compare(args.artifacts / ("orbit-" + host), host, sources, pin) for host in HOSTS}
+    results = {host: compare(args.artifacts / ("orbit-" + host), host, sources, pin, args.interactions)
+               for host in HOSTS}
     args.output.mkdir(parents=True, exist_ok=False)
     (args.output / "hosts.json").write_text(json.dumps(dict(package_sha256=pin, hosts=results), indent=2) + "\n")
     (args.output / "hosts.md").write_text(summarize(results, pin), encoding="utf-8")

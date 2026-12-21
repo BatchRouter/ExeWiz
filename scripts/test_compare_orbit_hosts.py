@@ -27,3 +27,12 @@ class ComparisonTests(unittest.TestCase):
         self.assertIn("| N09 | pass | blocked |", report)
         for case in hosts.IDS:
             self.assertEqual(report.count("| " + case + " |"), 1)
+
+    def test_interaction_requires_matching_native_binary_and_complete_trace(self):
+        result = dict(status="pass", binary_sha256="actual", physical_input=False, steps=[])
+        with patch.object(hosts, "read", return_value=result):
+            with self.assertRaisesRegex(ValueError, "Wrong interaction build"):
+                hosts.inspect_input(hosts.ROOT, "linux-x64", "direct", "other")
+            for host, message in (("windows-x64", "Missing Windows"), ("linux-arm64", "Incomplete Linux")):
+                with self.assertRaisesRegex(ValueError, message):
+                    hosts.inspect_input(hosts.ROOT, host, "packaged", "actual")

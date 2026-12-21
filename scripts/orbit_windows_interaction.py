@@ -28,6 +28,7 @@ class Window:
         self.api.FindWindowExW.restype = wt.HWND
         self.api.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
         self.api.IsWindowVisible.argtypes = [wt.HWND]
+        self.api.GetClientRect.argtypes = [wt.HWND, ctypes.POINTER(wt.RECT)]
         self.api.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
         self.api.MapVirtualKeyW.argtypes = [wt.UINT, wt.UINT]
         self.api.MapVirtualKeyW.restype = wt.UINT
@@ -63,7 +64,14 @@ class Window:
         self.post(0x101, code, detail | 0xc0000000)
         time.sleep(.15)
 
-    def click(self, x, y):
+    def click_tally(self, index):
+        # The panel is anchored to the right. Small displays can clamp the initial size.
+        rect = wt.RECT()
+        require(self.owned(self.window) and self.api.GetClientRect(self.window, ctypes.byref(rect)),
+                "Cannot measure Orbit Lab client area")
+        x, y = rect.right - 329 + index * 115, 174
+        require(0 < x < rect.right and y < rect.bottom, "Tally button outside client area")
+        print(f"Client {rect.right} x {rect.bottom}, button {index} at {x},{y}", flush=True)
         point = x | (y << 16)
         self.post(0x200, 0, point)
         self.post(0x201, 1, point)
@@ -104,18 +112,18 @@ def run(binary, out, work, trace):
                 win.key(ord('E'))
                 until(lambda: set(folder.glob("results-*.json")) - prior, "No export from window", 15)
                 if label == "controls":
-                    win.click(791, 174)
+                    win.click_tally(0)
                     check("click Add", 1)
                     win.key(0x0d)
                     check("Enter on Add", 2)
                     win.key(0x09)
                     win.key(0x20)
                     check("Tab, Space on Undo", 1)
-                    win.click(1021, 174)
+                    win.click_tally(2)
                     check("click Reset", 0)
                     win.key(0x27)
                     check("Right", 1)
-                    win.click(906, 174)
+                    win.click_tally(1)
                     check("click Undo", 0)
                     win.key(0x27)
                     check("Right again", 1)

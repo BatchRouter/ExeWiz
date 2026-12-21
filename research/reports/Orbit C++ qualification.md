@@ -56,6 +56,12 @@ A separate software-rendered trial used the same executable with reversed normal
 
 The external P05 check verified binary input, exact output, EOF, invalid records, error messages, interrupt handling and refusal to write binary data to a terminal on Linux. The in-app P05 row stays pending because a process cannot independently observe its own caller. Keep the two records separate. The [hosted job](https://github.com/BatchRouter/ExeWiz/actions/runs/50908805408) uses the same package digest.
 
+### Uncapped desktop rendering
+
+Revision `74eee4b29a` used source EWZ `8b83b4b89fe8dfa48bd1f22160b2e1255e62272e7d36a2e82c3c1bdeed968499`. On Linux x64 the two clean builds produced identical ELF executables. The six-second smoke trials on the Intel HD 620 measured 3,058 frames at 509.45 FPS for the ordinary build and 3,097 at 516.15 FPS for the EWZ build. A separate interactive launch reached 263.77 FPS while an older preview was open. Load varied between runs. These samples establish that the 60 FPS timer was removed. They cannot establish a speed advantage for either build.
+
+The [hosted comparison](https://github.com/BatchRouter/ExeWiz/actions/runs/50914047693) uses software rendering. Keep its timings separate from the local Intel measurements. The local archive under `tests/build/C++/runs/74eee4b29a/` contains the frame intervals, the independent calculation in `frame-study.py` and the private-display input traces. The failed mid-cycle export is under `runs/6f9827dc26/early-export/`.
+
 ## Definition of a full pass
 
 - [ ] Keep one reviewed source revision and one source EWZ per language. Freeze the runner revision, compiler and SDK versions, flags, dependency hashes, fixtures, random seeds, tolerances and performance budgets before measuring. A changed input starts a new candidate.
@@ -117,8 +123,16 @@ To compare a hosted run, use a checkout with the same project sources and packag
 
 ```sh
 gh run download "$RUN_ID" --dir "tests/build/C++/downloads/$RUN_ID"
-python3 -B scripts/compare_orbit_hosts.py "tests/build/C++/downloads/$RUN_ID" "tests/build/C++/comparisons/$RUN_ID"
+python3 -B scripts/compare_orbit_hosts.py --interactions "tests/build/C++/downloads/$RUN_ID" "tests/build/C++/comparisons/$RUN_ID"
 ```
+
+Use `--interactions` for current candidates with Python Pillow installed. The audit decodes the captured images and checks the Linux focus rings and tally pixels. Omit it to inspect older runs that lack input traces. Their input column will read “Not audited”. Keep these checks separate from physical input and accessibility review.
+
+- On Linux, the [window test](../../scripts/orbit_interaction.py) uses a private X display and profile. It checks the visible tally and keyboard focus, reopens the app, tests a second window and preserves a damaged save. Cancel a run, start another and export twice. During the six-second trial, `running` must be true and G04 must still be pending. At completion, `running` must be false. A previous build incorrectly reported completion as soon as the background work ended.
+- On hosted Windows, the [input test](../../scripts/orbit_windows_interaction.py) sends messages to the window owned by the test process. Compare the saved tally bytes after each action and after reopening the application.
+- On Android, the comparison driver installs a separate test APK on an empty emulator. Check the input trace and screenshots, the two distinct process IDs and the restored tally of two. Keep the emulator results separate from ARM64 phone runs.
+
+Desktop builds request uncapped rendering. To reproduce the frame measurement, run `orbit --check --report smoke.json` with a fresh output path. Divide the number of frame intervals by elapsed seconds and check the recorded median and 95th percentile. Retain the renderer, window size and other GPU load. These measurements describe the application loop. Measuring scanout requires separate display evidence.
 
 Open `hosts.md` for the table or `hosts.json` for the per-build machine data, artifact hashes and case statuses. The comparison rejects missing or reordered cases, incorrect executable types and results that differ by case even if their totals match. For desktop replay use `orbit --watch` to leave the result visible or `orbit --suite full --report catalog.json --evidence graphics` for unattended collection. In a separate copy, change `normalize(normal)` to `-normalize(normal)` in `assets/orbit.fs`. Check that G02 and G07 fail, then rerun the original copy. Preserve the two screenshots, both shaders and the binary hashes.
 

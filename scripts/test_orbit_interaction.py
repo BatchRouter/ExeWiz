@@ -23,6 +23,20 @@ class InteractionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "closed"):
                 window.post(0x100, 0x20, 1)
 
+    def test_windows_tally_tracks_clamped_client_width(self):
+        window = Window.__new__(Window)
+        window.window = 123
+        for width, centres in [(1120, (791, 906, 1021)), (1024, (695, 810, 925))]:
+            def size(handle, rect):
+                rect._obj.right, rect._obj.bottom = width, 720
+                return True
+            with patch.object(window, "api", create=True) as api, patch.object(window, "owned", return_value=True), \
+                 patch.object(window, "post") as post, patch("orbit_windows_interaction.time.sleep"):
+                api.GetClientRect.side_effect = size
+                for index, centre in enumerate(centres):
+                    window.click_tally(index)
+                    self.assertEqual(post.call_args_list[-2].args, (0x201, 1, centre | (174 << 16)))
+
     def test_android_needs_two_processes_and_removes_test_package(self):
         for other, marker, screenshot, valid in (
             (202, "passed", True, True), (101, "passed", True, False),
