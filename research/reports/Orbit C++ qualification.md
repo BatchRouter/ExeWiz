@@ -35,6 +35,27 @@ Two earlier Android emulator runs, [50901909326](https://github.com/BatchRouter/
 
 Use `tests/build/C++/runs/3ed9b46e0a/` in the local archive. Each hosted target has `direct/` and `packaged/` reports, plus `comparison.md`. The Intel trials are in `linux-x64-intel/`. The build controls, process controls and app reports stay separate. A hosted comparison or a local check contributes observations to the review below. Neither grants a release pass.
 
+### Storage, transport and GPU checks
+
+The [next comparison](https://github.com/BatchRouter/ExeWiz/actions/runs/50907678905) used revision `ef128b09beba6b0791d08e16ed44cd891be8b1ae` and digest `5731d330289da68f12b94277d1d17f776370cc0fb45e672906eb5f9d6f3dc8a6`. There were no failed or cancelled rows. The counts below match for both builds in each environment.
+
+| Environment | Passed | Blocked | Pending | What accounts for the difference |
+| --- | ---: | ---: | ---: | --- |
+| Local Linux x64, Intel HD 620 | 33 | 10 | 40 | G07 matched all 18,432 pixels. Disabling clipping changed 2,304 pixels. |
+| Hosted Linux x64 and ARM64, each | 32 | 11 | 40 | The software renderer left physical GPU confirmation open. |
+| Hosted Windows x64 and ARM64, each | 30 | 13 | 40 | N09 also lacked compression support and N10 lacked Windows IPC coverage. |
+| Android x86-64 emulator | 30 | 9 | 44 | The four new desktop graphics checks had no Android implementation. |
+
+A partial result can include useful measurements. For example, the C++ HTTP client rejected bad input from a controlled peer. The separate Python TLS fixture checked both valid and invalid certificates, but N07 stays blocked until the C++ client itself proves its trust decisions. Use [the transport controls](../../scripts/orbit_transport.py) with the built `orbit_transport_test` executable to reproduce the peer tests.
+
+### Visible replay and failure detection
+
+Revision `a8225f627eb18b5dea18ddef733c5f15b4259470` added `--watch`. It runs the catalog, selects the first failed case or the GPU result and leaves the application open. The 77-file source package has SHA-256 `8dd7fcb73774d4fd364ba5af13d215ad4be000548a912e140d87971d5363080e`. Both Linux x64 builds produced executable SHA-256 `7b547eee061ae7593bc361f5566e748edf285618f21aa330da4bc63186426afa`. They reported 33 passes, 10 blocked and 40 pending on the Intel GPU. The ordinary and packaged full runs measured 59.56 and 59.83 frames per second respectively.
+
+A separate software-rendered trial used the same executable with reversed normals in the fragment shader. G02 and G07 failed. Watch mode highlighted G02 and exported the failing results. Restoring the original shader restored the correct silhouette and lighting checks. Only the physical GPU trial could pass G07.
+
+The external P05 check verified binary input, exact output, EOF, invalid records, error messages, interrupt handling and refusal to write binary data to a terminal on Linux. The in-app P05 row stays pending because a process cannot independently observe its own caller. Keep the two records separate. The [hosted job](https://github.com/BatchRouter/ExeWiz/actions/runs/50908805408) uses the same package digest.
+
 ## Definition of a full pass
 
 - [ ] Keep one reviewed source revision and one source EWZ per language. Freeze the runner revision, compiler and SDK versions, flags, dependency hashes, fixtures, random seeds, tolerances and performance budgets before measuring. A changed input starts a new candidate.
@@ -91,6 +112,15 @@ Use all applicable P0 subtests in those studies. Include P1 coverage for feature
 The [comparison driver](../../scripts/orbit.py) builds the app directly, then packages and rebuilds it. Use [the build instructions](Native%20mobile%20builds.md#reproduce-the-comparison) and the [Mac handoff](Native%20mobile%20builds.md#run-the-apple-checks-later). Put the app, source copy and results under `tests/build/C++/`. Preserve one directory per candidate and attempt, including failures.
 
 Record the OS version, CPU, binary identity, selected slice, toolchain, dependencies, driver, hardware or virtual status, power profile, build flags, case ID and owner. Keep direct and packaged artifacts separate. Store raw frame intervals in time order, reference images, input traces and measurements. Recompute percentiles and slow-frame counts outside the app. Measure verification, compile, cached launch, first usable frame, input latency, peak memory, disk, handles and sustained behavior separately. Alternate the order of comparable trials and retain outliers with reasons. A six-second software run cannot support a fastest claim.
+
+To compare a hosted run, use a checkout with the same project sources and package digest. Obtain the five non-Apple artifacts and use [the host comparison script](../../scripts/compare_orbit_hosts.py) with two new output directories. It reads binaries and reports without launching downloaded programs.
+
+```sh
+gh run download "$RUN_ID" --dir "tests/build/C++/downloads/$RUN_ID"
+python3 -B scripts/compare_orbit_hosts.py "tests/build/C++/downloads/$RUN_ID" "tests/build/C++/comparisons/$RUN_ID"
+```
+
+Open `hosts.md` for the table or `hosts.json` for the per-build machine data, artifact hashes and case statuses. The comparison rejects missing or reordered cases, incorrect executable types and results that differ by case even if their totals match. For desktop replay use `orbit --watch` to leave the result visible or `orbit --suite full --report catalog.json --evidence graphics` for unattended collection. In a separate copy, change `normalize(normal)` to `-normalize(normal)` in `assets/orbit.fs`. Check that G02 and G07 fail, then rerun the original copy. Preserve the two screenshots, both shaders and the binary hashes.
 
 Run the evidence audit after each candidate. The [audit script](../../scripts/qualify_orbit.py) validates coverage, target identity, comparison records and file digests. It cannot determine whether a screenshot looks right, a report is truthful or a permission was granted. Review those artifacts before signing off.
 
