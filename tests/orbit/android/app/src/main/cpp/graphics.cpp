@@ -1,5 +1,6 @@
 #include "graphics.hpp"
 #include <algorithm>
+#include <android/log.h>
 #include <memory>
 #include <stdexcept>
 
@@ -30,8 +31,8 @@ static GLuint compile(GLenum type, const std::string &text) {
     return shader;
 }
 
-static GLuint program(AAssetManager *assets, const char *fragment) {
-    const auto vertex = compile(GL_VERTEX_SHADER, readAsset(assets, "screen.vert"));
+static GLuint program(AAssetManager *assets, const char *vertexFile, const char *fragment) {
+    const auto vertex = compile(GL_VERTEX_SHADER, readAsset(assets, vertexFile));
     const auto pixel = compile(GL_FRAGMENT_SHADER, readAsset(assets, fragment));
     const auto id = glCreateProgram();
     glAttachShader(id, vertex);
@@ -52,8 +53,8 @@ static GLuint program(AAssetManager *assets, const char *fragment) {
 
 void Scene::load(AAssetManager *assets, GLuint textureId) {
     texture = textureId;
-    shape = program(assets, "shape.frag");
-    planet = program(assets, "planet.frag");
+    shape = program(assets, "shape.vert", "shape.frag");
+    planet = program(assets, "screen.vert", "planet.frag");
     motion = glGetUniformLocation(shape, "motion");
     const auto sampler = glGetUniformLocation(planet, "planet");
     if (motion < 0 || sampler < 0 || !glIsTexture(texture))
@@ -85,11 +86,13 @@ void Scene::draw(int width, int height, Motion pose, Trial &trial, double now) c
                               : Region{0, 0, width, height-side-4};
     if (side < 2 || track.w < 2 || track.h < 2) return;
     glClearColor(0.086f, 0.13f, 0.21f, 1);
-    glClear(GL_COLOR_BUFFER_BIT);
+    glEnable(GL_DEPTH_TEST);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glViewport(cube.x, cube.y, side, side);
     glUseProgram(shape);
     glUniform2f(motion, pose.angle, pose.morph);
-    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glDrawArrays(GL_TRIANGLES, 0, 6 * 32 * 32 * 6);
+    glDisable(GL_DEPTH_TEST);
 
     glEnable(GL_SCISSOR_TEST);
     glScissor(track.x, track.y, track.w, track.h);
@@ -106,7 +109,14 @@ void Scene::draw(int width, int height, Motion pose, Trial &trial, double now) c
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glDisable(GL_BLEND);
-    if (trial.needsSample(now)) trial.samples.push_back({sample(cube), sample(track)});
+    if (trial.needsSample(now)) {
+        const auto shapePixels = sample(cube), imagePixels = sample(track);
+        trial.samples.push_back({shapePixels, imagePixels});
+        __android_log_print(ANDROID_LOG_INFO, "OrbitLab",
+            "ORBIT_SAMPLE t=%.3f size=%dx%d shape=%llu image=%llu",
+            now - trial.start, width, height,
+            static_cast<unsigned long long>(shapePixels), static_cast<unsigned long long>(imagePixels));
+    }
     if (glGetError() != GL_NO_ERROR) throw std::runtime_error("OpenGL ES draw or readback failed");
 }
 }

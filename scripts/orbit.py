@@ -114,12 +114,14 @@ def android_test(apk, device, out):
             return next((line for line in logs.splitlines()
                          if line.startswith("ORBIT_LAB_RESULT ")), None)
 
-        result = wait_for(read)
+        try:
+            result = wait_for(read)
+        finally:
+            (out / "screen.png").write_bytes(sp.check_output([*adb, "exec-out", "screencap", "-p"]))
         report = dict(pair.split("=", 1) for pair in result.split() if "=" in pair)
         require(report.get("status") == "PASS" and int(report["frames"]) > 1
                 and int(report["passed"]) == 4 and float(report["elapsed"]) >= 6, result)
         report["checks"] = {k: report.pop(k) == "1" for k in ("model", "timing", "shape", "image")}
-        (out / "screen.png").write_bytes(sp.check_output([*adb, "exec-out", "screencap", "-p"]))
         return report
     finally:
         sp.run([*adb, "uninstall", ANDROID], check=True)
