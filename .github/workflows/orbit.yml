@@ -95,9 +95,26 @@ jobs:
           tools=$(find "$ANDROID_HOME/cmdline-tools" -type f -name avdmanager -print | sort -V | tail -1)
           image='system-images;android-35;google_apis;x86_64'
           sudo chown "$USER" /dev/kvm
-          echo no | "$tools" create avd -n Orbit -k "$image" --device pixel_6
-          "$ANDROID_HOME/emulator/emulator" -avd Orbit -port 5554 -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 300 bash -c 'until adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail -100 emulator.log; exit 1; }
+          export ANDROID_USER_HOME="$RUNNER_TEMP/avd-home"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$tools" create avd --force --name Orbit --package "$image" --device pixel_6 --path "$ANDROID_AVD_HOME/Orbit.avd"
+          test -s "$ANDROID_AVD_HOME/Orbit.avd/config.ini"
+          # Some command line tools place the index in a different preferences directory.
+          if [ ! -s "$ANDROID_AVD_HOME/Orbit.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/Orbit.avd" > "$ANDROID_AVD_HOME/Orbit.ini"
+          fi
+          emulator="$ANDROID_HOME/emulator/emulator"
+          "$emulator" -list-avds | grep -Fx Orbit
+          adb start-server
+          "$emulator" -avd Orbit -port 5554 -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader > emulator.log 2>&1 &
+          pid=$!
+          for _ in {1..100}; do
+            if ! kill -0 "$pid"; then tail -100 emulator.log; exit 1; fi
+            if adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            sleep 3
+          done
+          adb -s emulator-5554 shell getprop sys.boot_completed | grep -q 1 || { tail -100 emulator.log; exit 1; }
           echo "DEVICE=emulator-5554" >> "$GITHUB_ENV"
       - name: Collect native Android builds if the emulator could not boot
         if: failure() && steps.android_boot.outcome == 'failure'
