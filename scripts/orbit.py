@@ -1,0 +1,264 @@
+"""Build reviewed Orbit Lab sources using the ordinary toolchain for each target.
+
+This driver lives outside both applications. Its optional test mode targets only
+disposable virtual devices. No application signing credentials are needed.
+"""
+import argparse
+from hashlib import sha256
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import struct
+import subprocess as sp
+import sys
+import tempfile
+import time
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "tests/orbit"
+ANDROID = "org.orbitlab.android"
+IOS = "org.orbitlab.ios"
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def output(*args):
+    return sp.check_output(args, text=True).strip()
+
+
+def fingerprint(root):
+    return {p.relative_to(root).as_posix(): sha256(p.read_bytes()).hexdigest()
+            for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def check_apk(path):
+    """Check actual ELF machine headers in both slices, independently of their names."""
+    with ZipFile(path) as apk:
+        for abi, machine in (("arm64-v8a", 183), ("x86_64", 62)):
+            libs = [n for n in apk.namelist() if n.startswith(f"lib/{abi}/")
+                    and n.endswith(".so") and not n.endswith("/libc++_shared.so")]
+            require(libs, f"No application library for {abi}")
+            for name in libs:
+                with apk.open(name) as f:
+                    header = f.read(20)
+                require(len(header) == 20 and header[:6] == b"\x7fELF\x02\x01"
+                        and struct.unpack_from("<HH", header, 16) == (3, machine),
+                        f"Expected a 64-bit {abi} shared object in {name}")
+
+
+def check_report(report):
+    for key in ("fps", "medianMs", "p95Ms"):
+        value = float(report[key])
+        require(math.isfinite(value) and value > 0, f"Bad measurement for {key}")
+    require(float(report["p95Ms"]) >= float(report["medianMs"]), "Invalid frame percentiles")
+    require(int(report["passed"]) > 0 and int(report["failed"]) == 0
+            and int(report["untested"]) >= 0, "In-app checks failed")
+
+
+def check_trial(report):
+    check_report(report)
+    for k in ("passed", "failed", "untested", "frames"):
+        require(str(report[k]).isdigit(), f"Invalid {k}")
+    require(int(report["passed"]) == 4 and int(report["untested"]) == 0
+            and int(report["frames"]) > 1, "Incomplete C++ trial")
+    elapsed = float(report.get("elapsed", report.get("seconds", 0)))
+    require(math.isfinite(elapsed) and elapsed >= 6, "Trial shorter than a full cycle")
+    require(abs(float(report["fps"]) - int(report["frames"]) / elapsed) < 0.1,
+            "Frame count and rate disagree")
+    names = ("model", "timing", "shape", "image")
+    require(set(report["checks"]) == set(names) and all(report["checks"][k] is True for k in names),
+            "Missing per-case results")
+    if "intervalsMs" in report:
+        samples = sorted(report["intervalsMs"])
+        require(len(samples) == int(report["frames"])
+                and all(math.isfinite(x) and x > 0 for x in samples), "Invalid frame intervals")
+        for key, index in (("medianMs", (len(samples) - 1) // 2),
+                           ("p95Ms", (95 * len(samples) - 1) // 100)):
+            require(abs(float(report[key]) - samples[index]) < 0.1, f"Bad percentile {key}")
+
+
+def wait_for(read, seconds=100):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        result = read()
+        if result:
+            return result
+        time.sleep(1)
+    raise TimeoutError("App did not report a result")
+
+
+def android_test(apk, device, out):
+    adb = ["adb", "-s", device]
+    require(device.startswith("emulator-") and
+            output(*adb, "shell", "getprop", "ro.kernel.qemu") == "1",
+            "Use a fresh Android emulator")
+    require(not output(*adb, "shell", "pm", "list", "packages", ANDROID),
+            "Use an empty emulator without Orbit Lab")
+    sp.run([*adb, "install", str(apk)], check=True)
+    try:
+        # Start a new log stream for this process only. Do not clear system logs.
+        sp.run([*adb, "shell", "am", "start", "-S", "-W", "-n", ANDROID + "/.MainActivity",
+                "--ez", "selfTest", "true"], check=True)
+        pid = output(*adb, "shell", "pidof", ANDROID)
+        require(pid.isdigit(), "App did not start")
+
+        def read():
+            logs = output(*adb, "logcat", "-d", "--pid=" + pid, "-v", "raw", "OrbitLab:I", "*:S")
+            (out / "app.log").write_text(logs + "\n")
+            return next((line for line in logs.splitlines()
+                         if line.startswith("ORBIT_LAB_RESULT ")), None)
+
+        result = wait_for(read)
+        report = dict(pair.split("=", 1) for pair in result.split() if "=" in pair)
+        require(report.get("status") == "PASS" and int(report["frames"]) > 1
+                and int(report["passed"]) == 4 and float(report["elapsed"]) >= 6, result)
+        report["checks"] = {k: report.pop(k) == "1" for k in ("model", "timing", "shape", "image")}
+        (out / "screen.png").write_bytes(sp.check_output([*adb, "exec-out", "screencap", "-p"]))
+        return report
+    finally:
+        sp.run([*adb, "uninstall", ANDROID], check=True)
+
+
+def ios_test(app, device, out):
+    sim = ["xcrun", "simctl"]
+    require(sp.run([*sim, "get_app_container", device, IOS], capture_output=True).returncode,
+            "Use an empty simulator without Orbit Lab")
+    sp.run([*sim, "install", device, str(app)], check=True)
+    try:
+        sp.run([*sim, "launch", device, IOS, "--self-test"], check=True)
+        container = Path(output(*sim, "get_app_container", device, IOS, "data"))
+        path = container / "Documents/orbit-results.json"
+        report = wait_for(lambda: json.loads(path.read_text()) if path.is_file() else None)
+        require(report["execution"] == "iOS Simulator", "Unexpected iOS runtime")
+        time.sleep(1)
+        sp.run([*sim, "io", device, "screenshot", str(out / "screen.png")], check=True)
+        return report
+    finally:
+        sp.run([*sim, "uninstall", device, IOS], check=True)
+
+
+def desktop_test(project, out):
+    build = project.parent / "build"
+    sp.run(["cmake", "-S", project, "-B", build, "-DCMAKE_BUILD_TYPE=Release"], check=True)
+    sp.run(["cmake", "--build", build, "--config", "Release", "--parallel", "3"], check=True)
+    sp.run(["ctest", "--test-dir", build, "-C", "Release", "--output-on-failure"], check=True)
+    executable = "orbit.exe" if os.name == "nt" else "orbit"
+    app = out / "app"
+    app.mkdir()
+    shutil.copy2(build / executable, app / executable)
+    shutil.copytree(build / "assets", app / "assets")
+    # Hosted Windows runners need a temporary software driver. Keep it out of the app.
+    with tempfile.TemporaryDirectory(prefix="Launch Orbit ") as folder:
+        relocated = Path(folder) / "app"
+        shutil.copytree(app, relocated)
+        if os.name == "nt" and os.environ.get("ORBIT_TEST_MESA"):
+            shutil.copyfile(os.environ["ORBIT_TEST_MESA"], relocated / "opengl32.dll")
+        sp.run([relocated / executable, "--check", "--report", out / "report.json"],
+               cwd=folder, stdin=sp.DEVNULL, check=True, timeout=120)
+    report = json.loads((out / "report.json").read_text())
+    require(report["status"] == "PASS", "Desktop trial failed")
+    return report
+
+
+def build(root, target, out, device):
+    out.mkdir(parents=True, exist_ok=False)
+    (out / "sources.json").write_text(json.dumps(fingerprint(root), indent=2) + "\n")
+    project = root / target
+    if target == "desktop":
+        report = desktop_test(project, out)
+    elif target == "android":
+        sp.run(["gradle", "--no-daemon", ":app:assembleDebug"], cwd=project, check=True)
+        apk = out / "OrbitLab-debug.apk"
+        shutil.copyfile(project / "app/build/outputs/apk/debug/app-debug.apk", apk)
+        check_apk(apk)
+        sp.run(["apksigner", "verify", "--verbose", "--print-certs", str(apk)], check=True)
+        if device:
+            report = android_test(apk, device, out)
+    else:
+        for sdk, name in (("iphoneos", "iOS"), ("iphonesimulator", "iOS Simulator")):
+            if sdk == "iphonesimulator" and not device:
+                continue
+            with tempfile.TemporaryDirectory() as derived:
+                sp.run(["xcodebuild", "-project", "OrbitLab.xcodeproj", "-scheme", "OrbitLab",
+                        "-configuration", "Debug", "-sdk", sdk, "-destination",
+                        "generic/platform=" + name, "-derivedDataPath", derived,
+                        "CODE_SIGNING_ALLOWED=NO", "build"], cwd=project, check=True)
+                app = Path(derived) / "Build/Products" / ("Debug-" + sdk) / "OrbitLab.app"
+                binary = app / "OrbitLab"
+                sp.run(["xcrun", "lipo", binary, "-verify_arch", "arm64"], check=True)
+                info = output("xcrun", "vtool", "-arch", "arm64", "-show-build", binary)
+                (out / (sdk + ".txt")).write_text(info + "\n")
+                platform = "IOS" if sdk == "iphoneos" else "IOSSIMULATOR"
+                require(any(s.split() == ["platform", platform] for s in info.splitlines()),
+                        f"Unexpected Mach-O platform for {sdk}")
+                if sdk == "iphoneos":
+                    shutil.copytree(app, out / "OrbitLab-unsigned.app")
+                else:
+                    report = ios_test(app, device, out)
+    if device or target == "desktop":
+        (out / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+        check_trial(report)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("target", choices=["desktop", "android", "ios"])
+    parser.add_argument("out", type=Path, help="New output directory")
+    parser.add_argument("--ewiz", default="ewiz")
+    parser.add_argument("--device", help="Run on an empty test emulator or simulator")
+    parser.add_argument("--package", type=Path, help="Build a reviewed package instead of comparing")
+    parser.add_argument("--sha256", help="Expected digest from a trusted source")
+    parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    out = args.out.resolve()
+    if args.device and args.target == "desktop":
+        parser.error("--device is for Android and iOS only")
+    if args.worker:
+        build(Path.cwd(), args.target, out, args.device)
+        return
+    if bool(args.package) != bool(args.sha256):
+        parser.error("--package and --sha256 must be used together")
+    require(not out.is_relative_to(SOURCE), "Keep output outside the application sources")
+    out.mkdir(parents=True, exist_ok=False)
+    with tempfile.TemporaryDirectory(prefix="Orbit baseline ") as tmp:
+        if args.package:
+            package, digest = args.package.resolve(), args.sha256
+        else:
+            # A normal build in an unrelated directory must succeed before packing.
+            before = fingerprint(SOURCE)
+            clean = Path(tmp) / "normal source"
+            shutil.copytree(SOURCE, clean, symlinks=True)
+            require(not any(p.is_symlink() for p in clean.rglob("*")), "Unexpected source link")
+            build(clean, args.target, out / "direct", args.device)
+            package = out / "Orbit-cpp.ewz"
+            sp.run([args.ewiz, "lab", "pack-project", SOURCE, package], check=True)
+            digest = sha256(package.read_bytes()).hexdigest()
+        worker = [sys.executable, str(Path(__file__).resolve()), args.target,
+                  str(out / "packaged"), "--worker"]
+        if args.device:
+            worker.extend(["--device", args.device])
+        recipe = Path(tmp) / "build.json"
+        recipe.write_text(json.dumps({"build": [], "run": worker}))
+        sp.run([args.ewiz, "lab", "run-project", package, "--sha256", digest,
+                "--recipe", recipe], check=True)
+        if not args.package:
+            for variant in ("direct", "packaged"):
+                require(json.loads((out / variant / "sources.json").read_text()) == before,
+                        "Source inventory changed")
+            require(fingerprint(SOURCE) == before, "Build modified the original projects")
+            if args.device or args.target == "desktop":
+                a, b = [json.loads((out / v / "report.json").read_text())
+                        for v in ("direct", "packaged")]
+                for k in ("passed", "failed", "untested"):
+                    require(a[k] == b[k], f"Results differ for {k}")
+        (out / "sha256.txt").write_text(f"{digest}  {package.name}\n")
+
+
+if __name__ == "__main__":
+    main()

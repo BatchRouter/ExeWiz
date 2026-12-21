@@ -2,7 +2,7 @@
 
 Start with [Compiler qualification and language support](reports/Compiler%20qualification%20and%20language%20support.md) for what works today, which compilers to reuse and what to test next. The [83-case qualification catalog](reports/EWZ%20platform%20qualification.md) drives the lab. Read the [test results and reproduction steps](results/README.md) or inspect the [six-host network and frame measurements](results/README.md#network-checks-on-six-hosts).
 
-The [native mobile experiment](reports/Native%20mobile%20builds.md) uses one source package to build separate Android and iOS apps. It covers signing, installation limits and virtual-device tests.
+The [C++ experiment](reports/Native%20mobile%20builds.md) builds [Orbit Lab](../tests/orbit/README.md) from the same source package on Linux, Windows, macOS, Android and iOS. The guide separates build checks, virtual-device tests and physical installation.
 
 The [installer study](reports/Installer%20compatibility.md) covers 136 releases across 20 projects. Its [per-release matrix](results/installer-matrix.tsv) records package digests, extracted targets and Linux checks. It tracks the existing native payload and web formats separately from compiler tests.
 

@@ -1,0 +1,142 @@
+name: Orbit C++ native comparison
+
+on:
+  pull_request:
+    paths:
+      - tests/orbit/**
+      - tests/orbit.sha256
+      - .gitattributes
+      - src/lab/project.rs
+      - scripts/orbit.py
+      - scripts/test_orbit.py
+      - .github/workflows/orbit.yml
+  workflow_dispatch:
+    inputs:
+      apple:
+        description: Run macOS and iOS instead of Linux, Windows and Android
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orbit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: ${{ matrix.host }} native C++
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.apple && '[{"host":"macos-arm64","target":"desktop","runner":"macos-26"},{"host":"macos-x64","target":"desktop","runner":"macos-26-intel"},{"host":"ios","target":"ios","runner":"macos-26"}]' || '[{"host":"linux-x64","target":"desktop","runner":"ubuntu-24.04"},{"host":"linux-arm64","target":"desktop","runner":"ubuntu-24.04-arm"},{"host":"windows-x64","target":"desktop","runner":"windows-latest"},{"host":"windows-arm64","target":"desktop","runner":"windows-11-arm"},{"host":"android","target":"android","runner":"ubuntu-24.04"}]') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build the source runner
+        shell: bash
+        run: |
+          python_cmd=python3
+          if [ "$RUNNER_OS" = Windows ]; then python_cmd=python; fi
+          "$python_cmd" -B -m unittest discover -s scripts -p test_orbit.py
+          cargo build --locked --no-default-features --bin ewiz
+      - name: Install Linux graphics development libraries
+        if: runner.os == 'Linux' && matrix.target == 'desktop'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev libgl1-mesa-dri xvfb xauth
+      - name: Prepare software OpenGL for this Windows test only
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
+          $hashes = @{
+            arm64 = 'b71d3817287eb3ef0f4306b777f68a11e3674e9c1e869e5c83717b60adc15576'
+            x64 = '904093888e5ddd8a07388929341a75499f45ff6c5c2927fe2ad071a6ad004de8'
+          }
+          $archive = Join-Path $env:RUNNER_TEMP 'llvmpipe.7z'
+          curl.exe -fsSL --retry 3 --max-time 300 -o $archive "https://github.com/mmozeiko/build-mesa/releases/download/26.3.2/mesa-llvmpipe-$arch-26.3.2.7z"
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $hashes[$arch]) { throw 'Incorrect Mesa archive' }
+          7z e $archive opengl32.dll "-o$env:RUNNER_TEMP" -y
+          "ORBIT_TEST_MESA=$env:RUNNER_TEMP/opengl32.dll" >> $env:GITHUB_ENV
+      - name: Prepare Android build tools and an empty emulator
+        if: matrix.target == 'android'
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          tools=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print | sort -V | tail -1)
+          test -x "$tools"
+          tool_dir=$(dirname "$tools")
+          export PATH="$tool_dir:$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://services.gradle.org/distributions/gradle-8.9-bin.zip -o gradle.zip
+          echo 'd725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab  gradle.zip' | sha256sum -c
+          unzip -q gradle.zip
+          echo "$RUNNER_TEMP/gradle-8.9/bin" >> "$GITHUB_PATH"
+          image='system-images;android-35;google_apis;x86_64'
+          sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0' 'build-tools;34.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1' emulator "$image"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+      - name: Boot the Android emulator
+        id: android_boot
+        if: matrix.target == 'android'
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          tools=$(find "$ANDROID_HOME/cmdline-tools" -type f -name avdmanager -print | sort -V | tail -1)
+          image='system-images;android-35;google_apis;x86_64'
+          sudo chown "$USER" /dev/kvm
+          echo no | "$tools" create avd -n Orbit -k "$image" --device pixel_6
+          "$ANDROID_HOME/emulator/emulator" -avd Orbit -port 5554 -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 300 bash -c 'until adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail -100 emulator.log; exit 1; }
+          echo "DEVICE=emulator-5554" >> "$GITHUB_ENV"
+      - name: Collect native Android builds if the emulator could not boot
+        if: failure() && steps.android_boot.outcome == 'failure'
+        run: |
+          python3 -B scripts/orbit.py android orbit-results --ewiz "$PWD/target/debug/ewiz"
+      - name: Boot an empty iPhone simulator
+        if: matrix.target == 'ios'
+        run: |
+          xcodebuild -version
+          xcrun -sdk iphonesimulator metal --version || xcodebuild -downloadComponent MetalToolchain
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for r, devices in json.load(sys.stdin)["devices"].items() if ".iOS-" in r for d in devices if d["name"].startswith("iPhone") and d["state"] == "Shutdown"))')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+      - name: Compare ordinary and packaged desktop builds
+        if: matrix.target == 'desktop'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x920x24 -noreset -nolisten tcp' python3 -B scripts/orbit.py desktop orbit-results --ewiz "$PWD/target/debug/ewiz"
+          elif [ "$RUNNER_OS" = Windows ]; then
+            python -B scripts/orbit.py desktop orbit-results --ewiz target/debug/ewiz.exe
+          else
+            python3 -B scripts/orbit.py desktop orbit-results --ewiz "$PWD/target/debug/ewiz"
+          fi
+      - name: Compare ordinary and packaged mobile builds
+        if: matrix.target != 'desktop'
+        run: |
+          python3 -B scripts/orbit.py ${{ matrix.target }} orbit-results --ewiz "$PWD/target/debug/ewiz" --device "$DEVICE"
+      - name: Check identical package bytes on every host
+        shell: bash
+        run: |
+          python_cmd=python3
+          if [ "$RUNNER_OS" = Windows ]; then python_cmd=python; fi
+          "$python_cmd" -c "from pathlib import Path; import hashlib; assert hashlib.sha256(Path('orbit-results/Orbit-cpp.ewz').read_bytes()).hexdigest() == Path('tests/orbit.sha256').read_text().split()[0]"
+      - name: Save project, binaries, screenshots and measurements
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: orbit-${{ matrix.host }}
+          path: orbit-results
+          if-no-files-found: warn

@@ -250,10 +250,16 @@ EXAMPLES = {
 
 
 # Index the pinned catalog. Never crawl a developer's untracked build folders.
-PAGES["tests/mobile/ios/README.md"] = ("ios-app", "Orbit Lab for iOS")
-PAGES["tests/mobile/android/README.md"] = ("android-app", "Orbit Lab for Android")
-EXAMPLES[".github/workflows/mobile.yml"] = ("mobile-workflow", "Native mobile comparison workflow")
-EXAMPLES["scripts/mobile.py"] = ("mobile-driver", "Android and iOS comparison driver")
+EXAMPLES["tests/orbit/core/model.hpp"] = ("orbit-core-interface", "Shared C++ model interface")
+EXAMPLES["tests/orbit/core/model.cpp"] = ("orbit-core-source", "Shared C++ implementation")
+EXAMPLES["tests/orbit/core/test.cpp"] = ("orbit-core-tests", "Shared C++ tests")
+PAGES["tests/orbit/README.md"] = ("orbit-project", "C++ Orbit Lab project")
+PAGES["tests/orbit/desktop/README.md"] = ("orbit-desktop", "Orbit Lab on Linux, Windows and macOS")
+EXAMPLES["tests/orbit.sha256"] = ("orbit-digest", "C++ Orbit Lab source digest")
+PAGES["tests/orbit/ios/README.md"] = ("ios-app", "Orbit Lab for iOS")
+PAGES["tests/orbit/android/README.md"] = ("android-app", "Orbit Lab for Android")
+EXAMPLES[".github/workflows/orbit.yml"] = ("mobile-workflow", "C++ comparison workflow")
+EXAMPLES["scripts/orbit.py"] = ("mobile-driver", "C++ comparison driver")
 PAGES["sdk/README.md"] = ("sdk-index", "SDK language inventory")
 PAGES["tests/graphics/PROMPT.md"] = ("graphics-contract", "Independent graphics application specification")
 PAGES["tests/apps/README.md"] = ("test-projects", "Standalone test projects")
