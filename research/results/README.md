@@ -1,5 +1,29 @@
 # Native platform test evidence
 
+## Language network checks on Linux x64
+
+The [16 local reports at e415a53](e415a53-linux.json) cover eight programs in both headless and windowed mode. Each program sent an HTTP/1.0 request over its own TCP connection and returned an eight-byte response. In a separate process it rejected a seven-byte body advertised as eight, wrote no output and returned status 2. All connections used IPv4 loopback. The server sent the body in two writes. The OS may deliver both writes together.
+
+Across 83 catalog entries, each of six native builds passed 24 headless checks and 28 windowed checks. Python and JavaScript used installed runtimes and passed 23 and 27 respectively. That gives 190 headless and 222 windowed passes, including repeated tests. No automated check failed. The remaining 55 entries for each native desktop run still need evidence. The new N12 result covers one specific HTTP exchange. It gives no evidence about DNS, TLS, proxies or connection recovery.
+
+The window runs used Xvfb and llvmpipe (LLVM 20.1.2) while other builds and extraction checks were running. The shared renderer recorded 6.90–14.64 FPS and p95 frame intervals of 93.0–227.5 ms. Use these readings to reproduce the test under load. They cannot establish GPU performance or rank the language implementations.
+
+Follow the [SDK instructions](../../sdk/conformance/README.md#run-the-full-platform-checklist) with the matching checkout and a working desktop. Use new output directories. The [collector](../../scripts/collect_local_suite.py) checks identities, the networking result and frame measurements, then retains the original report hashes and case timings.
+
+```sh
+python3 scripts/check_suite.py target/debug/ewiz headless
+python3 scripts/check_suite.py target/debug/ewiz desktop --window
+# Run the collector from the current checkout against those report directories.
+git show e415a53:sdk/conformance/SUITE-SHA256SUMS > tested-hashes.txt
+python3 scripts/collect_local_suite.py headless desktop --checksums tested-hashes.txt > linux.json
+```
+
+The [first Windows jobs](https://github.com/BatchRouter/ExeWiz/actions/runs/50865394725) failed during C++ compilation on both CPUs. The socket header defined macros that conflicted with `std::min` and `std::max`. The [fix](https://github.com/BatchRouter/ExeWiz/commit/dc5a97b) defines `NOMINMAX` before including that header. Only the C++ archive hashes changed. The Linux results above retain their original package hashes.
+
+## Six-host comparisons before the language network check
+
+[Run 50861716140](https://github.com/BatchRouter/ExeWiz/actions/runs/50861716140) at `d37e6bc` reproduced the previous [92 reports](d37e6bc.json) on package identity, execution type and every case outcome. The [24 independent programs](d37e6bc-sum.json) passed their behavioral checks. Fourteen builds matched the direct compiler byte for byte. The other ten differences extended beyond a COFF timestamp or used a different binary format. The [18 archive hashes](d37e6bc-artifacts.json) identify the source data. These packages predate N12 in the language samples.
+
 [Run 50858603426](https://github.com/BatchRouter/ExeWiz/actions/runs/50858603426) at `08bb20b` matched all [92 platform reports](08bb20b.json) from the previous run on package identity, execution type and individual case outcomes. The [24 independent builds](08bb20b-sum.json) all passed their behavioral checks. The Windows x64 C program changed from equal to unequal executable digests. See the [compiler comparison](../native/sum/README.md#repeat-builds-on-windows) and [18 archive digests](08bb20b-artifacts.json). To repeat the collection below, substitute `08bb20bd68057354452dba884d2d00f63ba5f580` and `50858603426` and compare against the three files beginning with `08bb20b`.
 
 [Run 50850197618](https://github.com/BatchRouter/ExeWiz/actions/runs/50850197618) at `8d2514a` reproduced every platform case outcome at `8a0c58f`. The [92 reports](8d2514a.json) include 1,046 headless and 1,230 window passes across 46 language and host combinations. The [independent compiler comparison](../native/sum/README.md#four-programs-on-six-native-hosts) separately checks four command-line programs. These observations do not increase the number of implemented cases in the 83-case catalog.
@@ -73,7 +97,7 @@ For a combined ExeWiz workflow run, omit `--desktop-run` and supply six host dir
 
 The [downloader](../../scripts/fetch_native_reports.py) checks the source workflow, commit and successful conclusion before downloading anything beyond metadata. It checks the SHA-256 of every archive and accepts only the expected JSON files for each runner. The [18 archive digests](8d2514a-artifacts.json) came from the GitHub Actions artifact records. The [source collector](../../scripts/collect_source_reports.py) compares host identities and reviewed package pins, validates the case counts and retains the original JSON digests. A differing executable hash remains visible.
 
-Use Python 3.11 or later and an authenticated GitHub CLI from an ExeWiz checkout containing the collectors. Run from the repository root with a new output directory. Original workflow artifacts expire after seven days. The three JSON files checked into this directory retain the public results after expiration.
+Use Python 3.11 or later and an authenticated GitHub CLI. Run the collectors with the package checksums and catalog from the tested revision. The commands below use the pre-N12 checkout at `8d2514a` or its matching inputs. Run from the repository root with a new output directory. Original workflow artifacts expire after seven days. The three JSON files checked into this directory retain the public results after expiration.
 
 ```sh
 sha=8d2514a98d38f8e7226b1102cd79a8221fa8f0e7

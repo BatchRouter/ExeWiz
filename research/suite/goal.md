@@ -1,8 +1,8 @@
 # Wiz suite goal and release checklist
 
-Snapshot of [CoreWiz b9bb147](https://github.com/BatchRouter/CoreWiz/blob/b9bb147034a26f4e3b9335148c420a3323b45bef/.fleet/wiz-goal.md) on 21 December 2026. Links point to local copies where available. Run commands from CoreWiz.
+Snapshot of [CoreWiz 37ea03d](https://github.com/BatchRouter/CoreWiz/blob/37ea03d0347c4dba09492c3eef85ff4c130f0d76/.fleet/wiz-goal.md) on 21 December 2026. Links point to local copies where available. Run commands from CoreWiz.
 
-Updated 21 December 2026. Start here after a handoff. The [suite audit](audit.md) covers each repository. The [release ledger](published.md) covers each published tag. Keep the [earlier rollout record](https://github.com/BatchRouter/CoreWiz/blob/b9bb147034a26f4e3b9335148c420a3323b45bef/.fleet/wiz-suite.md) intact.
+Updated 21 December 2026. Start here after a handoff. The [suite audit](audit.md) covers each repository. The [release ledger](published.md) covers each published tag. Keep the [earlier rollout record](https://github.com/BatchRouter/CoreWiz/blob/37ea03d0347c4dba09492c3eef85ff4c130f0d76/.fleet/wiz-suite.md) intact.
 
 ## Reusable goal
 
@@ -23,7 +23,7 @@ Updated 21 December 2026. Start here after a handoff. The [suite audit](audit.md
 | Can one source archive run on six systems? | Yes for the reviewed samples. The [six-host experiment](https://github.com/BatchRouter/ExeWiz/actions/runs/50834013820) produced 34 native profiles, 12 runtime profiles and two unavailable Java targets in both modes. | Repeat Linux offline Go provisioning on clean computers and integrate it with the launcher. |
 | Can a user double-click the app? | The Linux handler requests approval for reviewed samples. Software-rendered windows passed on all six native hosts. | Verify file association, signature and first use on clean Windows and Mac desktops. Test devices separately. |
 | Can users download an installer today? | Three of 136 release records contain an EWZ. Local candidates exist for all 17 native apps. The existing installers carry prebuilt applications. | Qualify the exact candidate bytes and publish through reviewed releases. Use separate archives for the 84 immutable releases that lack EWZ. |
-| Can agents use the tools? | A fresh Codex app server discovered all 14 read-only tools. A separate client exercised the configured tools. | Repeat with the promoted server and qualify Windows-only actions. |
+| Can agents use the tools? | A fresh Codex app server discovered all 15 read-only tools. A separate client matched all 20 project guides to the tool list and found 13 installed backends. | Repeat with the promoted server and qualify Windows-only actions. |
 
 ## Resume in this order
 
@@ -89,14 +89,16 @@ Updated 21 December 2026. Start here after a handoff. The [suite audit](audit.md
 - [x] Verify and [archive](https://github.com/BatchRouter/ExeWiz/tree/58af0f4/research/results) the [three desktop jobs](https://github.com/BatchRouter/CoreWiz/actions/runs/50830745753), six headless jobs and local desktop run at 814c629. The 78 profiles recorded 1,902 passing observations. Software rendering and host network probes leave hardware and binding tests open.
 - [x] Run the [combined ExeWiz workflow](https://github.com/BatchRouter/ExeWiz/actions/runs/50834013820) at d47205a. Verify all 92 [archived reports](https://github.com/BatchRouter/ExeWiz/blob/7a5e2bf/research/results/d47205a.json) against their original hashes, case IDs and fixture packages. The two modes passed 2,276 repeated checks. Java remains open on Intel macOS and ARM64 Windows.
 - [x] Confirm the frame sampling fix in [two full reruns](https://github.com/BatchRouter/ExeWiz/blob/65820b1/research/results/README.md). Check source hashes, all 92 per-profile results and a deliberately delayed Linux window. Install the tested Linux development build separately as `ewiz-next`.
-- [ ] Turn the remaining catalog rows into automated fixtures or documented physical tests. Prioritize language networking, offline compiler delivery, accessibility, real audio and device changes. Require explicit permission for sensitive devices or outside services.
+- [x] Run [N12](https://github.com/BatchRouter/ExeWiz/tree/e415a53/sdk/conformance) in all eight Linux x64 headless programs. Each program opened its own TCP connection and returned an eight-byte HTTP body, then rejected a seven-byte reply with status 2. Check the [new host run](https://github.com/BatchRouter/ExeWiz/actions/runs/50865394725) before extending this result to other systems.
+- [ ] Turn the remaining catalog rows into automated fixtures or documented physical tests. Prioritize DNS and TLS in each language, offline compiler delivery, accessibility, real audio and device changes. Require explicit permission for sensitive devices or outside services.
 
 ## Local setup and agent access
 
 - [x] Install the newest Linux-compatible releases for this workstation. Check all 14 command versions. Keep CoreWiz source packages, DocWiz manuals and DesignWiz resources local. FileWiz, KeyWiz and ShellWiz have Windows-only releases.
-- [x] Register the tested McpWiz build in Codex separately from the released binary. Verify 14 read-only tools, 13 available Linux backends, independent hashes for all 20 README files, a content search, a dry-run install plan and rejection outside the workspace.
+- [x] Register the tested McpWiz build in Codex separately from the released binary. Verify 15 read-only tools, 13 available Linux backends, independent hashes for all 20 README files, a content search, a dry-run install plan and rejection outside the workspace.
 - [x] Test the installed McpWiz build with an independent Python MCP client. Verify isolated writes, ZWZ, ZIP, 7z and TAR.GZ round trips, read-only calls, local HTTP allowlists, demo processes, package inspection, missing backends and workspace bounds. Refresh the [integration tests](https://github.com/BatchRouter/McpWiz/pull/25) with current release pins.
-- [x] Use a [fresh Codex app server](https://github.com/BatchRouter/McpWiz/blob/2661bbc/tests/e2e/codex_discovery.py) to verify the exact 14-tool read-only catalog. Check missing, extra and malformed tools, duplicate and absent registrations and discovery errors. Repeat the independent 20-file hash and scope checks.
+- [x] Use a [fresh Codex app server](https://github.com/BatchRouter/McpWiz/blob/83993db/tests/e2e/codex_discovery.py) to verify the exact 15-tool read-only catalog. Check missing, extra and malformed tools, duplicate and absent registrations and discovery errors. Repeat the independent 20-file hash and scope checks.
+- [x] Match each operation to one project in the [McpWiz development build](https://github.com/BatchRouter/McpWiz/tree/83993db). Test the read-only, write, process and local HTTP configurations. Check discovery when executables are missing. Verify that package extraction never runs the target and that the workspace files stay unchanged.
 - [ ] Repeat discovery against the promoted McpWiz release. Test Windows desktop controls separately.
 - [ ] Verify every app's supported operations are discoverable through typed MCP tools or documented as guide-only. Cover missing executables, unsupported OS, permission denial, cancellation, timeouts, output bounds, protocol compatibility and upgrade discovery.
 - [x] Open all 14 installed Linux application windows on a private display. Verify both EWZ file types resolve to ExeWiz and opening the Rust sample through the desktop requests permission to build.

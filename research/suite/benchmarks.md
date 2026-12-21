@@ -1,6 +1,6 @@
 # Three command-line workloads on Linux
 
-Snapshot of [CoreWiz b9bb147](https://github.com/BatchRouter/CoreWiz/blob/b9bb147034a26f4e3b9335148c420a3323b45bef/research/cli/README.md) on 21 December 2026. Links point to local copies where available. Run commands from CoreWiz.
+Snapshot of [CoreWiz 37ea03d](https://github.com/BatchRouter/CoreWiz/blob/37ea03d0347c4dba09492c3eef85ff4c130f0d76/research/cli/README.md) on 21 December 2026. Links point to local copies where available. Run commands from CoreWiz.
 
 On 21 December 2026 GrepWiz had the lowest median for a literal search of one warm 64 MiB text file. GNU sha256sum completed the SHA-256 workload in about half the time HashWiz took. GNU cp had a lower median than CopyWiz, while CopyWiz had the lower p95. These results cover this workload on one machine.
 

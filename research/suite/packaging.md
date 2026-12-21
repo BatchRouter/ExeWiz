@@ -1,8 +1,8 @@
 # Build an offline installer
 
-Snapshot of [CoreWiz b9bb147](https://github.com/BatchRouter/CoreWiz/blob/b9bb147034a26f4e3b9335148c420a3323b45bef/scripts/ewz/README.md) on 21 December 2026. Links point to local copies where available. Run commands from CoreWiz.
+Snapshot of [CoreWiz 37ea03d](https://github.com/BatchRouter/CoreWiz/blob/37ea03d0347c4dba09492c3eef85ff4c130f0d76/scripts/ewz/README.md) on 21 December 2026. Links point to local copies where available. Run commands from CoreWiz.
 
-Use Python 3.11 or later and a verified ExeWiz 0.5.1 kit. The script runs from CoreWiz and reads [the pinned inputs](https://github.com/BatchRouter/CoreWiz/blob/b9bb147034a26f4e3b9335148c420a3323b45bef/scripts/ewz/releases.json). Each product retains its upstream version, resources and notices. The setup files carry existing native binaries. The separate [source-only research](https://github.com/BatchRouter/ExeWiz/pull/17) uses a different experiment.
+Use Python 3.11 or later and a verified ExeWiz 0.5.1 kit. The script runs from CoreWiz and reads [the pinned inputs](https://github.com/BatchRouter/CoreWiz/blob/37ea03d0347c4dba09492c3eef85ff4c130f0d76/scripts/ewz/releases.json). Each product retains its upstream version, resources and notices. The setup files carry existing native binaries. The separate [source-only research](https://github.com/BatchRouter/ExeWiz/pull/17) uses a different experiment.
 
 ```sh
 python3 scripts/ewz/audit.py --repos ..
@@ -23,7 +23,7 @@ Refresh the pins using the upstream tag, byte length, release digest and publish
 
 ## Repeat the installation check
 
-The [six-host workflow](https://github.com/BatchRouter/CoreWiz/blob/b9bb147034a26f4e3b9335148c420a3323b45bef/.github/workflows/ewz-check.yml) builds 16 packages once and passes those bytes to the native runners. The [21 December checksums](candidate-SHA256SUMS) identify the local and [hosted packages](https://github.com/BatchRouter/CoreWiz/actions/runs/50823907133) independently. Regenerate the list after changing pins or the packager. These are unsigned candidates and the checksum list alone cannot establish publisher identity.
+The [six-host workflow](https://github.com/BatchRouter/CoreWiz/blob/37ea03d0347c4dba09492c3eef85ff4c130f0d76/.github/workflows/ewz-check.yml) builds 16 packages once and passes those bytes to the native runners. The [21 December checksums](candidate-SHA256SUMS) identify the local and [hosted packages](https://github.com/BatchRouter/CoreWiz/actions/runs/50823907133) independently. Regenerate the list after changing pins or the packager. These are unsigned candidates and the checksum list alone cannot establish publisher identity.
 
 For a trusted local build, put the checksum list in the package folder as `SHA256SUMS`. Run `python3 scripts/ewz/check_install.py /path/to/ewiz dist` with the ExeWiz foreground runner from revision `069b597` or later. Append product names to select a subset. The test verifies the input and installed bytes, the registered ID and version, CLI help where available, removal and the unchanged original. It uses a fresh profile for each app. Windows GUI previews get no CLI test. StartWiz has its own setup builder. Desktop behavior and upgrades need separate checks.
 
@@ -35,13 +35,13 @@ This is separate from the prebuilt installers above. Use the [PNGInfo source exp
 scripts/ewz/offline-png.sh /path/to/ewiz PNGInfo.ewz image.png
 ```
 
-[The test](https://github.com/BatchRouter/CoreWiz/blob/b9bb147034a26f4e3b9335148c420a3323b45bef/scripts/ewz/offline-png.sh) mounts a local Go installation and system tools read-only. It starts with a new home, empty compiler cache, private temporary storage and an isolated network namespace. The package digest is fixed in the script. It builds and runs only the reviewed PNG reader. The temporary build disappears on exit.
+[The test](https://github.com/BatchRouter/CoreWiz/blob/37ea03d0347c4dba09492c3eef85ff4c130f0d76/scripts/ewz/offline-png.sh) mounts a local Go installation and system tools read-only. It starts with a new home, empty compiler cache, private temporary storage and an isolated network namespace. The package digest is fixed in the script. It builds and runs only the reviewed PNG reader. The temporary build disappears on exit.
 
 On 21 December 2026 a Linux x64 build using ExeWiz `1a766ed` produced the same SHA-256 inside the isolated environment and in a normal developer profile, `69903a9c3377d3acf409478329325ac90ae1c8f2bec8de5e7207efecd833cccb`. Both decoded a 430 × 340 Tally screenshot and reported zero nonopaque pixels. This is a result for one program and compiler. ExeWiz still needs to provide a trusted toolchain to machines without Go. The normal launcher does not use this test wrapper.
 
 ## Exercise the native test window
 
-[Desktop qualification](https://github.com/BatchRouter/CoreWiz/blob/b9bb147034a26f4e3b9335148c420a3323b45bef/.github/workflows/ewz-desktop.yml) checks a pinned ExeWiz revision. The three jobs use real OS runners. Linux uses Xvfb and Windows uses a pinned, process-local Mesa OpenGL library. Inspect the JSON renderer field for the actual backend. These jobs can verify framebuffer changes and desktop launch without proving physical GPU, sound or hardware input behavior.
+[Desktop qualification](https://github.com/BatchRouter/CoreWiz/blob/37ea03d0347c4dba09492c3eef85ff4c130f0d76/.github/workflows/ewz-desktop.yml) checks a pinned ExeWiz revision. The three jobs use real OS runners. Linux uses Xvfb and Windows uses a pinned, process-local Mesa OpenGL library. Inspect the JSON renderer field for the actual backend. These jobs can verify framebuffer changes and desktop launch without proving physical GPU, sound or hardware input behavior.
 
 The [headless run at 3a01367](https://github.com/BatchRouter/ExeWiz/actions/runs/50829000359) produced 46 reports and 1,046 successful case results. These results exclude permission prompts, live hardware and software updates. The [full checklist](https://github.com/BatchRouter/ExeWiz/blob/3a01367/research/reports/EWZ%20platform%20qualification.md) lists all outstanding cases. The earlier [macOS headless run](https://github.com/BatchRouter/ExeWiz/actions/runs/50828016592/job/156867648283) exposed nonblocking sockets on accepted connections. The host now explicitly sets both streams to blocking mode with deadlines.
 
@@ -62,16 +62,16 @@ For a trusted build, append `--install /path/to/ewiz-next` to the second command
 
 ### What changes in a repackaged release
 
-- A command-only release gains a [small native launcher](https://github.com/BatchRouter/CoreWiz/blob/b9bb147034a26f4e3b9335148c420a3323b45bef/scripts/ewz/terminal/main.go). On Linux it needs GNOME Terminal, Konsole, xterm or the system terminal alternative. On macOS it requests Terminal. On Windows it uses a console. Type one argument per line, then a blank line and confirm the displayed arguments. The helper passes them directly to the original command. StartWiz 0.2 uses its native picker. ShellWiz receives `--preview` explicitly.
+- A command-only release gains a [small native launcher](https://github.com/BatchRouter/CoreWiz/blob/37ea03d0347c4dba09492c3eef85ff4c130f0d76/scripts/ewz/terminal/main.go). On Linux it needs GNOME Terminal, Konsole, xterm or the system terminal alternative. On macOS it requests Terminal. On Windows it uses a console. Type one argument per line, then a blank line and confirm the displayed arguments. The helper passes them directly to the original command. StartWiz 0.2 uses its native picker. ShellWiz receives `--preview` explicitly.
 - The terminal runner uses an adjacent copy of the archived command. Early SearchWiz releases keep the FindWiz ID. ExeWiz kits omit the four separate demonstration EWZ files. No build adds a target the publisher omitted.
 - CoreWiz includes a local source viewer and both original Rust crates. DesignWiz includes the gallery. DocWiz and early StartWiz entries use explicit index filenames so local links work with file URLs. The StartWiz catalog's remote downloads still require network access.
 - These files use the existing native payload and web formats. The [native source study](https://github.com/BatchRouter/ExeWiz/tree/0d80da04ca2442cabc5bafed612fd432260e3bb8/research) measures a separate path that compiles reviewed source on each host.
 
 ## Include EWZ in a new native release
 
-Run the [shared action](https://github.com/BatchRouter/CoreWiz/blob/b9bb147034a26f4e3b9335148c420a3323b45bef/scripts/ewz/action.yml) on Ubuntu x64 with Python 3.11 or later after the product checks its release tag, verifies the native archives and writes the initial checksums. Pin the action to the full reviewed CoreWiz commit. Set the required `product` input to the canonical project name. The optional `directory` input defaults to `dist`.
+Run the [shared action](https://github.com/BatchRouter/CoreWiz/blob/37ea03d0347c4dba09492c3eef85ff4c130f0d76/scripts/ewz/action.yml) on Ubuntu x64 with Python 3.11 or later after the product checks its release tag, verifies the native archives and writes the initial checksums. Pin the action to the full reviewed CoreWiz commit. Set the required `product` input to the canonical project name. The optional `directory` input defaults to `dist`.
 
-The action reads the checkout's package or workspace version from Cargo.toml, or from package.json for DesignWiz. On a tag it requires an exact match. Every staged file must appear once in the existing SHA256SUMS, or SHA256SUMS.txt for SpaceWiz. The product workflow owns the allowed asset list, architecture checks and smoke tests. The action uses the [catalog](https://github.com/BatchRouter/CoreWiz/blob/b9bb147034a26f4e3b9335148c420a3323b45bef/scripts/ewz/releases.json) for platform and filename conventions and for a verified ExeWiz packager. It takes the app bytes exclusively from the current build, verifies every extracted target and adds `PRODUCT-Setup.ewz` to the final checksums. It refuses to overwrite an installer. It never runs the packaged application or publishes a release.
+The action reads the checkout's package or workspace version from Cargo.toml, or from package.json for DesignWiz. On a tag it requires an exact match. Every staged file must appear once in the existing SHA256SUMS, or SHA256SUMS.txt for SpaceWiz. The product workflow owns the allowed asset list, architecture checks and smoke tests. The action uses the [catalog](https://github.com/BatchRouter/CoreWiz/blob/37ea03d0347c4dba09492c3eef85ff4c130f0d76/scripts/ewz/releases.json) for platform and filename conventions and for a verified ExeWiz packager. It takes the app bytes exclusively from the current build, verifies every extracted target and adds `PRODUCT-Setup.ewz` to the final checksums. It refuses to overwrite an installer. It never runs the packaged application or publishes a release.
 
 To reproduce that step from a product checkout with a freshly assembled release, run the following command using GrepWiz as an example. A predownloaded packager cache has the same layout as the offline archive cache above.
 
@@ -84,10 +84,10 @@ Upload the verified directory once. The publisher must require the EWZ file, val
 
 ### Windows previews
 
-Run the [Windows action](https://github.com/BatchRouter/CoreWiz/blob/b9bb147034a26f4e3b9335148c420a3323b45bef/scripts/ewz/windows/action.yml) in a disposable Windows x64 checkout. Build FileWiz and KeyWiz for the explicit MSVC target first. ShellWiz runs its own locked verification and packaging script. The action checks FileWiz's file view, runs KeyWiz's self-check or exercises the isolated ShellWiz probes. The portable ZIP must contain the expected x64 executables, notices and documentation. Test captures and the software graphics driver stay out of the archive.
+Run the [Windows action](https://github.com/BatchRouter/CoreWiz/blob/37ea03d0347c4dba09492c3eef85ff4c130f0d76/scripts/ewz/windows/action.yml) in a disposable Windows x64 checkout. Build FileWiz and KeyWiz for the explicit MSVC target first. ShellWiz runs its own locked verification and packaging script. The action checks FileWiz's file view, runs KeyWiz's self-check or exercises the isolated ShellWiz probes. The portable ZIP must contain the expected x64 executables, notices and documentation. Test captures and the software graphics driver stay out of the archive.
 
 Transfer only the ZIP and SHA256SUMS from the preview directory to the Linux packaging job. Keep Windows releases marked as previews. Check background registration and shell recovery separately on disposable Windows desktops.
 
 ### Libraries and offline guides
 
-CoreWiz presents the two release crates in an offline source viewer. DocWiz opens the packaged site. DesignWiz opens the gallery and leaves the npm and icon packages as separate downloads. The action requires all original files in the manifest, including both separate DesignWiz downloads. It reuses the [historical builder](https://github.com/BatchRouter/CoreWiz/blob/b9bb147034a26f4e3b9335148c420a3323b45bef/scripts/ewz/history.py) to prepare offline links. These EWZ files require a browser.
+CoreWiz presents the two release crates in an offline source viewer. DocWiz opens the packaged site. DesignWiz opens the gallery and leaves the npm and icon packages as separate downloads. The action requires all original files in the manifest, including both separate DesignWiz downloads. It reuses the [historical builder](https://github.com/BatchRouter/CoreWiz/blob/37ea03d0347c4dba09492c3eef85ff4c130f0d76/scripts/ewz/history.py) to prepare offline links. These EWZ files require a browser.

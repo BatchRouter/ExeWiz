@@ -1,6 +1,6 @@
 # Published EWZ coverage
 
-Snapshot of [CoreWiz b9bb147](https://github.com/BatchRouter/CoreWiz/blob/b9bb147034a26f4e3b9335148c420a3323b45bef/docs/ewz-coverage.md) on 21 December 2026. Links point to local copies where available. Run commands from CoreWiz.
+Snapshot of [CoreWiz 37ea03d](https://github.com/BatchRouter/CoreWiz/blob/37ea03d0347c4dba09492c3eef85ff4c130f0d76/docs/ewz-coverage.md) on 21 December 2026. Links point to local copies where available. Run commands from CoreWiz.
 
 GitHub Releases snapshot from 2026-12-21 UTC. 136 public releases, including 25 previews. 133 have no attached EWZ file. GitHub marks 84 of those 133 as immutable.
 

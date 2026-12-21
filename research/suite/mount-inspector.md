@@ -1,6 +1,6 @@
 # CoreWiz mount field inspector
 
-Snapshot of [CoreWiz b9bb147](https://github.com/BatchRouter/CoreWiz/blob/b9bb147034a26f4e3b9335148c420a3323b45bef/examples/desktop/README.md) on 21 December 2026. Links point to local copies where available. Run commands from CoreWiz.
+Snapshot of [CoreWiz 37ea03d](https://github.com/BatchRouter/CoreWiz/blob/37ea03d0347c4dba09492c3eef85ff4c130f0d76/examples/desktop/README.md) on 21 December 2026. Links point to local copies where available. Run commands from CoreWiz.
 
 Try the shared desktop controls and mount decoder together. The window updates as you type. It only works on the two fields you provide. It never mounts a drive or contacts a share.
 

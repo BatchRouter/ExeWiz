@@ -18,6 +18,38 @@ The [GitHub release snapshot](https://github.com/BatchRouter/CoreWiz/blob/63d93a
 
 The [matrix](../results/installer-matrix.tsv) gives each file's exact SHA-256, byte length, release channel, extracted targets and Linux test. A web target counts once. A bootstrap for six targets counts six times. The numbers count repeated versions and shared components. They do not measure unique applications or compiler support.
 
+## Testing a package through an agent
+
+The [read-only Linux catalog](../results/mcp-catalog-linux.json) comes from [McpWiz 83993db](https://github.com/BatchRouter/McpWiz/tree/83993db). A fresh Codex app server discovered 15 tools. The independent [catalog check](../../scripts/check_mcp_catalog.py) matched all 20 project guides to the same server's tool list. It found 13 installed backends. ApiWiz and TaskWiz need separate permissions. FileWiz, KeyWiz and ShellWiz also require Windows. CoreWiz, DesignWiz and DocWiz have guides and resources.
+
+The [McpWiz package workflow](https://github.com/BatchRouter/McpWiz/actions/runs/50864013547) passed all six native builds and six bundle installation checks. Publication was skipped. On Linux x64 the registered build and ExeWiz 0.5.1 verified [479 target trees](../results/mcp-installers.tsv) across all 136 pinned files. The MCP client confirmed that the launcher reported no execution. Of the 136 files, 133 were local installer candidates. Only the three StartWiz attachments came from published EWZ downloads.
+
+Use `exewiz_inspect` for metadata and integrity. Use `exewiz_test` when you also need a per-target staging report. The [replay](../../scripts/check_mcp_installers.py) copies one package into each worker's empty workspace, verifies the pinned SHA-256, compares the results from both calls, and checks that no workspace file changed. It rejects missing targets, inconsistent MCP text and structured results, exposed update channels and any report of execution. A successful result does not verify how the app runs on the target OS.
+
+Use Python 3.12 with `mcp==2.3.0`. The catalog command requires a trusted local Codex registration. The second command starts its own read-only servers. Supply the directory of current setup candidates and the archive organized by project and release. Large packages can exceed the server's default 60-second timeout under load. This replay allows 300 seconds per backend call.
+
+```sh
+python3 scripts/check_mcp_catalog.py > local-catalog.json
+python3 scripts/check_mcp_installers.py /path/to/mwz /path/to/ewiz current history --jobs 2 > targets.tsv
+cmp targets.tsv research/results/mcp-installers.tsv
+```
+
+## Verification time by target count
+
+The first implementation verified the entire archive again for each target during staging. [6c75a21](https://github.com/BatchRouter/ExeWiz/commit/6c75a21) keeps the initial inspection and stages every target in a single second pass. It compares each staged tree against the verified manifest and removes the tree before extracting the next. Reopening the file at the end catches replacement of the original path.
+
+| Package | Targets | Previous median | New median | Previous CPU time | New CPU time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| FileWiz 0.1.0 | 1 | 968 ms | 941 ms | 841 ms | 853 ms |
+| BenchWiz 0.1.0 | 4 | 3,475 ms | 1,500 ms | 3,198 ms | 1,430 ms |
+| StartWiz 0.2.0 | 6 | 3,884 ms | 1,188 ms | 3,719 ms | 1,155 ms |
+
+The [raw observations](../results/target-checks-linux.json) compare optimized Linux x64 builds at e415a53 and 6c75a21. The [driver](../../scripts/compare_target_checks.py) ran one warmup and six timed trials per build and package, alternating order and requiring byte-identical JSON and empty stderr. Wall time includes startup. CPU time is the median of user and system time combined. Other installer checks were running on the same host. The larger gains on the four- and six-target fixtures warrant further tests. The one-target case showed little change and slightly higher CPU time. These measurements cover three packages and say nothing about launch speed or competing installers.
+
+```sh
+python3 scripts/compare_target_checks.py /path/to/previous/ewiz /path/to/new/ewiz history > timings.json
+```
+
 ## Reproduction and limits
 
 1. Use the [pinned builder and instructions](https://github.com/BatchRouter/CoreWiz/tree/63d93a562f319f53b9adf9671e77a3d4fd9b09b8/scripts/ewz). Check the release digest and publisher checksum before extracting. Use ExeWiz 0.5.1 to package each release and verify every target. Compare the output with the matrix. CoreWiz 0.3.0, GrepWiz 0.1.0 and ShellWiz 0.1.0 each reproduced byte for byte in a second local build.

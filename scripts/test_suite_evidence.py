@@ -48,6 +48,62 @@ class SuiteEvidence(unittest.TestCase):
         self.assertEqual(sorted(current), digests("candidate-SHA256SUMS"))
         self.assertEqual(sorted(history), digests("history-SHA256SUMS"))
 
+    def test_linux_network_evidence_in_both_modes(self):
+        data = json.loads((RESEARCH / "results/e415a53-linux.json").read_bytes())
+        self.assertIs(data["qualified"], False)
+        self.assertEqual(len(data["package_sha256"]), 8)
+        for mode, count in (("headless", 24), ("desktop", 28)):
+            self.assertCountEqual([row["language"] for row in data[mode]], data["package_sha256"].keys())
+            for row in data[mode]:
+                name = row["language"]
+                self.assertEqual(row["N12"], f"{name} read 8 bytes and rejected a 7-byte body")
+                self.assertIn("N12", row["outcomes"]["pass"])
+                self.assertFalse(row["outcomes"].get("fail"))
+                self.assertEqual(len(row["outcomes"]["pass"]), count - int(name in ("python", "js")))
+
+    def test_target_timings_use_pinned_inputs_and_balanced_trials(self):
+        data = json.loads((RESEARCH / "results/target-checks-linux.json").read_bytes())
+        matrix = {(r["repository"], r["release"]): r for r in rows("installer-matrix.tsv")}
+        self.assertEqual(len(set(data["binary_sha256"].values())), 2)
+        self.assertCountEqual([len(case["targets"]) for case in data["cases"]], [1, 4, 6])
+        for case in data["cases"]:
+            package = matrix[case["repository"], case["release"]]
+            self.assertEqual(case["sha256"], package["sha256"])
+            self.assertEqual(case["targets"], package["extracted_targets"].split(","))
+            self.assertRegex(case["stdout_sha256"], r"^[a-f0-9]{64}$")
+            self.assertCountEqual([(t["round"], t["binary"]) for t in case["samples"]],
+                                  [(i, name) for i in range(1, 7) for name in ("before", "after")])
+            self.assertTrue(all(t["wall_ns"] > 0 and t["cpu_ns"] > 0 for t in case["samples"]))
+
+    def test_read_only_mcp_coverage(self):
+        catalog = json.loads((RESEARCH / "results/mcp-catalog-linux.json").read_bytes())
+        self.assertEqual(catalog["permissions"], "read-only")
+        projects = catalog["projects"]
+        matrix = rows("installer-matrix.tsv")
+        self.assertEqual(set(projects), {r["repository"] for r in matrix})
+        self.assertEqual({k for k, v in projects.items() if v["guide_only"]},
+                         {"CoreWiz", "DesignWiz", "DocWiz"})
+        self.assertEqual({k for k, v in projects.items() if not v["guide_only"] and not v["operations"]},
+                         {"ApiWiz", "FileWiz", "KeyWiz", "ShellWiz", "TaskWiz"})
+        self.assertEqual(sum(v["backend_available"] is True for v in projects.values()), 13)
+        names = [name for v in projects.values() for name in v["operations"]]
+        self.assertEqual(sorted(names), catalog["tools"])
+        self.assertEqual(len(set(names)), 15)
+        self.assertEqual(projects["ExeWiz"]["operations"], {"exewiz_inspect": True, "exewiz_test": True})
+        self.assertTrue(all(configured is True for v in projects.values()
+                            for configured in v["operations"].values()))
+
+    def test_mcp_extractions_match_all_release_digests_and_targets(self):
+        expected = [(r["repository"], r["release"], r["sha256"], target)
+                    for r in rows("installer-matrix.tsv") for target in r["extracted_targets"].split(",")]
+        actual = rows("mcp-installers.tsv")
+        self.assertEqual([(r["repository"], r["release"], r["sha256"], r["target"]) for r in actual],
+                         expected)
+        for r in actual:
+            self.assertEqual(r["executed"], "false")
+            self.assertGreater(int(r["files"]), 0)
+            self.assertGreater(int(r["bytes"]), 0)
+
     def test_desktop_results_cover_every_linux_candidate(self):
         launches = rows("linux-menu.tsv")
         expected = {

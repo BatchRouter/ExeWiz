@@ -48,6 +48,8 @@ The two build paths produced identical binaries in 14 of 24 pairs. The [full com
 
 [The next six-host run](../../results/08bb20b-sum.json) produced 13 byte-identical pairs out of 24. Windows x64 C was the only change in equality. The source archive retained the same digest, and the EWZ-generated image remained 154,112 bytes. All 25 cases per executable and the three foreground invocations passed. The two earlier runs recorded hashes and sizes. Those data cannot identify which bytes changed.
 
+The [classified run at d37e6bc](../../results/d37e6bc-sum.json) matched 14 of 24 pairs. Windows x64 C matched again. Four Windows Rust and C++ pairs had differences outside the timestamp field. The six remaining mismatches came from Rust, C and C++ on macOS. No pair in this run differed solely in the COFF timestamp. The earlier Windows x64 C discrepancy remains unexplained.
+
 The [comparison driver](../../../scripts/check_source.py) now checks whether a difference is confined to the four-byte TimeDateStamp field in the [Microsoft PE/COFF file header](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#coff-file-header-object-and-image). It reports `coff-timestamp-only` only when every other byte matches. The field name alone does not prove a clock caused the difference. Raw hashes still determine byte equality. Reports from the two earlier runs have no such classification.
 
 The checks establish behavior for this input set. They do not identify the cause of differing binaries. For each mismatch, retain two direct builds and two EWZ builds, compare sections and linker metadata, then vary the build path and build time separately. A verified cache must include toolchain and target identity along with the source digest.

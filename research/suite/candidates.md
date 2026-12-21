@@ -1,6 +1,6 @@
 # EWZ installer candidates
 
-Snapshot of [CoreWiz b9bb147](https://github.com/BatchRouter/CoreWiz/blob/b9bb147034a26f4e3b9335148c420a3323b45bef/docs/ewz-candidates.md) on 21 December 2026. Links point to local copies where available. Run commands from CoreWiz.
+Snapshot of [CoreWiz 37ea03d](https://github.com/BatchRouter/CoreWiz/blob/37ea03d0347c4dba09492c3eef85ff4c130f0d76/docs/ewz-candidates.md) on 21 December 2026. Links point to local copies where available. Run commands from CoreWiz.
 
 21 December 2026 · [Published assets](published.md) · [Build and verify](packaging.md) · [Product audit](audit.md)
 
