@@ -97,6 +97,12 @@ A Linux VM or Windows cloud runner can verify native CPU behavior. Mark the grap
 - [ ] Make unattended runs use the same code as interactive tests. Define `--check` as the existing smoke mode. Add `--suite full`, `--case ID`, `--seed`, `--report` and an artifact directory. Provide equivalent mobile launch options. Export JSON, readable Markdown, logs, screenshots and raw measurements. Use exit 0 only for the requested complete pass, 1 for failed checks and 2 for invalid usage. Give incomplete, cancelled and timed-out runs distinct documented nonzero exits.
 - [ ] Run safe local checks by default. Use synthetic data, private profiles and temporary directories. Do not touch personal files or production endpoints. Request consent for sensors, real media and external services. Use disposable environments for destructive or destructive-failure simulations. Refusal must be safe and visible.
 
+## S07 and S08 desktop recovery
+
+Run `python3 scripts/verify_tally_recovery.py /absolute/path/to/orbit new-output` as an ordinary Linux user with Xvfb, xdotool, Mesa and Pillow. Use each build in turn. The test owns a fresh display, home directory and profile. It migrates a three-byte v1 fixture, checks that reopening leaves the migrated file intact and saves a second value. Denying directory writes must leave the saved bytes unchanged and display the unsaved value on screen.
+
+After restarting, the driver limits just the test process to three bytes per file and requests another change. Require a real SIGXFSZ exit, the expected three-byte prefix of the interrupted backup, and unchanged committed files. Reopen, check the tally and clean staging slot, retry the change and reopen once more. Keep the eight screenshots, checksums and observed signal. The file-size limit does not exercise a filesystem quota, directory synchronization or power loss. A synthetic legacy record still needs comparison with a historical installation.
+
 ## S10 database and archive evidence
 
 Use an isolated temporary database. The portable check stores a raw archive, changes both the schema and the payload in one transaction, proves the old row is still readable through another connection, checks contention, rolls back and commits a second migration. Compare each 17-byte read with the source, including the final short read. Reject a one-byte read beyond the end. Require a clean integrity check on reopen. The archive test also rejects truncated prefixes, corrupt headers, invalid runs and incorrect CRCs.

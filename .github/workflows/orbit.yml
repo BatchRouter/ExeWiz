@@ -10,6 +10,7 @@ on:
       - scripts/orbit*.py
       - scripts/test_orbit*.py
       - scripts/qualify_orbit.py
+      - scripts/verify_tally_recovery.py
       - .github/workflows/orbit.yml
   workflow_dispatch:
     inputs:
@@ -156,6 +157,7 @@ jobs:
         run: |
           for side in direct packaged; do
             /usr/bin/python3 -B scripts/orbit_interaction.py "orbit-results/$side/app/orbit" "orbit-results/$side-interaction"
+            /usr/bin/python3 -B scripts/verify_tally_recovery.py "orbit-results/$side/app/orbit" "orbit-results/$side-recovery"
           done
       - name: Verify Windows input and profile reopening
         if: runner.os == 'Windows' && runner.environment == 'github-hosted'

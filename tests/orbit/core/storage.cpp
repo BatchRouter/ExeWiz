@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <array>
 #include <cerrno>
+#include <cstdio>
+#include <memory>
 #ifndef _WIN32
 #include <sys/stat.h>
 #endif
@@ -117,26 +119,59 @@ fs::path current(const fs::path &dir) {
 enum class Stop { none, created, partial, flushed, published };
 struct Interrupted {};
 
-void publish(const fs::path &dest, const Bytes &data, Stop stop = Stop::none) {
-    Scratch staging(dest.parent_path());
-    const auto temp = staging.dir / "new";
-    std::ofstream out;
-    out.exceptions(std::ios::badbit | std::ios::failbit);
-    out.open(temp, std::ios::binary);
-    if (stop == Stop::created) throw Interrupted{};
-    const auto n = stop == Stop::partial ? data.size() / 2 : data.size();
-    out.write(reinterpret_cast<const char *>(data.data()), std::streamsize(n));
-    if (stop == Stop::partial) throw Interrupted{};
-    out.flush();
-    out.close();
-    if (stop == Stop::flushed) throw Interrupted{};
-    fs::rename(temp, dest);
+// The profile lock covers both tally files. Only reclaim our reserved staging
+// file, never scan the profile or follow a link to a different file.
+void discardPending(const fs::path &dir) {
+    const auto temp = dir / "tally.pending";
+    if (!present(temp)) return;
+    const auto bytes = readBytes(temp, 7);
+    if (!bytes.empty()) {
+        require(bytes[0] == 1 || bytes[0] == 2, "Unrecognized pending save");
+        const std::size_t size = bytes[0] == 1 ? 3 : 7;
+        require(bytes.size() <= size && (bytes.size() < 2 || bytes[1] <= 3), "Invalid pending save");
+        if (bytes.size() >= 3) {
+            const int count = 256 * bytes[1] + bytes[2];
+            require(count <= 999, "Invalid pending tally");
+            if (bytes[0] == 2) {
+                const auto full = encode(count);
+                require(std::equal(bytes.begin(), bytes.end(), full.begin()), "Invalid pending checksum");
+            }
+        }
+    }
+    fs::remove(temp);
+}
+
+void publish(const fs::path &dest, const Bytes &data, Stop stop = Stop::none,
+             const char *stagingName = "tally.pending") {
+    const auto temp = dest.parent_path() / stagingName;
+#ifdef _WIN32
+    auto *raw = _wfopen(temp.c_str(), L"wbx");
+#else
+    auto *raw = std::fopen(temp.c_str(), "wbx");
+#endif
+    if (!raw) throw std::system_error(errno, std::generic_category(), "Create staging file");
+    try {
+        const auto close = [](std::FILE *file) { std::fclose(file); };
+        std::unique_ptr<std::FILE, decltype(close)> out(raw, close);
+        if (stop == Stop::created) throw Interrupted{};
+        const auto n = stop == Stop::partial ? data.size() / 2 : data.size();
+        require(std::fwrite(data.data(), 1, n, raw) == n, "Incomplete staging write");
+        if (stop == Stop::partial) throw Interrupted{};
+        require(std::fclose(out.release()) == 0, "Failed to flush staging file");
+        if (stop == Stop::flushed) throw Interrupted{};
+        fs::rename(temp, dest);
+    } catch (...) {
+        std::error_code ec;
+        fs::remove(temp, ec);
+        throw;
+    }
     if (stop == Stop::published) throw Interrupted{};
 }
 
 void replaceTally(const fs::path &dir, int count, Stop stop = Stop::none) {
     const auto record = encode(count);
     const auto path = current(dir);
+    discardPending(dir);
     const auto previous = dir / "tally.previous";
     if (present(previous)) decode(readBytes(previous));
     if (present(path)) {
@@ -158,12 +193,14 @@ int loadTally(const fs::path &dir) {
     require(present(path), "Missing tally");
     const auto record = readBytes(path);
     const int count = decode(record);
+    discardPending(dir);
     if (record[0] == 1) saveTally(dir, count);
     return count;
 }
 
 int restoreTally(const fs::path &dir) {
     const auto path = current(dir);
+    discardPending(dir);
     const auto previous = dir / "tally.previous";
     require(present(previous), "Missing backup");
     const auto backup = readBytes(previous);
@@ -429,13 +466,13 @@ std::string archiveTrial(const fs::path &dir, const Bytes &bytes) {
     {
         ArchiveLock writer(dir);
         require(rejected([&] { ArchiveLock other(dir); }), "Second writer acquired the lock");
-        try { publish(path, compressed, Stop::flushed); }
+        try { publish(path, compressed, Stop::flushed, "media.pending"); }
         catch (const Interrupted &) {}
         require(readBytes(path, old.size()) == old && unpack(path) == plain, "Aborted migration changed the archive");
     }
     {
         ArchiveLock writer(dir);
-        publish(path, compressed);
+        publish(path, compressed, Stop::none, "media.pending");
         require(unpack(path) == plain, "Committed archive did not round-trip");
     }
     const auto bad = dir / "partial.or";

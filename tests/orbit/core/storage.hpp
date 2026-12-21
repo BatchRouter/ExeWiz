@@ -7,6 +7,8 @@ int transformFile(const std::filesystem::path &input, const std::filesystem::pat
 
 // Supply an existing private directory for one account and application. Use one
 // writer at a time. Errors throw. No default profile or global path is used.
+// Reserve tally.pending for incomplete writes. A restart discards a recognized
+// prefix under the same writer lock. No uncommitted record is promoted.
 // V1 is {1, count_hi, count_lo}. V2 appends a big-endian CRC32 to {2, hi, lo}.
 // Loading v1 migrates it once. Restore explicitly reinstates the previous file,
 // including its original version. Publication is atomic, without a power-loss guarantee.

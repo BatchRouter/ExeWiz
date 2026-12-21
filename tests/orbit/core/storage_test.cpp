@@ -90,6 +90,46 @@ void testSaves(const fs::path &dir) {
     fs::remove(backup);
 }
 
+void testRestart(const fs::path &dir) {
+    const auto pending = dir / "tally.pending";
+    const auto path = dir / "tally.sav";
+    const auto committed = get(path);
+    const auto other = dir / "orbit-123-456";
+    fs::create_directory(other);
+    put(other / "new", {1, 0, 0});
+    for (const Bytes &next : std::vector<Bytes>{{1, 0, 9}, {2, 0, 0, 0xfc, 0xc5, 0x0d, 0x7c}}) {
+        for (std::size_t n = 0; n <= next.size(); ++n) {
+            put(pending, Bytes(next.begin(), next.begin() + n));
+            expect(loadTally(dir) == 999 && get(path) == committed && !fs::exists(pending),
+                   "Restart lost a committed save or retained an interrupted write");
+        }
+    }
+    expect(get(other / "new") == Bytes({1, 0, 0}), "Unrelated directory changed");
+    for (const Bytes &bad : std::vector<Bytes>{{3}, {2, 4}, {1, 3, 232}, {2, 0, 0, 0}, Bytes(8, 2)}) {
+        put(pending, bad);
+        refuses([&] { saveTally(dir, 5); });
+        expect(get(path) == committed && get(pending) == bad, "Unknown staging data overwritten");
+    }
+    fs::remove(pending);
+    fs::create_directory(pending);
+    refuses([&] { saveTally(dir, 5); });
+    expect(fs::is_directory(pending), "Unexpected directory removed");
+    fs::remove(pending);
+    std::error_code ec;
+    fs::create_hard_link(path, pending, ec);
+    if (!ec) {
+        refuses([&] { saveTally(dir, 5); });
+        expect(get(path) == committed && fs::equivalent(path, pending), "Pending hard link changed");
+        fs::remove(pending);
+    }
+    fs::create_symlink(path, pending, ec);
+    if (!ec) {
+        refuses([&] { saveTally(dir, 5); });
+        expect(get(path) == committed && fs::is_symlink(pending), "Pending link changed");
+        fs::remove(pending);
+    }
+}
+
 void testLinksAndOutputs(const fs::path &dir) {
     const auto input = dir / "input";
     const auto output = dir / "output";
@@ -185,6 +225,7 @@ int main(int argc, char **argv) {
         expect(orbit::checkStorage("unknown", 42).status == "pending", "Unknown ID accepted");
         Fixture fixture;
         testSaves(fixture.dir);
+        testRestart(fixture.dir);
         testLinksAndOutputs(fixture.dir);
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';

@@ -126,7 +126,31 @@ def inspect_input(folder, host, side, binary):
                 if phase == "cancelled" else states["G04"] == "pending"), f"Unexpected {phase} status")
     restarted = check_catalog(path / "restarted.json")
     require(all(restarted[i] == "pass" for i in ("G01", "G02", "G03", "G04", "G06")), "Incomplete rerun")
-    return "Private X display, focus, saves, cancellation, export and restart"
+    inspect_recovery(folder / (side + "-recovery"), binary, pixels)
+    return "Private X display, focus, migration, interrupted saves, cancellation, export and restart"
+
+
+def inspect_recovery(path, binary, pixels):
+    data = read(path / "tally-recovery.json")
+    require(data["binary_sha256"] == binary and data["status"] == "pass"
+            and data["writer_signal"] == "SIGXFSZ" and data["interrupted_hex"] == record(2)[:3].hex()
+            and data["abandoned_staging_files"] == 0, "Missing interruption or recovery evidence")
+    legacy = bytes([1, 0, 1])
+    expected = [("migrated", 1, 1, legacy), ("reopen", 1, 1, legacy),
+                ("saved", 2, 2, record(1)), ("denied", 3, 2, record(1)),
+                ("after-denial", 2, 2, record(1)), ("after-interrupt", 2, 2, record(1)),
+                ("retry", 3, 3, record(2)), ("recovered", 3, 3, record(2))]
+    require(len(data["steps"]) == len(expected), "Missing restart step")
+    for step, (name, visible, stored, backup) in zip(data["steps"], expected):
+        frame = check_image(path / (name + ".png"))
+        marker = (255, 209, 111) in frame.crop((739, 126, 834, 144)).getdata()
+        value = sha256(value_image(frame)).hexdigest()
+        require(step["name"] == name and step["visible"] == visible and frame.size == (1120, 760)
+                and value == step["pixels"] == pixels.setdefault(visible, value)
+                and step["unsaved"] is marker and marker == (name == "denied")
+                and step["current"] == record(stored).hex() and step["backup"] == backup.hex(),
+                f"Invalid recovery step {name}")
+    require(len(set(pixels.values())) == 4, "Expected four distinct tally images")
 
 
 def check_image(path):
