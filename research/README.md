@@ -1,6 +1,6 @@
 # Research: one .ewz that runs natively on every machine
 
-Planning notes for the long-term goal of ExeWiz. Nothing here is being built yet.
+The first [local launch experiment](launch.md) measures the cost of compiling WebAssembly on each start. The portable native runtime remains a proposal.
 
 **The goal.** A developer writes software in any language, picks **ewz** as the build target, and gets one file
 that runs as real native code on Windows, macOS and Linux, on x64 and ARM64. That includes full games. No
@@ -19,5 +19,5 @@ windows, input and audio; wgpu for the GPU). Android, GPU drivers and WebAssembl
 | [findings.md](findings.md) | Measured speed, language readiness, GPU gaps, signing rules, embedding Wasmtime, interfaces to adopt, developer workflow, history and security |
 | [sources.md](sources.md) | Every source used, and what still needs checking |
 
-Written 2026-12-19. The working copy with diagrams is a Claude doc; these files are the version kept with the code.
+Plan written 2026-12-19. First local timing run on 2026-12-21. The working copy with diagrams is a Claude doc; these files are the version kept with the code.
 Facts from sources are linked in [sources.md](sources.md); anything not yet checked is marked as such.

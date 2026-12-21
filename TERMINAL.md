@@ -2,6 +2,14 @@
 
 Use **ewiz.exe** on Windows or **ewiz** on Linux and macOS. The same binary offers an interactive builder and commands for scripts. You can package a game without installing ExeWiz as your file handler. The short `.ewz` and original `.ewiz` extensions have the same contents.
 
+## Run a native app in the foreground
+
+With the source build, use `ewiz Tool.ewz -- --help` or `ewiz exec Tool.ewz -- --help`. Double-click the same file to open the desktop entry. The 0.5.1 release only has the older `ewiz run` launch command.
+
+The child inherits your working directory and standard streams. ExeWiz waits for it and returns its exit status. Arguments after `--` go directly to the program. A new or changed package needs approval at a terminal. To run a trusted package with redirected input, use `ewiz exec --yes Tool.ewz -- args`. Approval here lasts one run. This command uses the exact local version and leaves update and approval preferences alone.
+
+For separate desktop and terminal programs, place an executable named `ewz-cli` (`ewz-cli.exe` on Windows) beside the desktop entry in each native build folder. On macOS place it alongside the `.app` bundle. ExeWiz verifies the whole tree before launch. Without a companion, Windows and Linux use the native entry itself. For Lua, WASI and web packages use `ewiz run`.
+
 ## Start a project
 
 Use a project you trust. The commands below create a starter, inspect its inputs, run a local preview and create a distribution. Only the local preview runs the example.
@@ -27,7 +35,7 @@ With no project argument, Doctor, Dev, Stage and Build use the working directory
 
 ## Try it with Orbit
 
-Open a terminal in the extracted kit. Run the following in PowerShell, Bash or Zsh.
+Open a terminal in the source checkout containing `examples/Orbit`. Use the path to your built `ewiz` executable in the following command.
 
 ```sh
 ./ewiz tui examples/Orbit

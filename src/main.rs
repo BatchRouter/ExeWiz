@@ -16,7 +16,7 @@ mod tui;
 #[command(
     version,
     about,
-    after_help = "Start a project  ewiz new MyGame --language web\nDiagnose         ewiz doctor MyGame\nBuild & test     ewiz build MyGame -o MyGame.ewz --test\nInteractive      ewiz tui [folder, recipe or package]\nAutomation       ewiz test MyGame.ewz --json\n\n.ewz and .ewiz use the same format."
+    after_help = "Start a project  ewiz new MyGame --language web\nDiagnose         ewiz doctor MyGame\nBuild & test     ewiz build MyGame -o MyGame.ewz --test\nTerminal         ewiz exec Tool.ewz -- --help\nInteractive      ewiz tui [folder, recipe or package]\nAutomation       ewiz test MyGame.ewz --json\n\n.ewz and .ewiz use the same format."
 )]
 struct Args {
     #[command(subcommand)]
@@ -133,6 +133,16 @@ enum Operation {
         updates: bool,
         #[arg(long)]
         yes: bool,
+    },
+    /// Run a native package in this terminal and return its exit status.
+    Exec {
+        package: PathBuf,
+        /// Approve this invocation without reading a prompt from the terminal.
+        #[arg(long)]
+        yes: bool,
+        /// Pass everything after -- to the packaged command as literal arguments.
+        #[arg(last = true)]
+        args: Vec<std::ffi::OsString>,
     },
     /// Keep a private copy for this account and approve it for direct launch.
     Install {
@@ -373,7 +383,18 @@ fn confirm(app: &App, verb: &str, yes: bool, updates: bool) -> Result<()> {
 fn main() -> Result<ExitCode> {
     exewiz::worker_entry();
     let interactive = io::stdin().is_terminal() && io::stdout().is_terminal();
-    let command = match Args::parse().command {
+    let mut argv: Vec<_> = std::env::args_os().collect();
+    // The short form accepts only child arguments. A downloaded filename or
+    // child option must never provide consent on the user's behalf.
+    if argv.get(1).is_some_and(|arg| {
+        exewiz::package::is_package(Path::new(arg)) && !arg.as_encoded_bytes().starts_with(b"-")
+    }) {
+        argv.insert(1, "exec".into());
+        if argv.get(3).is_none_or(|arg| arg != "--") {
+            argv.insert(3, "--".into());
+        }
+    }
+    let command = match Args::parse_from(argv).command {
         Some(command) => command,
         None if interactive => Operation::Tui { input: None },
         None => {
@@ -503,6 +524,44 @@ fn main() -> Result<ExitCode> {
             "{}",
             serde_json::to_string_pretty(&exewiz::package::inspect(&package)?)?
         ),
+        Operation::Exec { package, yes, args } => {
+            let app = resolve(&package)?;
+            ensure!(
+                !exewiz::package::is_portable_target(&exewiz::target(&app.info)?),
+                "Use ewiz run for browser, Lua or WASI packages"
+            );
+            if !app.approved && !yes {
+                ensure!(
+                    io::stdin().is_terminal(),
+                    "Unapproved package. Review it in a terminal first or explicitly use ewiz exec --yes for a trusted file"
+                );
+                eprintln!(
+                    "{} {} ({})\n{}\nSigning key (identity unverified): {}",
+                    app.info.name,
+                    app.info.version,
+                    app.info.id,
+                    app.path.display(),
+                    app.info.signer.as_deref().unwrap_or("unsigned")
+                );
+                eprint!("Run native code once with your account's permissions? [y/N] ");
+                io::stderr().flush()?;
+                let mut reply = String::new();
+                io::stdin().read_line(&mut reply)?;
+                ensure!(
+                    matches!(reply.trim().to_ascii_lowercase().as_str(), "y" | "yes"),
+                    "Cancelled"
+                );
+            }
+            let status = exewiz::run_terminal(&app, &args)?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::process::ExitStatusExt;
+                if let Some(signal) = status.signal() {
+                    return Ok(ExitCode::from((128 + signal) as u8));
+                }
+            }
+            std::process::exit(status.code().unwrap_or(1));
+        }
         Operation::Run {
             package,
             remember,

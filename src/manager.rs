@@ -600,3 +600,42 @@ pub(crate) fn launch_parts(
     let output = crate::runtime::launch(&info, &entry)?;
     Ok((info, note, output))
 }
+
+/// Run the exact reviewed native version, without fetching an update or
+/// changing its receipt. Keep the caller's working directory and standard I/O.
+pub fn run_terminal(app: &App, args: &[std::ffi::OsString]) -> Result<std::process::ExitStatus> {
+    let guard = lock()?;
+    unchanged(app)?;
+    ensure!(
+        !package::is_portable_target(&target(&app.info)?),
+        "Expected a native terminal application"
+    );
+    let (entry, preserved) = stage(&app.path, &app.info)?;
+    if let Some(old) = preserved {
+        eprintln!("Previous files kept at {}", old.display());
+    }
+    // A package can ship a separate CLI alongside its desktop entry. The
+    // entire tree, including this companion, was just checked against the archive.
+    let companion = entry.path.with_file_name(if cfg!(windows) {
+        "ewz-cli.exe"
+    } else {
+        "ewz-cli"
+    });
+    let binary = if companion.try_exists()? {
+        platform::copy_origin(&app.path, &companion, false)?;
+        &companion
+    } else {
+        &entry.path
+    };
+    ensure!(
+        binary.symlink_metadata()?.is_file(),
+        "No terminal executable. Include ewz-cli next to the desktop app"
+    );
+    let env = crate::sdk::environment(&app.info, &entry)?;
+    drop(guard);
+    std::process::Command::new(binary)
+        .envs(env)
+        .args(args)
+        .status()
+        .context("Could not run the packaged command in this terminal")
+}

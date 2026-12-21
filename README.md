@@ -46,7 +46,9 @@ grep -F '  ExeWiz-0.5.1-linux-x64.tar.gz' SHA256SUMS | sha256sum --check - &&
 
 The kits leave file associations alone. Open `ExeWiz` with no file and choose **Enable double-click** to register this copy for your account, or use the installer from the release page, which does that for you. Then double-click any `.ewz` file to run it. For the interactive terminal builder, run `./ewiz tui` in the extracted folder.
 
-## Build your first portable app
+## Quick start
+
+### Build your first portable app
 
 ExeWiz ships no sample apps, so make your own. After the one-line install, `ewiz` is on your PATH; in an extracted kit, use `./ewiz` instead.
 
@@ -64,7 +66,9 @@ Approve your own example to see a count that survives closing and reopening the 
 
 **Trust boundary.** Only use `build`, `dev`, `stage` and `dotnet` on projects you trust. Build systems can download dependencies and execute project scripts. Doctor and package tests do not run the app. A successful static report cannot certify runtime compatibility on a different machine.
 
-## Where to start
+## Features
+
+### Where to start
 
 Download `ExeWiz-Manual.html` from the release page and open it in a browser to read the entire handbook offline. Search by heading or use the browser's Find command to search the text. The example sources are included in the handbook and in the `examples` folder of this repository.
 
@@ -89,9 +93,11 @@ Download `ExeWiz-Manual.html` from the release page and open it in a browser to 
 | Test on a Mac without owning one | [Hosted Mac checks and Finder test plan](docs/macos-testing.md) |
 | Understand what the launcher verifies and stores | [Package format and runtime](ARCHITECTURE.md) |
 
-## Open your first package
+### Open your first package
 
-If you have the **preview kit**, extract the entire archive into a writable folder. Keep the two executables, sample files, guides and `examples` directory together. If you have the **source code**, [build the tools](#build-from-source) first. A source checkout contains the game source and recipes. The finished sample packages come in the kits.
+With the source build, run a native command in the foreground with `ewiz Tool.ewz -- --help`. See [terminal launch and approval](TERMINAL.md#run-a-native-app-in-the-foreground) for scripting and packaging details.
+
+Extract both executables into a writable folder. The sample sources and recipes are in the repository. If you have the source code, [build the tools](#build-from-source) first.
 
 | Preview kits | Runner and package tools | Terminal tool |
 |---|---|---|
@@ -99,9 +105,9 @@ If you have the **preview kit**, extract the entire archive into a writable fold
 | Linux x64 and ARM64 | `ExeWiz` | `ewiz` |
 | macOS Intel and Apple silicon | `ExeWiz.app` | `ewiz` |
 
-### Open a package
+#### Open a package
 
-1. Double-click an `.ewz` file, such as the `Hello.ewz` you built above. ExeWiz checks the archive, every file hash and, for signed packages, the signature. A damaged or tampered file stops here with an error message.
+1. Double-click an `.ewz` file, such as the `Counter.ewz` you built above. ExeWiz checks the archive, every file hash and, for signed packages, the signature. A damaged or tampered file stops here with an error message.
 2. The first time, a small dialog names the package and says whether it is signed and what it will do. Choose **Yes** to run it. ExeWiz remembers that answer for this exact file, so later double-clicks open it straight away.
 3. The app starts. A Lua or WebAssembly command shows its output in a small ExeWiz message, a browser app opens in your default browser and a native build runs as itself.
 4. Close the app. ExeWiz keeps a verified working copy for reuse. The original package stays where you put it.
@@ -110,7 +116,7 @@ ExeWiz shows no window of its own when it runs a package. Opening ExeWiz without
 
 For software from other people, check the source independently. A passing package test establishes integrity and extractability. It cannot establish that the code is safe. Native programs run with your account's permissions. Browser apps may access the network.
 
-### Make double-click work
+#### Make double-click work
 
 The Windows, macOS and Linux installers register `.ewz` and `.ewiz` for you. With a ZIP or tarball kit, open ExeWiz without a file and choose **Enable double-click** on the **Make** page or in **Settings**. This registers ExeWiz for the current account. If the OS asks which application to use, choose ExeWiz. No persistent service is needed. Use **Settings → Remove association** to disconnect the handler. Existing installations are retained.
 
@@ -118,7 +124,7 @@ The preferred extension is `.ewz`. Earlier `.ewiz` files use exactly the same fo
 
 On a first open, ExeWiz asks once before running the package. Answer **Yes** only if you trust where it came from. Approval is tied to the path and exact package bytes. Moving, renaming or independently replacing a file asks again. To withdraw approval or turn on signed updates, run `ewiz forget <file>` or open ExeWiz, choose **Open package**, change the settings and choose **Save preferences**. On Windows and Linux, `ExeWiz --manage <file>` opens that review screen directly. On macOS, use **Open package**: the app bundle passes only the package path through to ExeWiz.
 
-### Keep an installed copy
+#### Keep an installed copy
 
 Most packages need no installation: double-clicking runs them. To keep a managed copy with a menu shortcut, open ExeWiz, choose **Open package**, select a package built with `--install` and choose **Install**. A package built in install mode, such as a vendor's `*-Setup.ewz`, also runs directly on a double-click: its own setup program starts after the same one-time question.
 
@@ -131,11 +137,11 @@ Most packages need no installation: double-clicking runs them. To keep a managed
 
 Installation in ExeWiz manages a package for one account. If the payload is another installer, running it can make its own system changes. Use that software's own uninstaller for changes outside ExeWiz.
 
-## Create a package
+### Create a package
 
 Choose the input that matches your app. A browser project contains a local HTML entry and its assets. A native project contains separate builds for each required operating system and processor. A Windows executable alone cannot supply the Linux and Mac builds.
 
-### Fastest route from a terminal
+#### Fastest route from a terminal
 
 In a clone of this repository, which has the sample sources under `examples/`, run these commands from PowerShell, Bash or Zsh. Use a fresh output filename each time.
 
@@ -147,11 +153,11 @@ In a clone of this repository, which has the sample sources under `examples/`, r
 
 The first command makes a run-first file, the second makes an install-first file, and the third produces a machine-readable report. The Orbit sample game has one web entry, `index.html`. A successful report has `"ok": true`, `"executed": false` and a `web` result. To actually play the copy you just made, use `./ewiz run MyOrbit.ewz` and approve the prompt.
 
-### Smaller downloads
+#### Smaller downloads
 
 ExeWiz shares identical assets across platform builds automatically. For extra compression, select **Try ZipWiz compression** in the desktop builder, toggle **ZipWiz compression** in the terminal editor or add `--compression zipwiz` to `quick`, `build` or `pack`. The builder compares complete package sizes and keeps the smaller file. The extra pass costs build time and temporary disk space. Check the [launcher version](docs/storage.md) shown by the builder. Shared files, large packages, Lua and WASI require ExeWiz 0.4 even with standard compression.
 
-### C# and other languages
+#### C# and other languages
 
 Any language or engine can use the [native recipe](docs/packaging.md#package-native-builds) with its published binaries. No ExeWiz SDK is required. The optional [C# helper](docs/dotnet.md) calls the .NET SDK for each target, prepares unsigned Mac preview bundles and leaves a recipe for review. Only publish projects you trust, as MSBuild can execute project code.
 
@@ -160,7 +166,7 @@ Any language or engine can use the [native recipe](docs/packaging.md#package-nat
 ./ewiz pack dist/hello-publish/recipe.json -o dist/HelloWiz.ewz --compression zipwiz --test
 ```
 
-### Guided terminal builder
+#### Guided terminal builder
 
 Start `./ewiz` or double-click `ewiz.exe` in Windows Explorer. To open the example directly, use `./ewiz tui examples/Orbit`.
 
@@ -172,13 +178,13 @@ Start `./ewiz` or double-click `ewiz.exe` in Windows Explorer. To open the examp
 
 The [terminal guide](TERMINAL.md) covers every command, non-interactive use and JSON output.
 
-### Graphical packager
+#### Graphical packager
 
 Open **Pack**, select the package type and enter the name, version and default action. Expand **Package ID and updates** to choose an ID and optionally sign the release. Select the clean release folder and entry for each build. **Check coverage** validates the inputs. **Create .ewz…** writes a new file. The application inside can use any interface.
 
 **Everything under a source folder can ship**, including hidden assets. Package a clean export. Leave out personal data, build caches, private keys, credentials and unrelated files. The [authoring guide](docs/packaging.md) includes complete examples and format limits.
 
-## What runs where
+### What runs where
 
 | Input | Required coverage | Checks before launch |
 |---|---|---|
@@ -193,7 +199,7 @@ A universal native package needs all six native builds. For a smaller set use [p
 
 Real app behavior depends on the OS, libraries, browser, graphics drivers and hardware. Test each release on the machines you intend to support. Version 0.4 uses portable ASCII paths and regular files. Bundles dependent on symlinks, including many Mac frameworks, need a different distribution route until the format supports them.
 
-## Optional updates
+### Optional updates
 
 Updates are **off by default** and use separate preferences for a portable file and its installed copy. If the publisher included a signed update source, choose **Check and update** for a one-time update, or select **Update automatically when opening** and save the preference. Automatic checks run on launch. There is no background polling.
 
@@ -201,7 +207,7 @@ The new package must keep the original ID, display name, signing key, mode, upda
 
 For publishers, an update source enables signing with a key stored in your ExeWiz profile. Back it up privately before releasing. The [update walkthrough](docs/updates.md) demonstrates two signed versions locally without requiring a hosting service.
 
-## Storage and recovery
+### Storage and recovery
 
 | Platform | Usual ExeWiz profile |
 |---|---|
@@ -212,6 +218,10 @@ For publishers, an update source enables signing with a key stored in your ExeWi
 The profile contains `apps` for managed copies, `receipts` for approval and update choices, and `runtime` for extracted working folders. When ExeWiz detects a changed working folder, it can move that tree into `saved` before recreating clean files. It does not merge changes into the next version. Authors should keep lasting data in their app's normal user-data folder. Browser storage belongs to the browser.
 
 If a game seems to have lost a save, check the app's own data, the original browser profile, `saved` and any retained `runtime` folder before clearing anything. Publishers must also protect `publisher.ewiz-key`. See [storage and troubleshooting](docs/troubleshooting.md).
+
+## Research and benchmarks
+
+A prebuilt native executable was fastest in our [Linux launch test](research/launch.md). The same short Rust workload took a median 2.79 ms natively, 6.70 ms with locally precompiled WebAssembly and 53.87 ms when Wasmtime compiled it on each launch. These timings exclude package verification. See the [compression comparison](docs/compression.md) for download sizes.
 
 ## Build from source
 
@@ -233,6 +243,8 @@ The Mac workflow is manually triggered. It is designed to build separate Intel a
 
 Browse the [Wiz catalog](https://batchrouter.github.io/StartWiz/) or explore the shared [CoreWiz](https://github.com/BatchRouter/CoreWiz) desktop components. ExeWiz uses [ZipWiz](https://github.com/BatchRouter/ZipWiz) for optional compression. Read the [compression comparison](docs/compression.md) and [shared storage guide](docs/storage.md) for what the size measurements cover.
 
-## License and support
+## License
+
+### License and support
 
 ExeWiz is available under the [Apache License 2.0](https://github.com/BatchRouter/ExeWiz/blob/main/LICENSE). See [NOTICE](https://github.com/BatchRouter/ExeWiz/blob/main/NOTICE) and the bundled third-party notices. Use [GitHub issues](https://github.com/BatchRouter/ExeWiz/issues) for bugs and the [private reporting form](https://github.com/BatchRouter/ExeWiz/security/advisories/new) for security issues.

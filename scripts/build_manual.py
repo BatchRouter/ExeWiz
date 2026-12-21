@@ -29,8 +29,12 @@ PAGES = {
     "docs/macos-testing.md": ("mac", "Testing on macOS"),
     "packaging/README.md": ("build", "Building ExeWiz"),
     "ARCHITECTURE.md": ("format", "Format and runtime"),
+    "research/launch.md": ("launch-study", "Native and WebAssembly launch times"),
 }
 EXAMPLES = {
+    "research/measure.py": ("launch-driver", "Launch benchmark driver"),
+    "research/workload.rs": ("launch-workload", "Rust benchmark workload"),
+    "research/linux-x64.json": ("launch-results", "Linux x64 launch timings"),
     "examples/portable/Counter/main.lua": ("extra-0", "Counter Lua app"),
     "examples/portable/Greeting/main.wat": ("extra-1", "WASI greeting source"),
     "sdk/c/exewiz_sdk.h": ("extra-2", "C SDK"),
