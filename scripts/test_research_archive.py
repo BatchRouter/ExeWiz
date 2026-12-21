@@ -1,5 +1,6 @@
 """Keep the complete research archive, SDK and lab in the offline handbook."""
 from base64 import b64decode
+import hashlib
 from html.parser import HTMLParser
 from pathlib import Path
 import subprocess
@@ -7,6 +8,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from build_manual import EXAMPLES, PAGES, ROOT, build
+from export_research import checked_samples
 
 
 class Downloads(HTMLParser):
@@ -22,6 +24,28 @@ class Downloads(HTMLParser):
 
 
 class ResearchArchive(unittest.TestCase):
+    def test_export_rejects_missing_unexpected_and_changed_samples(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            samples = {f"Suite-{i}.ewz": bytes([i]) for i in range(8)}
+            pins = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n"
+                           for name, data in samples.items())
+            for name, data in samples.items():
+                (root / name).write_bytes(data)
+            self.assertEqual(dict(checked_samples(root, pins)), samples)
+            extra = root / "extra.ewz"
+            extra.touch()
+            with self.assertRaisesRegex(ValueError, "inventory"):
+                list(checked_samples(root, pins))
+            extra.unlink()
+            path = root / "Suite-0.ewz"
+            path.unlink()
+            with self.assertRaisesRegex(ValueError, "inventory"):
+                list(checked_samples(root, pins))
+            path.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "digest mismatch"):
+                list(checked_samples(root, pins))
+
     def test_research_sdk_and_lab_have_manual_destinations(self):
         names = subprocess.check_output(
             ["git", "ls-files", "-z", "--", "research", "sdk", "src/lab.rs", "src/lab"], cwd=ROOT

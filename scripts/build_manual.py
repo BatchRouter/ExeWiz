@@ -72,7 +72,16 @@ PAGES = {
     "research/launch.md": ("launch-study", "Native and WebAssembly launch times"),
 }
 EXAMPLES = {
+    "scripts/export_research.py": ("export-research", "Export the source and offline handbook"),
     "scripts/collect_local_suite.py": ("local-network-check", "Collect Linux platform results"),
+    "research/results/6c75a21.json": ("platform-6c75a21", "Platform reports at 6c75a21"),
+    "research/results/6c75a21-sum.json": ("sum-6c75a21", "Independent native builds at 6c75a21"),
+    "research/results/6c75a21-artifacts.json": ("artifacts-6c75a21", "Workflow archive checksums at 6c75a21"),
+    "research/results/hashwiz-compare_linux.py": ("hashwiz-py", "Reproduce the HashWiz timing trial"),
+    "research/results/hashwiz-linux-i7-7600u.json": ("hashwiz-json", "HashWiz timing samples on Linux"),
+    "research/results/bcbe5ab.json": ("platform-bcbe5ab", "Platform reports at bcbe5ab"),
+    "research/results/bcbe5ab-sum.json": ("sum-bcbe5ab", "Independent native builds at bcbe5ab"),
+    "research/results/bcbe5ab-artifacts.json": ("artifacts-bcbe5ab", "Workflow archive checksums at bcbe5ab"),
     "research/results/e415a53-linux.json": ("platform-e415-local", "Eight Linux clients and the network check"),
     "research/results/d37e6bc.json": ("platform-d37", "Platform reports at d37e6bc"),
     "research/results/d37e6bc-sum.json": ("sum-d37", "Independent native builds at d37e6bc"),

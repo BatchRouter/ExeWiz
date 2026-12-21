@@ -3,6 +3,7 @@
 import csv
 import json
 import re
+import statistics
 import unittest
 from pathlib import Path
 
@@ -60,6 +61,84 @@ class SuiteEvidence(unittest.TestCase):
                 self.assertIn("N12", row["outcomes"]["pass"])
                 self.assertFalse(row["outcomes"].get("fail"))
                 self.assertEqual(len(row["outcomes"]["pass"]), count - int(name in ("python", "js")))
+
+    def test_six_host_table_matches_the_recorded_network_runs(self):
+        results = RESEARCH / "results"
+        data = json.loads((results / "6c75a21.json").read_bytes())
+        archives = json.loads((results / "6c75a21-artifacts.json").read_bytes())
+        pairs = json.loads((results / "6c75a21-sum.json").read_bytes())
+        table = (results / "README.md").read_text(encoding="utf-8")
+        self.assertIs(data["qualified"], False)
+        self.assertEqual(archives["revision"], data["revision"])
+        self.assertEqual(pairs["revision"], data["revision"])
+        self.assertEqual(len(archives["archive_digests"]), 18)
+        self.assertEqual(pairs["run"], data["headless_run"])
+        self.assertEqual(pairs["run"], data["desktop_run"])
+        self.assertTrue(pairs["run"].endswith("/" + str(archives["run"])))
+        comparisons = [item["image_comparison"] for host in pairs["hosts"].values()
+                       for item in host["results"].values()]
+        self.assertEqual(len(comparisons), 24)
+        self.assertEqual(comparisons.count("identical"), 14)
+        systems = {"linux": "Linux", "macos": "macOS", "windows": "Windows"}
+        hosts = {f"{system}-{arch}" for system in systems for arch in ("arm64", "x64")}
+        self.assertEqual(set(data["headless"]), hosts)
+        self.assertEqual(set(data["desktop"]), hosts)
+        for host in hosts:
+            with self.subTest(host=host):
+                languages = {"c", "cpp", "csharp", "go", "java", "rust", "python", "js"}
+                if host in {"windows-arm64", "macos-x64"}:
+                    languages.remove("java")
+                totals = []
+                for mode in ("headless", "desktop"):
+                    profiles = data[mode][host]
+                    self.assertCountEqual([row["language"] for row in profiles], languages)
+                    for row in profiles:
+                        outcomes = row["outcomes"]
+                        self.assertIn("N12", outcomes["pass"])
+                        self.assertFalse(outcomes.get("fail"))
+                        self.assertEqual(len({case for group in outcomes.values() for case in group}), 83)
+                        native = row["language"] not in {"js", "python"}
+                        self.assertEqual("B02" in outcomes["pass"], native)
+                        self.assertEqual(len(outcomes["pass"]), (23 if mode == "headless" else 27) + native)
+                    totals.append(sum(len(row["outcomes"]["pass"]) for row in profiles))
+                ranges = []
+                for key in ("fps", "p95_ms"):
+                    values = [row["graphics"][key] for row in data["desktop"][host]]
+                    ranges.append(f"{min(values):.2f}–{max(values):.2f}")
+                system, arch = host.split("-")
+                label = systems[system] + " " + arch.replace("arm", "Arm")
+                cells = [label, len(languages) - 2, 2, *totals, *ranges]
+                self.assertIn("| " + " | ".join(map(str, cells)) + " |", table)
+
+    def test_network_repeat_preserves_every_profile_and_case(self):
+        def outcomes(data):
+            return {
+                (mode, host, row["language"]): (row["execution"], row["outcomes"])
+                for mode in ("headless", "desktop")
+                for host, profiles in data[mode].items()
+                for row in profiles
+            }
+
+        results = RESEARCH / "results"
+        first = json.loads((results / "6c75a21.json").read_bytes())
+        repeat = json.loads((results / "bcbe5ab.json").read_bytes())
+        self.assertNotEqual(first["revision"], repeat["revision"])
+        self.assertIs(repeat["qualified"], False)
+        self.assertEqual(first["package_sha256"], repeat["package_sha256"])
+        self.assertEqual(len(outcomes(repeat)), 92)
+        self.assertEqual(outcomes(first), outcomes(repeat))
+
+    def test_checksum_trial_uses_balanced_orders_and_matches_medians(self):
+        data = json.loads((RESEARCH / "results/hashwiz-linux-i7-7600u.json").read_bytes())
+        self.assertEqual(data["input_bytes"], 64 * 1024 * 1024)
+        self.assertEqual(len(set(data["executable_sha256"].values())), 3)
+        samples = data["samples"]
+        self.assertEqual(len(samples), 36)
+        for name, median in (("previous", 627.65), ("trial", 368.82), ("gnu", 331.39)):
+            times = [s["cpu_ns"] for s in samples if s["tool"] == name]
+            self.assertEqual(round(statistics.median(times) / 1e6, 2), median)
+            for position in range(3):
+                self.assertEqual(sum(r["tool"] == name for r in samples[position::3]), 4)
 
     def test_target_timings_use_pinned_inputs_and_balanced_trials(self):
         data = json.loads((RESEARCH / "results/target-checks-linux.json").read_bytes())

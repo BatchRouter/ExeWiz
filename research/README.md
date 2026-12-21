@@ -1,10 +1,23 @@
 # Research: one .ewz that runs natively on every machine
 
-Start with [Compiler qualification and language support](reports/Compiler%20qualification%20and%20language%20support.md) for what works today, which compilers to reuse and what to test next. The [83-case qualification catalog](reports/EWZ%20platform%20qualification.md) drives the lab. Read the [test results and reproduction steps](results/README.md) or inspect the [six-host results at 08bb20b](results/08bb20b.json).
+Start with [Compiler qualification and language support](reports/Compiler%20qualification%20and%20language%20support.md) for what works today, which compilers to reuse and what to test next. The [83-case qualification catalog](reports/EWZ%20platform%20qualification.md) drives the lab. Read the [test results and reproduction steps](results/README.md) or inspect the [six-host network and frame measurements](results/README.md#network-checks-on-six-hosts).
 
 The [installer study](reports/Installer%20compatibility.md) covers 136 releases across 20 projects. Its [per-release matrix](results/installer-matrix.tsv) records package digests, extracted targets and Linux checks. It tracks the existing native payload and web formats separately from compiler tests.
 
 The [Linux network measurements](results/README.md#language-network-checks-on-linux-x64) include a successful response and a truncated response for eight languages. The [McpWiz catalog](results/mcp-catalog-linux.json) records which operations an agent can discover for each project under the default local permissions.
+
+## Keep an offline copy
+
+From a clean ExeWiz checkout, install the [build dependencies](../packaging/README.md) and `markdown-it-py==4.0.0`. Run these commands at the repository root. On Windows use the path to `ewiz.exe`.
+
+```sh
+cargo build --locked --bins
+python3 scripts/export_research.py target/debug/ewiz dist/ExeWiz-Research.zip
+```
+
+The [exporter](../scripts/export_research.py) includes the committed source tree, all research and SDK files, `ExeWiz-Manual.html` and 16 source-only EWZ samples. It checks every generated sample against the committed SDK checksums and prints the ZIP digest. Choose a new output filename for each export.
+
+Unzip the archive and open the handbook in a browser. Use the development runner to open `samples/suite/Suite-rust.ewz` and select **Run all tests**. The smaller counter is in `samples/tally/Tally-rust.ewz`. See [language requirements](../sdk/conformance/README.md). The archive excludes installed compilers, the runner binary and historical installers.
 
 ## Compiler studies
 
@@ -58,6 +71,8 @@ Read the [goal and checklist](suite/goal.md), [20-project audit](suite/audit.md)
 The [performance study](suite/benchmarks.md) includes the [driver](suite/compare.py) and [raw observations](suite/cli-linux-x64.json). Keep the workload, versions and host with any speed comparison. The [mount inspector](suite/mount-inspector.md) shows how a native app uses the CoreWiz libraries.
 
 These 14 records come from [CoreWiz 37ea03d](https://github.com/BatchRouter/CoreWiz/tree/37ea03d0347c4dba09492c3eef85ff4c130f0d76) under its [Apache 2.0 license](suite/CoreWiz-LICENSE). They capture the state on 21 December 2026. CoreWiz maintains the [live checklist](https://github.com/BatchRouter/CoreWiz/blob/codex/wiz-release-audit/.fleet/wiz-goal.md). With both repositories checked out side by side, run `python3 scripts/snapshot_suite.py ../CoreWiz --check` from ExeWiz to reproduce the [snapshot](../scripts/snapshot_suite.py) and verify every file. The [combined headless and desktop workflow](../.github/workflows/native-source.yml) lives in ExeWiz.
+
+The [HashWiz follow-up](results/README.md#hashwiz-file-checksum-trial) includes the comparison script and raw measurements from the Linux SHA-256 trial.
 
 ## Earlier research
 

@@ -36,6 +36,8 @@ cmp targets.tsv research/results/mcp-installers.tsv
 
 ## Verification time by target count
 
+The same MCP replay with the optimized runner at `6c75a21` produced a byte-for-byte match for the [479 target records](../results/mcp-installers.tsv) from 0.5.1. Both runs used McpWiz `83993db` and the same 136 input digests. This checks extraction and reporting. It does not show that a target launched or that a public release includes the file.
+
 The first implementation verified the entire archive again for each target during staging. [6c75a21](https://github.com/BatchRouter/ExeWiz/commit/6c75a21) keeps the initial inspection and stages every target in a single second pass. It compares each staged tree against the verified manifest and removes the tree before extracting the next. Reopening the file at the end catches replacement of the original path.
 
 | Package | Targets | Previous median | New median | Previous CPU time | New CPU time |

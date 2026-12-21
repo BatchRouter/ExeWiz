@@ -1,5 +1,28 @@
 # Native platform test evidence
 
+## Network checks on six hosts
+
+[Run 50866869827](https://github.com/BatchRouter/ExeWiz/actions/runs/50866869827) at `6c75a21` passed on Linux, macOS and Windows, each on x64 and Arm64. The [92 reports](6c75a21.json) cover 46 of 48 language and host combinations in each mode. All 46 made a TCP connection from the sample itself, read the expected HTTP response and rejected a truncated one (N12). The two missing Java Native Image builds are Windows Arm64 and macOS x64.
+
+| Host | Native | Runtime | Headless passes | Desktop passes | FPS range | p95 frame interval range (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Linux Arm64 | 6 | 2 | 190 | 222 | 37.14–38.22 | 27.68–30.46 |
+| Linux x64 | 6 | 2 | 190 | 222 | 42.86–44.80 | 23.83–26.95 |
+| macOS Arm64 | 6 | 2 | 190 | 222 | 6.76–9.06 | 134.61–518.34 |
+| macOS x64 | 5 | 2 | 166 | 194 | 3.39–10.62 | 119.69–396.09 |
+| Windows Arm64 | 5 | 2 | 166 | 194 | 40.77–47.96 | 22.49–30.05 |
+| Windows x64 | 6 | 2 | 190 | 222 | 51.61–53.52 | 19.71–22.87 |
+
+The 1,092 headless and 1,276 desktop passes include repeated checks. A single native desktop run passed 28 of 83 cases. The other 55 comprise 41 planned checks, nine device checks and five permission checks. Each of the 12 Python and Node.js combinations passed 27 desktop cases. They use local interpreters and cannot supply a native executable for B02. Every report keeps `qualified` false.
+
+Frame ranges span the individual runs on each host. The shared renderer used llvmpipe on Windows and Linux and Apple Software Renderer on macOS. The slowest p95 exceeded half a second. A moving image can pass the motion check and still stutter. These readings cannot rank language speed or physical GPUs.
+
+The [24 independent builds](6c75a21-sum.json) compared the same Sum sources built directly and through EWZ. The programs passed the behavioral checks in all pairs. Fourteen pairs produced identical executable bytes. Ten differed. The [18 archive digests](6c75a21-artifacts.json) identify the downloaded workflow inputs.
+
+### Repeat with the installed lab revision
+
+[Run 50868514862](https://github.com/BatchRouter/ExeWiz/actions/runs/50868514862) at `bcbe5ab` repeated both modes on all six hosts after the change to Unix staging permissions. All eight package digests, execution types and per-case outcomes matched across the [92 reports](bcbe5ab.json). The [24 independent comparisons](bcbe5ab-sum.json) used the same sources and checks. Thirteen executable pairs matched byte for byte. The only change in that classification was C on Windows x64. Both builds still passed their tests, but their output hashes differed in the repeat. The evidence does not establish a cause. The [archive record](bcbe5ab-artifacts.json) contains the 18 verified workflow digests. The table above retains the first run's timings.
+
 ## Language network checks on Linux x64
 
 The [16 local reports at e415a53](e415a53-linux.json) cover eight programs in both headless and windowed mode. Each program sent an HTTP/1.0 request over its own TCP connection and returned an eight-byte response. In a separate process it rejected a seven-byte body advertised as eight, wrote no output and returned status 2. All connections used IPv4 loopback. The server sent the body in two writes. The OS may deliver both writes together.
@@ -19,6 +42,12 @@ python3 scripts/collect_local_suite.py headless desktop --checksums tested-hashe
 ```
 
 The [first Windows jobs](https://github.com/BatchRouter/ExeWiz/actions/runs/50865394725) failed during C++ compilation on both CPUs. The socket header defined macros that conflicted with `std::min` and `std::max`. The [fix](https://github.com/BatchRouter/ExeWiz/commit/dc5a97b) defines `NOMINMAX` before including that header. Only the C++ archive hashes changed. The Linux results above retain their original package hashes.
+
+## HashWiz file checksum trial
+
+The [HashWiz change](https://github.com/BatchRouter/HashWiz/commit/f1d2ede0bacb059addd277c17c2ef210b232164a) uses ring 0.17.14 for streaming SHA-256. On a Linux x64 Core i7-7600U, median CPU time for the CLI fell from 627.65 to 368.82 ms on a generated 64 MiB file. GNU sha256sum 9.4 took 331.39 ms. Other builds ran during the trial. A general speed claim would require more workloads, hosts and controlled runs.
+
+The [driver](hashwiz-compare_linux.py) and [36 samples](hashwiz-linux-i7-7600u.json) are unchanged copies from that Apache-2.0 HashWiz revision. Build the previous CLI at `4253da3` and the trial with Rust 1.100.1 using `cargo build --locked --release --no-default-features --bin hwz`. Run `python3 research/results/hashwiz-compare_linux.py /path/to/previous/hwz /path/to/trial/hwz` with Python 3.11 or later and GNU sha256sum. The driver validates every result against hashlib, rotates the order and retains the executable and input digests. These are CLI measurements. They exclude EWZ launch and installation time.
 
 ## Six-host comparisons before the language network check
 
@@ -95,19 +124,19 @@ For a combined ExeWiz workflow run, omit `--desktop-run` and supply six host dir
 
 ## Check a combined workflow run
 
-The [downloader](../../scripts/fetch_native_reports.py) checks the source workflow, commit and successful conclusion before downloading anything beyond metadata. It checks the SHA-256 of every archive and accepts only the expected JSON files for each runner. The [18 archive digests](8d2514a-artifacts.json) came from the GitHub Actions artifact records. The [source collector](../../scripts/collect_source_reports.py) compares host identities and reviewed package pins, validates the case counts and retains the original JSON digests. A differing executable hash remains visible.
+The [downloader](../../scripts/fetch_native_reports.py) checks the source workflow, commit and successful conclusion before downloading anything beyond metadata. It checks the SHA-256 of every archive and accepts only the expected JSON files for each runner. The [18 archive digests](6c75a21-artifacts.json) came from the GitHub Actions artifact records. The [source collector](../../scripts/collect_source_reports.py) compares host identities and reviewed package pins, validates the case counts and retains the original JSON digests. A differing executable hash remains visible.
 
-Use Python 3.11 or later and an authenticated GitHub CLI. Run the collectors with the package checksums and catalog from the tested revision. The commands below use the pre-N12 checkout at `8d2514a` or its matching inputs. Run from the repository root with a new output directory. Original workflow artifacts expire after seven days. The three JSON files checked into this directory retain the public results after expiration.
+Use Python 3.11 or later and an authenticated GitHub CLI. Run the collectors with the package checksums and catalog from the tested revision. The commands below use the network test at `6c75a21`. This checkout includes the matching catalog, checksums and archived results. Run from the repository root with a new output directory. Original workflow artifacts expire after seven days. The three JSON files checked into this directory retain the public results after expiration.
 
 ```sh
-sha=8d2514a98d38f8e7226b1102cd79a8221fa8f0e7
-run=50850197618
+sha=6c75a21b0cd2e70051c9dfe6f216a4e21d49756b
+run=50866869827
 python3 scripts/fetch_native_reports.py evidence --commit "$sha" --run "$run"
 python3 scripts/collect_source_reports.py evidence --commit "$sha" --run "$run" > sum.json
 python3 scripts/collect_suite_reports.py evidence --commit "$sha" --headless-run "$run" > suite.json
-cmp sum.json research/results/8d2514a-sum.json
-cmp suite.json research/results/8d2514a.json
-cmp evidence/artifacts.json research/results/8d2514a-artifacts.json
+cmp sum.json research/results/6c75a21-sum.json
+cmp suite.json research/results/6c75a21.json
+cmp evidence/artifacts.json research/results/6c75a21-artifacts.json
 ```
 
 ## Independent Go applications
