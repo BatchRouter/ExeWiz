@@ -43,6 +43,13 @@ jobs:
           set -euo pipefail
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          tools=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print | sort -V | tail -1)
+          test -x "$tools"
+          tool_dir=$(dirname "$tools")
+          export PATH="$tool_dir:$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           cd "$RUNNER_TEMP"
           curl -fsSL --retry 3 https://services.gradle.org/distributions/gradle-8.9-bin.zip -o gradle.zip
           echo 'd725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab  gradle.zip' | sha256sum -c
@@ -53,7 +60,7 @@ jobs:
           echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
           sudo chown "$USER" /dev/kvm
           echo no | avdmanager create avd -n Orbit -k "$image" --device pixel_6
-          "$ANDROID_HOME/emulator/emulator" -avd Orbit -port 5554 -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd Orbit -port 5554 -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader > "$RUNNER_TEMP/emulator.log" 2>&1 &
           timeout 300 bash -c 'until adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail -100 emulator.log; exit 1; }
           echo "DEVICE=emulator-5554" >> "$GITHUB_ENV"
       - name: Boot an empty iPhone simulator
