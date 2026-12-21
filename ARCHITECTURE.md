@@ -24,6 +24,8 @@ The packager stages the standard package once. It compresses the eligible data f
 
 If present, the signature covers the exact manifest bytes. Payload integrity comes from the signed file records. The verifier checks size and count limits, ZIP directory consistency, allowed methods and regular file types, portable path rules, member set, target coverage, file hashes, executable flags, entry headers and signature. It compares the package digest again after verification. Unsigned packages remain explicitly unsigned and cannot supply an update source. A valid key is evidence of continuity. Confirm publisher identity through an independent channel.
 
+`ewiz test` verifies the archive before staging. A second pass extracts one target at a time into private temporary storage, checks the tree against the manifest and removes it before the next target. Both passes check the archive digest before and after reading. The last check reopens the original path to detect replacement during the test. The command returns a complete report only after the staging and cleanup checks succeed. It never launches a target.
+
 [Size limits](docs/storage.md#storage-limits) depend on the manifest. Format 3 supports up to 200,000 logical files and 1 TiB of archive data. The local and HTTPS update pipelines retain the earlier copy limit of 4 GiB minus 128 MiB. Larger releases require a direct local installation. Relative paths have a 240-byte ceiling, 32 directory levels and portable ASCII components. No links, dot segments, Windows device names, reserved punctuation or case-insensitive collisions. Source trees must exclude other packages and private keys. Empty directories are not stored. ZIP metadata is intentionally strict. Use the packager to rebuild releases.
 
 ## Execution

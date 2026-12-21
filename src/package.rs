@@ -434,7 +434,7 @@ fn write_manifest<W: Write + Seek>(
 
 /// Verify the manifest, signature if present, and every payload file.
 pub fn inspect(path: &Path) -> Result<Info> {
-    let (manifest, digest, _) = container::verify(path, None)?;
+    let (manifest, digest, _) = container::verify(path, container::Mode::Inspect)?;
     Ok(manifest.into_info(digest))
 }
 
@@ -446,17 +446,35 @@ pub(crate) fn checked_runtime(
     target: &str,
     root: &Path,
 ) -> Result<Entry> {
-    let metadata = fs::symlink_metadata(root)?;
-    ensure!(
-        metadata.is_dir() && !is_link(&metadata),
-        "Runtime location was redirected"
-    );
     let manifest = container::manifest_for_digest(path, digest)?;
     let build = manifest
         .builds
         .iter()
         .find(|b| b.target == target)
         .context("Missing installed build")?;
+    checked_build(build, root)
+}
+
+/// Stage a previously inspected archive and verify each private tree against
+/// the same manifest. A digest check brackets the complete staging pass.
+pub(crate) fn test_builds(
+    path: &Path,
+    digest: &str,
+    mut visit: impl FnMut(&Path, Entry) -> Result<()>,
+) -> Result<()> {
+    container::verify(path, container::Mode::Test(digest, &mut visit))?;
+    // Reopen the path once as well. A rename can replace a file while the
+    // original descriptor and all of its contents remain unchanged.
+    container::manifest_for_digest(path, digest)?;
+    Ok(())
+}
+
+fn checked_build(build: &Build, root: &Path) -> Result<Entry> {
+    let metadata = fs::symlink_metadata(root)?;
+    ensure!(
+        metadata.is_dir() && !is_link(&metadata),
+        "Runtime location was redirected"
+    );
     let mut files = BTreeMap::new();
     collect(root, root, &mut files, &mut Budget::new(), 0)?;
     ensure!(
@@ -485,7 +503,7 @@ pub(crate) fn checked_runtime(
     }
     Ok(Entry {
         path: root.join(&build.entry),
-        target: target.to_owned(),
+        target: build.target.clone(),
     })
 }
 
@@ -503,7 +521,10 @@ pub fn extract(path: &Path, expected_digest: &str, target: &str, dest: &Path) ->
     let staging = tempfile::Builder::new()
         .prefix(".ewiz-extract-")
         .tempdir_in(&parent)?;
-    let (_, _, entry) = container::verify(path, Some((expected_digest, target, staging.path())))?;
+    let (_, _, entry) = container::verify(
+        path,
+        container::Mode::Extract(expected_digest, target, staging.path()),
+    )?;
     let entry = entry.context("Package has no requested target")?;
     match fs::symlink_metadata(&destination) {
         Ok(metadata) => {

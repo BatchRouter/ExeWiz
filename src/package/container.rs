@@ -31,9 +31,15 @@ pub(super) fn manifest_for_digest(path: &Path, expected: &str) -> Result<Manifes
     Ok(manifest)
 }
 
+pub(super) enum Mode<'a> {
+    Inspect,
+    Extract(&'a str, &'a str, &'a Path),
+    Test(&'a str, &'a mut dyn FnMut(&Path, Entry) -> Result<()>),
+}
+
 pub(super) fn verify(
     path: &Path,
-    extraction: Option<(&str, &str, &Path)>,
+    mut mode: Mode<'_>,
 ) -> Result<(Manifest, String, Option<String>)> {
     let file = open_regular(path)?;
     let size = file.metadata()?.len();
@@ -42,8 +48,8 @@ pub(super) fn verify(
     let layout = layout::preflight(&mut reader, size)?;
     reader.rewind()?;
     let digest = stream(&mut reader, size, &mut io::sink()).context("Hash package")?;
-    if let Some((expected, _, _)) = extraction {
-        ensure!(digest == expected, "Package digest changed since review");
+    if let Mode::Extract(expected, ..) | Mode::Test(expected, _) = &mode {
+        ensure!(digest == *expected, "Package digest changed since review");
     }
 
     let mut zip = ZipArchive::new(reader).context("Open ExeWiz ZIP")?;
@@ -103,9 +109,21 @@ pub(super) fn verify(
     let mut entry = None;
     let mut verified = BTreeSet::new();
     for build in &manifest.builds {
-        let destination = extraction
-            .filter(|(_, target, _)| *target == build.target)
-            .map(|(_, _, dest)| dest);
+        // The test visits every build, keeping only one private staging tree on disk.
+        let temporary = if matches!(mode, Mode::Test(..)) {
+            Some(
+                tempfile::Builder::new()
+                    .prefix("ewiz-test-")
+                    .tempdir()
+                    .context("Create a private temporary test directory")?,
+            )
+        } else {
+            None
+        };
+        let destination = match &mode {
+            Mode::Extract(_, target, dest) if *target == build.target => Some(*dest),
+            _ => temporary.as_ref().map(|directory| directory.path()),
+        };
         let binary = native::check_entry(
             &build.target,
             &build.entry,
@@ -162,11 +180,19 @@ pub(super) fn verify(
                 verified.insert(name);
             }
         }
-        if destination.is_some() {
+        if let Mode::Test(_, visit) = &mut mode {
+            let temporary = temporary.context("Missing temporary directory")?;
+            let checked = checked_build(build, temporary.path())
+                .and_then(|entry| visit(temporary.path(), entry))
+                .with_context(|| format!("Test {} payload", build.target));
+            let cleanup = temporary.close().context("Remove temporary test files");
+            checked?;
+            cleanup?;
+        } else if destination.is_some() {
             entry = Some(build.entry.clone());
         }
     }
-    if extraction.is_some() {
+    if matches!(mode, Mode::Extract(..)) {
         ensure!(
             entry.is_some(),
             "No compatible payload for the requested target"
