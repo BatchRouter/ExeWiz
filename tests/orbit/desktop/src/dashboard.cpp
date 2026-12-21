@@ -52,6 +52,18 @@ void Dashboard::exportReport(const orbit::Suite &suite, double now) {
     noticeUntil = now+6;
 }
 
+void Dashboard::focusResult(const orbit::Suite &suite) {
+    if (navigated || pendingOnly) return;
+    const auto rows = suite.snapshot();
+    for (size_t i = 0; i < rows.size(); ++i) {
+        if (rows[i].status == "fail") {
+            selected = int(i);
+            return;
+        }
+        if (rows[i].id == "G07") selected = int(i);
+    }
+}
+
 void Dashboard::draw(const orbit::Suite &suite, int y, const Result &result, double now, bool cancelled) {
     const int w = GetScreenWidth(), h = GetScreenHeight(), split = int(w*.55);
     const auto &trial = result.trial;
@@ -61,6 +73,7 @@ void Dashboard::draw(const orbit::Suite &suite, int y, const Result &result, dou
     Rectangle filter{float(w-192),float(y),164,32};
     const bool hover = CheckCollisionPointRec(GetMousePosition(),filter);
     if (IsKeyPressed(KEY_P) || (hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))) {
+        navigated = true;
         pendingOnly = !pendingOnly;
         selected = top = 0;
     }
@@ -75,10 +88,12 @@ void Dashboard::draw(const orbit::Suite &suite, int y, const Result &result, dou
     const int count = int(visible.size());
     const int capacity = std::max(1,(h-y-111)/26);
     const int delta = int(std::round(GetMouseWheelMove()));
+    const int previous = selected;
     selected += IsKeyPressed(KEY_DOWN) - IsKeyPressed(KEY_UP) - delta;
     selected += capacity * (IsKeyPressed(KEY_PAGE_DOWN) - IsKeyPressed(KEY_PAGE_UP));
     if (IsKeyPressed(KEY_HOME)) selected = 0;
     if (IsKeyPressed(KEY_END)) selected = count-1;
+    if (previous != selected) navigated = true;
     selected = std::clamp(selected,0,std::max(0,count-1));
     top = std::clamp(top, std::max(0,selected-capacity+1), selected);
     top = std::min(top,std::max(0,count-capacity));
@@ -100,7 +115,10 @@ void Dashboard::draw(const orbit::Suite &suite, int y, const Result &result, dou
         auto &row = *visible[top+i];
         const int rowY=first+26*i;
         const bool over = CheckCollisionPointRec(GetMousePosition(),{28,float(rowY),float(split-40),26});
-        if (over && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) selected = top+i;
+        if (over && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            selected = top+i;
+            navigated = true;
+        }
         if (selected == top+i || over)
             DrawRectangle(28,rowY,split-40,26,selected == top+i ? selectedRow : Color{35,46,74,255});
         DrawText(row.id.c_str(),40,rowY+5,16,sky);

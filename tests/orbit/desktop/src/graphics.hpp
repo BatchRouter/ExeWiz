@@ -5,7 +5,7 @@
 #include <string>
 
 struct Options {
-    bool smoke = false, full = false;
+    bool smoke = false, full = false, watch = false;
     std::uint32_t seed = 42;
     std::string selection;
     std::filesystem::path evidence, report;

@@ -1,6 +1,6 @@
 # Orbit Lab
 
-Orbit Lab uses one C++17 model to drive a rotating cube that rounds into a sphere, a moving image and a counter. Select **Run all tests** to measure a six-second cycle. The four checks cover model behavior, frame intervals, changes in the rendered shape and changes in the rendered image. They do not measure other subsystems such as audio or networking.
+Orbit Lab uses one C++17 model to drive a rotating cube that rounds into a sphere, a moving image and a counter. Select **Run all tests** to measure a six-second cycle. Desktop and Android also run local checks for calculations, storage, loopback networking and other parts of the 83-case catalog. Review the blocked and pending rows before interpreting the result. The iOS project still runs the four smoke checks for the model, timing, shape and moving image.
 
 Keep this directory together. Build from a clean copy with the normal tools for your platform.
 

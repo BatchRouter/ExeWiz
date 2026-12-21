@@ -28,9 +28,12 @@ REQUEST = b"GET /probe HTTP/1.0\r\n\r\n"
 BINARY = b"\x00\xff\r\n\x1a\x80\x00Z"
 GAPS = {
     "L09": "A media comparison alone cannot establish parity across all languages and build profiles.",
-    "P05": "The CLI has no binary stdin command or TTY detection result.",
     "P07": "Build cancellation, worker cancellation and descendant cleanup need separate fixtures.",
 }
+
+
+if os.name != "posix":
+    GAPS["P05"] = "Console Ctrl+C and native terminal handles require Windows console tests."
 
 
 def require(condition, reason):
@@ -142,7 +145,7 @@ class Driver:
         self.cases = {}
         self.vectors = {}
 
-    def invoke(self, folder, args, setup=None, stdin=b""):
+    def invoke(self, folder, args, setup=None, stdin=b"", tty=None):
         cwd = self.work / folder
         cwd.mkdir(exist_ok=True)
         env = {k: v for k, v in os.environ.items()
@@ -153,12 +156,20 @@ class Driver:
         event = {"cwd": cwd.relative_to(self.output).as_posix(), "argv": args}
         self.commands.append(event)
         started = time.monotonic()
-        with sp.Popen([self.binary, *args], cwd=cwd, env=env, stdin=sp.PIPE, stdout=sp.PIPE,
+        streams = dict(stdin=sp.PIPE, stdout=sp.PIPE)
+        if tty:
+            channel, fd = tty
+            streams[channel] = fd
+            event["terminal"] = channel
+        if stdin:
+            event.update(stdin_sha256=digest(stdin), stdin_size=len(stdin))
+        with sp.Popen([self.binary, *args], cwd=cwd, env=env, **streams,
                       stderr=sp.PIPE, start_new_session=(os.name == "posix")) as proc:
             try:
                 if setup:
                     setup(proc)
-                stdout, stderr = proc.communicate(stdin, timeout=15)
+                stdout, stderr = proc.communicate(stdin if streams["stdin"] == sp.PIPE else None, timeout=15)
+                stdout = stdout or b""
             finally:
                 if proc.poll() is None:
                     proc.kill()
@@ -215,7 +226,8 @@ class Driver:
         folder.mkdir()
         marker = folder / "user data"
         marker.write_bytes(b"keep")
-        bad = [["--unknown"], ["--case", "S04"], ["--suite", "wrong"], ["--suite", "full", "--case", "X99"],
+        bad = [["--unknown"], ["--watch", "--check"], ["--watch", "--suite", "full"],
+               ["--case", "S04"], ["--suite", "wrong"], ["--suite", "full", "--case", "X99"],
                ["--check", "--suite", "full"], ["--seed", "-1"], ["--suite", "full", "--seed", "4294967296"],
                ["--transform", "missing"], ["--count", "3", "add", "bogus"], ["--count", "1000", "undo"],
                ["--count", "+1", "reset"], ["--count", "0"], ["--probe-loopback", "65536"]]
@@ -290,10 +302,27 @@ class Driver:
         require(self.transfer("pipe") == (0, BINARY, b""), "Binary stdout was changed")
         reply = self.invoke("pipes", ["--count", "2", "undo"], stdin=b"\x00\xff\n")
         require(reply == (0, b"1\n", b""), "Unexpected output with redirected stdin")
-        detail = "Unicode cwd and arguments, closed/redirected stdin, exact binary stdout and separate stderr"
+        raw = fixture(self.seed)
+        command = ["--transform-stdio"]
+        require(self.invoke("pipes", command, stdin=raw) == (0, oracle(raw), b""),
+                "Binary stdin or stdout did not match the independent vector")
+        for bad in (b"", raw[:-1], raw + b"x", b"!" + raw[1:]):
+            code, out, error = self.invoke("pipes", command, stdin=bad)
+            require(code == 2 and not out and b"2000-byte" in error, "Bad record produced output")
+        detail = "Unicode cwd and arguments, exact binary pipes, EOF, four invalid inputs and separate stderr"
         if os.name == "posix":
             require(self.transfer("interrupt") == (-signal.SIGINT, b"", b""), "SIGINT did not stop the child")
-            detail += ", SIGINT"
+            import select
+            for channel in ("stdin", "stdout"):
+                master, slave = os.openpty()
+                try:
+                    code, out, error = self.invoke("terminal", command, stdin=raw, tty=(channel, slave))
+                    require(code == 2 and not out and b"Redirect" in error, f"Failed {channel} TTY detection")
+                    require(not select.select([master], [], [], 0)[0], "Wrote binary data to a terminal")
+                finally:
+                    os.close(slave)
+                    os.close(master)
+            detail += ", SIGINT and interactive stdin/stdout refusal"
         else:
             detail += ". Console Ctrl+C unverified on this platform"
         return detail

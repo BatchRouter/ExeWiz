@@ -1,6 +1,9 @@
 #include "graphics.hpp"
 #include "diagnostics.hpp"
 #include "network.hpp"
+#include "logic.hpp"
+#include <algorithm>
+#include <cstdio>
 #include "storage.hpp"
 #include <charconv>
 #include <chrono>
@@ -18,6 +21,7 @@
 #include <io.h>
 #else
 #include <raylib.h>
+#include <unistd.h>
 #endif
 
 namespace fs = std::filesystem;
@@ -82,10 +86,36 @@ bool number(const fs::path &text, Integer &value) {
     return parsed.ec == std::errc{} && parsed.ptr == end;
 }
 
+// Read exactly one bounded record. Binary output belongs in a file or pipe.
+int transformStream() {
+#ifdef _WIN32
+    const bool terminal = _isatty(_fileno(stdin)) || _isatty(_fileno(stdout));
+#else
+    const bool terminal = isatty(STDIN_FILENO) || isatty(STDOUT_FILENO);
+#endif
+    if (terminal) {
+        std::cerr << "Redirect both input and output before transforming binary data.\n";
+        return 2;
+    }
+#ifdef _WIN32
+    if (_setmode(_fileno(stdin),_O_BINARY) == -1 || _setmode(_fileno(stdout),_O_BINARY) == -1) return 2;
+#endif
+    std::vector<std::uint8_t> data(orbit::mediaSize);
+    if (!std::cin.read(reinterpret_cast<char *>(data.data()), data.size()) ||
+        std::cin.peek() != std::char_traits<char>::eof() || std::cin.bad() ||
+        !std::equal(orbit::mediaHeader.begin(), orbit::mediaHeader.end(), data.begin()) ||
+        !orbit::transformMedia(data)) {
+        std::cerr << "Expected one complete 2000-byte media record.\n";
+        return 2;
+    }
+    std::cout.write(reinterpret_cast<const char *>(data.data()), data.size()).flush();
+    return std::cout ? 0 : 2;
+}
+
 int usage() {
-    std::cerr << "Usage: orbit [--check | --suite full [--case ID] [--seed N]]"
+    std::cerr << "Usage: orbit [--watch | --check | --suite full [--case ID] [--seed N]]"
                  " [--report FILE] [--evidence DIR]\n"
-                 "       orbit --transform INPUT OUTPUT | --probe-loopback PORT\n"
+                 "       orbit --transform INPUT OUTPUT | --transform-stdio | --probe-loopback PORT\n"
                  "       orbit --count INITIAL add|undo|reset [...]\n";
     return 2;
 }
@@ -134,6 +164,7 @@ int main(int argc, char **argv) {
             std::cout << tally.count << '\n' << std::flush;
             return std::cout ? 0 : 2;
         }
+        if (argc == 2 && fs::path(argv[1]) == "--transform-stdio") return transformStream();
         if (argc == 4 && fs::path(argv[1]) == "--transform")
             return orbit::transformFile(argv[2],argv[3]);
         if (argc == 3 && fs::path(argv[1]) == "--probe-loopback") {
@@ -151,6 +182,7 @@ int main(int argc, char **argv) {
         for (int i = 1; i < argc; ++i) {
             const fs::path arg(argv[i]);
             if (arg == "--check") options.smoke = true;
+            else if (arg == "--watch") options.watch = true;
             else if (arg == "--suite" && i+1 < argc && fs::path(argv[i+1]) == "full") {
                 options.full = true;
                 ++i;
@@ -164,6 +196,8 @@ int main(int argc, char **argv) {
             else if (arg == "--report" && i+1 < argc) options.report = argv[++i];
             else return usage();
         }
+        if (options.watch && (options.full || options.smoke || !options.report.empty() || !options.evidence.empty()))
+            return usage();
         if ((options.full && options.smoke) || (!options.full && (seeded || !options.selection.empty())))
             return usage();
         if (options.full && !options.selection.empty() && !renderedCase(options.selection)) {

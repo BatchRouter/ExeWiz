@@ -3,6 +3,8 @@
 #include <filesystem>
 #include <raylib.h>
 
+void savePng(Image image, const std::filesystem::path &file);
+
 class Shape {
     Shader shader;
     Model model;

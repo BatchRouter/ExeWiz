@@ -1,6 +1,6 @@
 # Orbit Lab for Android
 
-The Android activity provides touch controls and a GLSurfaceView. Native C++ loads settings, updates the tally, moves the planet, renders the shape with OpenGL ES 3 and measures frame intervals. Android decodes the bundled PNG. The app needs no permissions or network access.
+The Android activity provides touch controls and a GLSurfaceView. Native C++ loads settings, updates the tally, moves the planet, renders the shape with OpenGL ES 3 and measures frame intervals. Android decodes the bundled PNG. The manifest requests INTERNET for local network tests. These connect to loopback addresses on the device.
 
 ## Build and launch
 
@@ -31,4 +31,8 @@ adb shell am start -S -W -n org.orbitlab.android/.MainActivity --ez selfTest tru
 adb logcat -s OrbitLab:I
 ```
 
-Wait for a new `ORBIT_LAB_RESULT status=PASS` or `status=FAIL` entry from the current launch. The window stays open. The four checks cover the model, rotating shape, moving image and frame intervals. The app samples three frames over a run of at least six seconds and reports median and p95 intervals in milliseconds. Use a physical device for hardware results. These checks do not test sound, networking or installation.
+Wait for a new `ORBIT_LAB_RESULT status=PASS` or `status=FAIL` entry from the current launch. The window stays open. The four checks cover the model, rotating shape, moving image and frame intervals. The app samples three frames over a run of at least six seconds and reports median and p95 intervals in milliseconds. Use a physical device for hardware results. This log entry covers the four smoke checks. Tap Results to inspect or export the separate 83-case report. Pending or blocked cases still need more work. For a debug build, collect the last report with the following command.
+
+```sh
+adb exec-out run-as org.orbitlab.android cat files/orbit-results.json > catalog.json
+```

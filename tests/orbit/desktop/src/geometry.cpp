@@ -134,6 +134,8 @@ Comparison compare(Image image, bool sphere) {
     return score;
 }
 
+}
+
 void savePng(Image image, const std::filesystem::path &file) {
     int size = 0;
     auto bytes = ExportImageToMemory(image, ".png", &size);
@@ -143,7 +145,6 @@ void savePng(Image image, const std::filesystem::path &file) {
     MemFree(bytes);
     out.close();
     if (!out) throw std::runtime_error("Cannot save render evidence");
-}
 }
 
 Shape::Shape(const std::filesystem::path &assets)

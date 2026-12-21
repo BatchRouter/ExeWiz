@@ -130,7 +130,7 @@ int run(const std::filesystem::path &assets, orbit::Tally tally, const Options &
     const auto ready = Clock::now();
     result.setupMs = std::chrono::duration<double, std::milli>(ready - setup).count();
     const bool automatic = options.smoke || options.full;
-    bool started = false, cancelled = false, diagnose = false;
+    bool started = false, cancelled = false, diagnose = false, finalFrame = false;
     while (!WindowShouldClose()) {
         double now = std::chrono::duration<double>(Clock::now()-ready).count();
         float w=GetScreenWidth(), h=GetScreenHeight(), x=w-400;
@@ -149,7 +149,7 @@ int run(const std::filesystem::path &assets, orbit::Tally tally, const Options &
             trial = {};
             cancelled = true;
             diagnose = false;
-        } else if (!activeRun && (pressed || (automatic && !started && now>.3))) {
+        } else if (!activeRun && !finalFrame && (pressed || ((automatic || options.watch) && !started && now>.3))) {
             if (!options.smoke) suite.start(options.seed,options.selection);
             suite.record({"G01","pass","Vertex and fragment shaders compile and link",
                           result.renderer + " / " + result.glVersion});
@@ -185,7 +185,17 @@ int run(const std::filesystem::path &assets, orbit::Tally tally, const Options &
         DrawText(TextFormat("MORPH   %.0f%%",pose.morph*100),48,104,17,active);
         DrawText(TextFormat("%.1f s   /   %d FPS",now,GetFPS()),48,panelY-55,17,dim);
         dashboard.draw(suite,panelY,result,now,cancelled);
+        if (finalFrame && !options.evidence.empty()) {
+            // Capture only this application's framebuffer after diagnostics have updated the rows.
+            rlDrawRenderBatchActive();
+            auto image = LoadImageFromScreen();
+            if (!IsImageValid(image)) throw std::runtime_error("Cannot read the results frame");
+            try { savePng(image,options.evidence/"results.png"); }
+            catch (...) { UnloadImage(image); throw; }
+            UnloadImage(image);
+        }
         EndDrawing();
+        if (finalFrame) return suiteStatus(suite);
         if (diagnose && trial.done && !suite.running()) {
             diagnose = false;
             const auto check = [&](const char *id, auto fn) {
@@ -200,10 +210,14 @@ int run(const std::filesystem::path &assets, orbit::Tally tally, const Options &
             check("G07",[&]{ return checkPipeline(reference,result.software,options.evidence); });
             check("G09",checkFormats);
             check("G10",[&]{ return checkContext(scene.planet.id); });
+            dashboard.focusResult(suite);
+            if (automatic) {
+                finalFrame = true;
+                continue;
+            }
         }
         if (automatic && cancelled) return 4;
-        if (automatic && trial.done && !suite.running())
-            return options.smoke ? (trial.passed == 4 ? 0 : 1) : suiteStatus(suite);
+        if (options.smoke && trial.done) return trial.passed == 4 ? 0 : 1;
         if (automatic && now > 90) {
             suite.cancel();
             return 5;
