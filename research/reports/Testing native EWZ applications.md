@@ -1,6 +1,6 @@
 # How to test native EWZ applications
 
-Keep **one versioned ExeWiz SDK** and a small binding for each language. Give every supported computer the same source package for a particular app, then test the program that computer builds. Start with the same small app in each language so a wrong result is easy to reproduce. Four languages passed **24 hosted behavior checks** across Windows, macOS and Linux on x64 and ARM64 ([workflow results](https://github.com/BatchRouter/ExeWiz/actions/runs/50815725874)). A later Linux x64 experiment exercised all eight implementations on the same pixels and audio samples. Six used native compilers and two used interpreters or runtime hosts. The remaining question is whether an independently authored app can build offline, launch from a file manager or terminal, and keep working after an update on each advertised system.
+Keep **one versioned ExeWiz SDK** and a small binding for each language. Give every supported computer the same source package for a particular app, then test the program that computer builds. Start with the same small app in each language so a wrong result is easy to reproduce. The [expanded six-host run](https://github.com/BatchRouter/ExeWiz/actions/runs/50821905730) passed 34 native builds and 12 runtime compatibility checks. Two Java builds were unavailable. The remaining question is whether an independently authored app can build offline, launch from a file manager or terminal, and keep working after an update on each advertised system.
 
 ## One package format can support several compilers
 
@@ -21,9 +21,26 @@ Java and C# illustrate why the language name alone is insufficient. A compiler c
 
 On 21 December 2026 the [hosted workflow at aec2c61](https://github.com/BatchRouter/ExeWiz/blob/aec2c61/.github/workflows/native-source.yml) built the CLI with desktop features disabled. Rust, Go, C and C++ each passed on six OS and CPU combinations. The [tested harness](https://github.com/BatchRouter/ExeWiz/blob/aec2c61/src/lab.rs) checked six count transitions, rejection of an unknown event and an SDK save round trip. The save operation ran in the host. The test identified each execution route from its adapter. It did not independently verify every child process architecture, exercise the window or run the later media checks.
 
-A subsequent **local Linux x64 run** of the [sample checker](../../scripts/check_lab.py) passed the expanded contract below for C, C++, Go, Rust, C# Native AOT, Java with GraalVM 25 Native Image, JavaScript with Node and Python. These are local observations from the development checkout. The hosted run above remains evidence for its original, smaller contract. The following archive fingerprints identify the local inputs and allow comparisons after a rebuild. A source change creates a new fixture.
+## Results from the expanded run
 
-| Local sample | Execution route | SHA-256 of tested source archive |
+On 21 December 2026, [revision 069b597](https://github.com/BatchRouter/ExeWiz/tree/069b597d297ebf15a2269ce838be505fa7032d8e) generated all eight archives independently on each runner. All 48 archive hashes matched the [reference list](../../sdk/conformance/SHA256SUMS). Each executable produced by a native compiler passed the host's format and CPU check. The [test driver](../../scripts/check_lab.py) then checked six transitions, invalid input, exact UTF-8, RGBA and PCM bytes, truncated input and saved state. Each row links to the build log.
+
+| Host | Native passes | Runtime passes | Coverage |
+| --- | ---: | ---: | --- |
+| [linux-arm64](https://github.com/BatchRouter/ExeWiz/actions/runs/50821905730/job/156846341904) | 6 | 2 | All eight exercised |
+| [linux-x64](https://github.com/BatchRouter/ExeWiz/actions/runs/50821905730/job/156846341877) | 6 | 2 | All eight exercised |
+| [macos-arm64](https://github.com/BatchRouter/ExeWiz/actions/runs/50821905730/job/156846341881) | 6 | 2 | All eight exercised |
+| [macos-x64](https://github.com/BatchRouter/ExeWiz/actions/runs/50821905730/job/156846341625) | 5 | 2 | Java unavailable |
+| [windows-arm64](https://github.com/BatchRouter/ExeWiz/actions/runs/50821905730/job/156846341824) | 5 | 2 | Java unavailable |
+| [windows-x64](https://github.com/BatchRouter/ExeWiz/actions/runs/50821905730/job/156846341250) | 6 | 2 | All eight exercised |
+
+All six hosts compiled C, C++, Rust, Go and C# Native AOT. The [workflow](../../.github/workflows/native-source.yml) also used GraalVM Community JDK 25 Native Image where the pinned release provided a matching download. JavaScript ran under Node and Python used its interpreter. The logs show Rust 1.100.1 and Go 1.27.0 across all six hosts. The workflow requested .NET 10.0.x and Node 24. A full record of system linker versions and dynamically loaded libraries remains outstanding.
+
+An earlier Windows run exposed an archive difference before execution. The ZIP creator system depended on the host. Setting that field explicitly restored identical package bytes. Keeping a digest for every input catches this regression even on hosts where a given compiler is unavailable.
+
+The same eight fingerprints below were tested on Linux x64 locally. Only the local virtual display test checked the window and keyboard. Hardware playback, native accessibility, GPU behavior and device changes still need separate evidence.
+
+| Sample | Execution route | SHA-256 of tested source archive |
 | --- | --- | --- |
 | C | Native | `2698b5ff357aeebfe1e0ca7b010e75482ff6b395dd4bc8824282e1c5916ef56c` |
 | C++ | Native | `045aa7c28302820eb7defb2363bd3ca7589c87f9665a3c71061e4659ea3f8f31` |
