@@ -111,9 +111,15 @@ pub(super) fn verify(
     for build in &manifest.builds {
         // The test visits every build, keeping only one private staging tree on disk.
         let temporary = if matches!(mode, Mode::Test(..)) {
+            let mut builder = tempfile::Builder::new();
+            builder.prefix("ewiz-test-");
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                builder.permissions(fs::Permissions::from_mode(0o700));
+            }
             Some(
-                tempfile::Builder::new()
-                    .prefix("ewiz-test-")
+                builder
                     .tempdir()
                     .context("Create a private temporary test directory")?,
             )

@@ -112,6 +112,11 @@ mod tests {
         let mut staged = None;
         let failed = package::test_builds(&path, &digest, |dir, entry| {
             assert_eq!(fs::read(entry.path)?, b"<h1>fixture</h1>");
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                assert_eq!(dir.metadata()?.permissions().mode() & 0o077, 0);
+            }
             staged = Some(dir.to_owned());
             anyhow::bail!("fixture check failed")
         });
