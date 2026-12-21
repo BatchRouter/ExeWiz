@@ -36,7 +36,7 @@ To rebuild, check out [CoreWiz b9b13f2](https://github.com/BatchRouter/CoreWiz/t
 
 With [McpWiz 4cfdd6a](https://github.com/BatchRouter/McpWiz/blob/4cfdd6afb884fb7e631572cf1b9cc4a56e0cad57/docs/tools.md#look-up-an-ewz-installer), call `wiz_guide` with `{"project":"SearchWiz","include_installers":true}`. Match the release and target, then check the file against the returned digest. The guide reads a fixed snapshot. It cannot tell whether the file is installed or whether a newer version exists.
 
-The [catalog audit](../../scripts/check_mcp_catalog.py) matched all 136 records on the registered Linux server. The default 20 guides and 15 read-only tools produced the same catalog as before. In a separate session rooted at the collection, we ran `exewiz_inspect` and `exewiz_test` on six files. All six returned the expected version and digest without executing the payload. SearchWiz v0.1.0 still identifies itself as `com.batchrouter.findwiz`, so code that derives the application ID from the filename would reject a valid file.
+The [catalog audit](../../scripts/check_mcp_catalog.py) matched all 136 records on the registered Linux server. The default 20 guides and 15 read-only tools produced the same catalog as before. We then used isolated read-only sessions to look up all 136 files by release and run `exewiz_inspect` and `exewiz_test` with the development runner at `d7a9096`. Every version and digest matched. The 479 target records matched the [earlier extraction results](../results/mcp-installers.tsv) byte for byte. No payload ran. The released ExeWiz 0.5.1 CLI also verified all 136 packages independently. SearchWiz v0.1.0 still identifies itself as `com.batchrouter.findwiz`, so code that derives the application ID from the filename would reject a valid file.
 
 ## Testing a package through an agent
 
@@ -51,6 +51,8 @@ Use Python 3.12 with `mcp==2.3.0`. The catalog command requires a trusted local 
 ```sh
 python3 scripts/check_mcp_catalog.py > local-catalog.json
 python3 scripts/check_mcp_installers.py /path/to/mwz /path/to/ewiz current history --jobs 2 > targets.tsv
+# For a versioned collection and a server that supports installer lookup, use this instead.
+python3 scripts/check_mcp_installers.py /path/to/mwz /path/to/ewiz --collection review --jobs 2 > targets.tsv
 cmp targets.tsv research/results/mcp-installers.tsv
 ```
 

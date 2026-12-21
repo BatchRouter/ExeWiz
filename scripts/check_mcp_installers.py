@@ -49,10 +49,21 @@ async def worker(args, root, queue, results):
         while queue:
             index, row = queue.pop()
             project, tag = row["repository"], row["release"]
-            directory = (args.current if row["package_kind"] == "current-native"
-                         else args.history / project / tag)
+            if args.collection is not None:
+                guide = await call(client, "wiz_guide", {"project": project, "include_installers": True})
+                entry, = [item for item in guide["installers"]["packages"] if item["release"] == tag]
+                filename = f"{project}-{tag}-Setup.ewz"
+                source = args.collection / filename
+                if (entry["file"] != filename or entry["sha256"] != row["sha256"]
+                        or entry["targets"] != sorted(row["extracted_targets"].split(","))
+                        or entry["bytes"] != int(row["bytes"]) or source.stat().st_size != entry["bytes"]):
+                    raise ValueError(f"Different installer guide or file size for {project} {tag}")
+            else:
+                directory = (args.current if row["package_kind"] == "current-native"
+                             else args.history / project / tag)
+                source = directory / row["file"]
             package = root / "input.ewz"
-            shutil.copyfile(directory / row["file"], package)
+            shutil.copyfile(source, package)
             if digest(package) != row["sha256"]:
                 raise ValueError(f"Different package for {project} {tag}")
             payload = {"path": package.name}
@@ -91,8 +102,15 @@ async def replay(args, base):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("mwz", "ewiz", "current", "history"):
-        parser.add_argument(name, type=Path)
+    parser.add_argument("mwz", type=Path)
+    parser.add_argument("ewiz", type=Path)
+    parser.add_argument("current", nargs="?", type=Path)
+    parser.add_argument("history", nargs="?", type=Path)
+    parser.add_argument("--collection", type=Path, help="Look up versioned files through wiz_guide")
     parser.add_argument("--jobs", type=int, choices=range(1, 5), default=1)
+    args = parser.parse_args()
+    if (args.collection is None and (args.current is None or args.history is None)
+            or args.collection is not None and (args.current is not None or args.history is not None)):
+        parser.error("Provide either CURRENT HISTORY or --collection DIR")
     with tempfile.TemporaryDirectory() as workspace:
-        asyncio.run(replay(parser.parse_args(), Path(workspace)))
+        asyncio.run(replay(args, Path(workspace)))
