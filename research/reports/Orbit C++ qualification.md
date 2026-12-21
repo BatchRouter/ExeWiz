@@ -97,6 +97,14 @@ A Linux VM or Windows cloud runner can verify native CPU behavior. Mark the grap
 - [ ] Make unattended runs use the same code as interactive tests. Define `--check` as the existing smoke mode. Add `--suite full`, `--case ID`, `--seed`, `--report` and an artifact directory. Provide equivalent mobile launch options. Export JSON, readable Markdown, logs, screenshots and raw measurements. Use exit 0 only for the requested complete pass, 1 for failed checks and 2 for invalid usage. Give incomplete, cancelled and timed-out runs distinct documented nonzero exits.
 - [ ] Run safe local checks by default. Use synthetic data, private profiles and temporary directories. Do not touch personal files or production endpoints. Request consent for sensors, real media and external services. Use disposable environments for destructive or destructive-failure simulations. Refusal must be safe and visible.
 
+## S10 database and archive evidence
+
+Use an isolated temporary database. The portable check stores a raw archive, changes both the schema and the payload in one transaction, proves the old row is still readable through another connection, checks contention, rolls back and commits a second migration. Compare each 17-byte read with the source, including the final short read. Reject a one-byte read beyond the end. Require a clean integrity check on reopen. The archive test also rejects truncated prefixes, corrupt headers, invalid runs and incorrect CRCs.
+
+On desktop, run the separate native test writer under the build driver. Wait until it flushes an uncommitted replacement, check for a busy writer from a second process and terminate only the disposable writer. Preserve the interrupted database and rollback journal before reopening. Recover the exact committed row, issue a new transaction and check it after another reopen. Replay recovery from copies and compare the recovered bytes. Keep this evidence separate from the in-app result. Android still requires its own process-death evidence. These checks cover SQLite and the declared Orbit archive format. They do not establish device power-loss behavior.
+
+See the SQLite documentation on [transaction modes](https://sqlite.org/lang_transaction.html), [incremental BLOB reads](https://sqlite.org/c3ref/blob_read.html) and [rollback journal recovery](https://sqlite.org/lockingv3.html).
+
 ## Work in this order
 
 1. **Freeze the test contract.** Generate the [case checklist](Orbit%20case%20checklist.md) from the catalog. For each case define the fixture, independent expected result, tolerance, time limit, negative control, actual owner and evidence to retain. Add the research subtests below. Independently review golden data. Never take the first C++ output as the expected answer.

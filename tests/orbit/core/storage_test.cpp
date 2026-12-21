@@ -180,7 +180,7 @@ int main(int argc, char **argv) {
             const auto row = orbit::checkStorage(id, 42);
             std::cout << id << " " << row.status << " " << row.observed << '\n';
             expect(row.id == id && !row.expected.empty() && !row.observed.empty(), "Incomplete report");
-            expect(row.status == (row.id <= "S05" ? "pass" : "blocked"), "Unexpected storage result");
+            expect(row.status == (row.id <= "S05" || row.id == "S10" ? "pass" : "blocked"), "Unexpected storage result");
         }
         expect(orbit::checkStorage("unknown", 42).status == "pending", "Unknown ID accepted");
         Fixture fixture;

@@ -10,6 +10,7 @@ import re
 
 from qualify_orbit import IDS, unique
 from orbit_build_checks import inspect_native
+from orbit_database import observe
 from hashlib import sha256
 import json
 import math
@@ -115,6 +116,7 @@ def check_rendered_catalog(path):
     states = {row["id"]: row["status"] for row in doc["cases"]}
     for case in ("G01", "G02", "G03", "G04", "G06", "G10"):
         require(states.get(case) == "pass", f"{case} did not complete successfully")
+    require(states.get("S10") == "pass", "Missing SQLite and archive results")
     check_graphics(doc["graphics"])
     return doc["graphics"]
 
@@ -289,6 +291,8 @@ def desktop_test(project, out):
     sp.run(["cmake", "-S", project, "-B", build, "-DCMAKE_BUILD_TYPE=Release"], check=True)
     sp.run(["cmake", "--build", build, "--config", "Release", "--parallel", "3"], check=True)
     sp.run(["ctest", "--test-dir", build, "-C", "Release", "--output-on-failure"], check=True)
+    observe(build / ("orbit_database_test.exe" if os.name == "nt" else "orbit_database_test"),
+            out / "database")
     executable = "orbit.exe" if os.name == "nt" else "orbit"
     app = out / "app"
     app.mkdir()

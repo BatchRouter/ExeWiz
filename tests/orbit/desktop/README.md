@@ -1,6 +1,6 @@
 # Orbit Lab desktop
 
-Use a C++17 compiler and CMake 3.22 or later. The first configure downloads raylib 6.2 and checks the archive against the SHA-256 digest in CMakeLists.txt. For an offline build, pass `-DFETCHCONTENT_SOURCE_DIR_RAYLIB=/path/to/raylib-6.2` with a verified source checkout.
+Use a C++17 compiler and CMake 3.22 or later. CMake downloads raylib 6.2 and SQLite 3.55.0 and verifies their archive hashes. To configure offline, extract verified copies first and pass both `-DFETCHCONTENT_SOURCE_DIR_RAYLIB=/path/to/raylib-6.2` and `-DFETCHCONTENT_SOURCE_DIR_ORBIT_SQLITE=/path/to/sqlite-amalgamation-3550000`. The latter directory must contain `sqlite3.c` and `sqlite3.h`.
 
 Use Visual Studio 2022 with Desktop development with C++ on Windows, or Xcode command line tools on macOS. On Debian or Ubuntu, install `build-essential cmake libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev`. A desktop OpenGL 3.3 context is required for the window.
 
@@ -82,3 +82,9 @@ CTest runs the two image cases without a display. Configure with `-DORBIT_GRAPHI
 Use `orbit --transform-stdio < input.bin > output.bin` to filter exactly one 2,000-byte record. Close the input to signal the end of the record. A missing or extra byte, wrong header or interactive terminal returns 2 with a diagnostic on stderr and no binary output. Shell redirection can overwrite an existing destination, so use a new file.
 
 The counter accepts an initial integer from 0 to 999 and one or more actions from `add`, `undo` and `reset`. It prints the final value followed by LF. The transform consumes the 2,000-byte media fixture specified in `core/logic.hpp` and creates a new file. The probe expects a local HTTP/1.0 fixture on the specified loopback port and writes its eight-byte body to standard output. Invalid input returns 2.
+
+## Database recovery
+
+Run `./build/orbit --suite full --case S10 --report storage.json` for the database and archive trial. It uses two private connections and leaves the interactive tally alone. A second writer must get `SQLITE_BUSY`. A reader must see the old record until commit. The trial rolls back schema and content together, retries from the other connection, closes both and checks the stored bytes after reopening.
+
+The separate `orbit_database_test --hold` executable is for a process supervising a crash test. Run it in an empty temporary working directory with an open standard input pipe. It creates `orbit-writer`, commits a four-byte record, overwrites it in a new transaction and flushes dirty pages. Wait for `ready`, check that another process cannot start a write and terminate just this test process. Copy the database and journal before opening either with SQLite. The reopened database must contain schema version 2 and a single row with ID 1, codec 2 and payload `0200FF07`. Closing the pipe normally performs an orderly rollback instead.

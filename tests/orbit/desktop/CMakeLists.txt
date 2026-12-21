@@ -13,14 +13,15 @@ FetchContent_Declare(raylib
     TLS_VERIFY TRUE
 )
 FetchContent_MakeAvailable(raylib)
+include(../core/sqlite.cmake)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Threads REQUIRED)
 add_library(orbit_core STATIC
     ../core/model.cpp ../core/suite.cpp ../core/logic.cpp
-    ../core/network.cpp ../core/transport.cpp ../core/storage.cpp ../core/process.cpp)
-target_link_libraries(orbit_core PUBLIC Threads::Threads)
+    ../core/network.cpp ../core/transport.cpp ../core/storage.cpp ../core/database.cpp ../core/process.cpp)
+target_link_libraries(orbit_core PUBLIC Threads::Threads PRIVATE orbit_database)
 find_package(ZLIB QUIET)
 if(ZLIB_FOUND)
     target_link_libraries(orbit_core PRIVATE ZLIB::ZLIB)
@@ -47,6 +48,9 @@ endforeach()
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(orbit_database_test ../core/database_test.cpp)
+    target_link_libraries(orbit_database_test PRIVATE orbit_core orbit_database)
+    set_target_properties(orbit_database_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "$<1:${CMAKE_BINARY_DIR}>")
     foreach(name test logic_test network_test storage_test transport_test suite_test)
         add_executable(orbit_${name} ../core/${name}.cpp)
         target_link_libraries(orbit_${name} PRIVATE orbit_core)

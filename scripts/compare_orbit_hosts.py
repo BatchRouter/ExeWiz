@@ -12,6 +12,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 from orbit import ROOT, check_apk, check_catalog, check_parallel, check_rendered_catalog, check_graphics, fingerprint, require
+from orbit_database import verify_recovery
 from orbit_build_checks import digest, native_target, verify_archive
 from orbit_interaction import has_focus, record, value_image
 from qualify_orbit import IDS, pinned, unique
@@ -39,6 +40,7 @@ def inspect_side(folder, host, sources):
                 require(package.namelist().count(f"lib/{abi}/liborbit.so") == 1,
                         f"Expected one Orbit library for {abi}")
     else:
+        verify_recovery(folder / "database")
         cpu = {"amd64": "x64", "x86_64": "x64", "aarch64": "arm64", "arm64": "arm64"}
         machine = cpu.get(environment["machine"].lower(), "unknown")
         require(environment["system"].lower() + "-" + machine == host

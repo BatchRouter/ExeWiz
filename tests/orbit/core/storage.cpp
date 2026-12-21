@@ -1,4 +1,5 @@
 #include "storage.hpp"
+#include "database.hpp"
 #include "logic.hpp"
 #include <algorithm>
 #include <array>
@@ -450,8 +451,8 @@ std::string archiveTrial(const fs::path &dir, const Bytes &bytes) {
     }
     writeBytes(bad, pack(bytes));
     require(unpack(bad) == bytes && unpack(path) == plain, "Binary archive mismatch");
-    return "Orbit raw-to-RLE migration, exclusive writer, rollback, commit, CRC32 and " +
-           std::to_string(compressed.size()) + " truncated prefixes checked. Needs database and cross-process trials.";
+    return databaseTrial(dir, old, compressed) + ". Orbit RLE, CRC32 and " +
+           std::to_string(compressed.size()) + " truncated prefixes rejected.";
 }
 }
 
@@ -523,6 +524,7 @@ Check checkStorage(std::string_view id, std::uint32_t seed) {
             } else if (id == "S10") {
                 c.expected = "Verify archive and database transactions and partial reads";
                 c.observed = archiveTrial(test.dir, bytes);
+                c.status = "pass";
             } else {
                 c.status = "pending";
             }
