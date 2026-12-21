@@ -415,12 +415,12 @@ fn main() -> Result<ExitCode> {
     let interactive = io::stdin().is_terminal() && io::stdout().is_terminal();
     let mut argv: Vec<_> = std::env::args_os().collect();
     // Bundled copies should print a command the user can actually type.
-    if let Some(program) = argv.first_mut()
-        && Path::new(&program)
-            .file_stem()
-            .is_some_and(|stem| stem.eq_ignore_ascii_case("ewz-cli"))
-    {
-        *program = "ewiz".into();
+    if let Some(program) = argv.first_mut() {
+        match Path::new(&program).file_name() {
+            Some(name) if name.eq_ignore_ascii_case("ewz-cli") => *program = "ewiz".into(),
+            Some(name) if name.eq_ignore_ascii_case("ewz-cli.exe") => *program = "ewiz.exe".into(),
+            _ => {}
+        }
     }
     // The short form accepts only child arguments. A downloaded filename or
     // child option must never provide consent on the user's behalf.
