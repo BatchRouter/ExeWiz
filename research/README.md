@@ -1,6 +1,6 @@
 # Research: one .ewz that runs natively on every machine
 
-Start with [Compiler qualification and language support](reports/Compiler%20qualification%20and%20language%20support.md) for what works today, which compilers to reuse and what to test next. The [83-case qualification catalog](reports/EWZ%20platform%20qualification.md) drives the lab. Read the [test results and reproduction steps](results/README.md) or inspect the [six-host results at 8d2514a](results/8d2514a.json).
+Start with [Compiler qualification and language support](reports/Compiler%20qualification%20and%20language%20support.md) for what works today, which compilers to reuse and what to test next. The [83-case qualification catalog](reports/EWZ%20platform%20qualification.md) drives the lab. Read the [test results and reproduction steps](results/README.md) or inspect the [six-host results at 08bb20b](results/08bb20b.json).
 
 The [installer study](reports/Installer%20compatibility.md) covers 136 releases across 20 projects. Its [per-release matrix](results/installer-matrix.tsv) records package digests, extracted targets and Linux checks. It tracks the existing native payload and web formats separately from compiler tests.
 
@@ -50,7 +50,7 @@ Build one reviewed source archive per app and use each host's native toolchain. 
 
 ## Suite records available offline
 
-Read the [goal and checklist](suite/goal.md), [20-project audit](suite/audit.md), [published release ledger](suite/published.md) and [candidate list](suite/candidates.md) without a second checkout. The [packaging guide](suite/packaging.md) describes how to rebuild the installers. The [Linux desktop results](results/linux-menu.tsv) cover both launch paths for 14 apps, with the published StartWiz bootstrap checked separately. See the [method and limits](reports/Installer%20compatibility.md#linux-desktop-shortcuts).
+Read the [goal and checklist](suite/goal.md), [20-project audit](suite/audit.md), [published release ledger](suite/published.md) and [candidate list](suite/candidates.md) without a second checkout. The [packaging guide](suite/packaging.md) describes how to rebuild the installers. The [Linux desktop results](results/linux-menu.tsv) cover both launch paths for 14 apps, with the published StartWiz bootstrap checked separately. See the [method and limits](reports/Installer%20compatibility.md#linux-desktop-shortcuts) and the [42 direct and packaged terminal comparisons](results/README.md#command-names-in-packaged-apps).
 
 The [performance study](suite/benchmarks.md) includes the [driver](suite/compare.py) and [raw observations](suite/cli-linux-x64.json). Keep the workload, versions and host with any speed comparison. The [mount inspector](suite/mount-inspector.md) shows how a native app uses the CoreWiz libraries.
 

@@ -4,6 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
+from check_source import image_comparison
 from collect_source_reports import collect, SUM, TARGETS
 
 
@@ -31,6 +32,33 @@ class IndependentComparisons(unittest.TestCase):
         self.assertEqual(result["direct_sha256"], "b" * 64)
         self.assertNotEqual(result["direct_sha256"], result["executable_sha256"])
         self.assertNotIn("private_path", result)
+
+    def test_only_the_four_coff_timestamp_bytes_can_vary(self):
+        image = b"MZ" + bytes(58) + (64).to_bytes(4, "little") + b"PE\0\0" + bytes(28)
+        self.assertEqual(image_comparison(image, image), "identical")
+        changed = image[:72] + bytes([1, 2, 3, 4]) + image[76:]
+        self.assertEqual(image_comparison(image, changed), "coff-timestamp-only")
+        for index in (0, 60, 64, 71, 76, len(image) - 1):
+            other = bytearray(changed)
+            other[index] ^= 1
+            self.assertEqual(image_comparison(image, other), "other-difference")
+        self.assertEqual(image_comparison(image, changed[:-1]), "other-difference")
+        self.assertEqual(image_comparison(image[:76], changed[:76]), "other-difference")
+
+    def test_timestamp_only_requires_windows_and_different_digests(self):
+        row = self.report["results"]["c"]
+        row["image_comparison"] = "coff-timestamp-only"
+        self.path.write_text(json.dumps(self.report))
+        with self.assertRaises(ValueError):
+            collect(self.root)
+        row["direct_sha256"] = "a" * 64
+        self.path.write_text(json.dumps(self.report))
+        result = collect(self.root)["windows/arm64"]["results"]["c"]
+        self.assertEqual(result["image_comparison"], "coff-timestamp-only")
+        other = self.root / "independent-ubuntu-24.04" / "independent.json"
+        other.write_text(json.dumps(self.report | {"os": "Linux", "target": "linux/amd64"}))
+        with self.assertRaises(ValueError):
+            collect(self.root)
 
     def test_incomplete_or_mislabeled_run_is_rejected(self):
         self.path.unlink()

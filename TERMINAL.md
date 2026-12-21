@@ -10,6 +10,8 @@ The child inherits your working directory and standard streams. ExeWiz waits for
 
 For separate desktop and terminal programs, place an executable named `ewz-cli` (`ewz-cli.exe` on Windows) beside the desktop entry in each native build folder. On macOS place it alongside the `.app` bundle. ExeWiz verifies the whole tree before launch. Without a companion, Windows and Linux use the native entry itself. For Lua, WASI and web packages use `ewiz run`.
 
+When packaging your own CLI, set its public name in the argument parser. Some programs derive usage instructions from the executable filename and display `ewz-cli` when packaged. The [command comparison](research/results/README.md#command-names-in-packaged-apps) checks both output streams and the exit code.
+
 ## Compile a trusted source package
 
 The development build accepts one Rust, C, C++ or Go source file with `ewiz lab pack-source FILE App.ewz`. Use `ewiz lab compile-source App.ewz --sha256 DIGEST OUTPUT` to build a native program without launching it. Use `ewiz lab run-source App.ewz --sha256 DIGEST -- ARGS` to build and run it once. These commands require a local compiler and a reviewed package digest. Both compiler and app have your account permissions. See the [four-language example](research/native/sum/README.md) before use.

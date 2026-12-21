@@ -44,6 +44,16 @@ def collect(directory):
             results[language] = dict(expected, executable_bytes=row["executable_bytes"],
                                      executable_sha256=row["executable_sha256"],
                                      direct_sha256=row["direct_sha256"])
+            # Older archives predate byte-level classification.
+            if "image_comparison" in row:
+                kind = row["image_comparison"]
+                same = row["direct_sha256"] == row["executable_sha256"]
+                allowed = ["identical"] if same else ["other-difference"]
+                if not same and system == "Windows":
+                    allowed.append("coff-timestamp-only")
+                if kind not in allowed:
+                    raise ValueError(f"Inconsistent byte comparison for {runner} {language}")
+                results[language]["image_comparison"] = kind
         hosts[host] = {"report_sha256": hashlib.sha256(raw).hexdigest(), "results": results}
     return hosts
 

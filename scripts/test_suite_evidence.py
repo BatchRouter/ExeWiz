@@ -76,3 +76,29 @@ class SuiteEvidence(unittest.TestCase):
             actual.add(key)
         self.assertEqual(actual, expected)
         self.assertEqual(len(launches), len(expected) + 1)
+
+    def test_terminal_comparisons_use_the_desktop_candidates(self):
+        packages = {
+            (row["repository"], row["version"], row["sha256"])
+            for row in rows("linux-menu.tsv")
+            if row["origin"] == "candidate"
+        }
+        flags = {"--version", "--help", "--ewz-test-unknown-flag"}
+        comparisons = rows("linux-cli.tsv")
+        self.assertCountEqual(
+            [
+                (r["repository"], r["version"], r["candidate_sha256"], r["argument"])
+                for r in comparisons
+            ],
+            [(*package, flag) for package in packages for flag in flags],
+        )
+        for row in comparisons:
+            self.assertEqual(row["direct_exit"], row["ewz_exit"])
+            error = row["argument"] == "--ewz-test-unknown-flag"
+            self.assertEqual(error, int(row["direct_exit"]) != 0)
+            self.assertEqual(error, int(row["direct_stderr_bytes"]) > 0)
+            self.assertEqual(not error, int(row["direct_stdout_bytes"]) > 0)
+            self.assertIn(row["output_comparison"], {"exact", "command-name"})
+        self.assertEqual(
+            sum(r["output_comparison"] == "exact" for r in comparisons), 31
+        )

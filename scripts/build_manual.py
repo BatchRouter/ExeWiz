@@ -72,6 +72,12 @@ PAGES = {
     "research/launch.md": ("launch-study", "Native and WebAssembly launch times"),
 }
 EXAMPLES = {
+    "research/results/08bb20b.json": ("platform-08bb", "Platform reports at 08bb20b"),
+    "research/results/08bb20b-sum.json": ("sum-08bb", "Independent native builds at 08bb20b"),
+    "research/results/08bb20b-artifacts.json": ("artifacts-08bb", "Workflow archive checksums at 08bb20b"),
+    "research/results/linux-cli.tsv": ("linux-cli", "Direct and packaged command results"),
+    "scripts/check_cli_names.py": ("cli-names", "Verify packaged command names"),
+    "scripts/test_suite_evidence.py": ("suite-evidence", "Cross-check archived measurements"),
     ".github/workflows/installers.yml": ("installed-menu", "Native installer checks"),
     "scripts/snapshot_suite.py": ("suite-snapshot-suite", "Reproduce the suite snapshot"),
     "scripts/check_installed_menu.py": ("suite-check-installed-menu", "Check installed menu shortcuts"),

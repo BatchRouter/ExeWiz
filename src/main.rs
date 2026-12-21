@@ -414,6 +414,14 @@ fn main() -> Result<ExitCode> {
     exewiz::worker_entry();
     let interactive = io::stdin().is_terminal() && io::stdout().is_terminal();
     let mut argv: Vec<_> = std::env::args_os().collect();
+    // Bundled copies should print a command the user can actually type.
+    if let Some(program) = argv.first_mut()
+        && Path::new(&program)
+            .file_stem()
+            .is_some_and(|stem| stem.eq_ignore_ascii_case("ewz-cli"))
+    {
+        *program = "ewiz".into();
+    }
     // The short form accepts only child arguments. A downloaded filename or
     // child option must never provide consent on the user's behalf.
     if argv.get(1).is_some_and(|arg| {

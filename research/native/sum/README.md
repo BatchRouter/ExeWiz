@@ -44,6 +44,12 @@ The table compares the two executable digests **within each host**. “Same” m
 
 The two build paths produced identical binaries in 14 of 24 pairs. The [full comparison](../../results/8d2514a-sum.json) records the source archive, both executable hashes, executable size, counts and diagnostic check. [Reproduce the archive](../../results/README.md#check-a-combined-workflow-run) from the original reports.
 
+### Repeat builds on Windows
+
+[The next six-host run](../../results/08bb20b-sum.json) produced 13 byte-identical pairs out of 24. Windows x64 C was the only change in equality. The source archive retained the same digest, and the EWZ-generated image remained 154,112 bytes. All 25 cases per executable and the three foreground invocations passed. The two earlier runs recorded hashes and sizes. Those data cannot identify which bytes changed.
+
+The [comparison driver](../../../scripts/check_source.py) now checks whether a difference is confined to the four-byte TimeDateStamp field in the [Microsoft PE/COFF file header](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#coff-file-header-object-and-image). It reports `coff-timestamp-only` only when every other byte matches. The field name alone does not prove a clock caused the difference. Raw hashes still determine byte equality. Reports from the two earlier runs have no such classification.
+
 The checks establish behavior for this input set. They do not identify the cause of differing binaries. For each mismatch, retain two direct builds and two EWZ builds, compare sections and linker metadata, then vary the build path and build time separately. A verified cache must include toolchain and target identity along with the source digest.
 
 ## Results on Linux x64

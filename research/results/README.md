@@ -1,5 +1,7 @@
 # Native platform test evidence
 
+[Run 50858603426](https://github.com/BatchRouter/ExeWiz/actions/runs/50858603426) at `08bb20b` matched all [92 platform reports](08bb20b.json) from the previous run on package identity, execution type and individual case outcomes. The [24 independent builds](08bb20b-sum.json) all passed their behavioral checks. The Windows x64 C program changed from equal to unequal executable digests. See the [compiler comparison](../native/sum/README.md#repeat-builds-on-windows) and [18 archive digests](08bb20b-artifacts.json). To repeat the collection below, substitute `08bb20bd68057354452dba884d2d00f63ba5f580` and `50858603426` and compare against the three files beginning with `08bb20b`.
+
 [Run 50850197618](https://github.com/BatchRouter/ExeWiz/actions/runs/50850197618) at `8d2514a` reproduced every platform case outcome at `8a0c58f`. The [92 reports](8d2514a.json) include 1,046 headless and 1,230 window passes across 46 language and host combinations. The [independent compiler comparison](../native/sum/README.md#four-programs-on-six-native-hosts) separately checks four command-line programs. These observations do not increase the number of implemented cases in the 83-case catalog.
 
 The [combined workflow at d47205a](https://github.com/BatchRouter/ExeWiz/actions/runs/50834013820) ran both modes on six native OS and CPU combinations. The [92 archived reports](d47205a.json) contain 1,046 headless and 1,230 window checks that passed, including repeated checks. Each of the 34 compiled profiles passed 23 and 27 checks respectively. The 12 runtime profiles passed 22 and 26. The [83-case catalog](../reports/EWZ%20platform%20qualification.md) includes tests that still need implementation, permission or hardware.
@@ -114,6 +116,24 @@ On 21 December 2026 the Linux x64 experiment used the CLI built from `814c629`. 
 3. After unpacking, the tool reported Go 1.27.3. Builds with empty and populated Go caches returned the expected UTF-8 result. Both executables hashed to `ac6df0eb1677fe7ff5beb5065b128507139b7119b602730334219b47cda15590`.
 
 This is a disposable Linux developer experiment. The script supplies the compiler outside the application archive. The desktop launcher still needs its own trusted installation, isolation, update and recovery policies. The trial leaves other hosts, hostile input and cache poisoning unqualified.
+
+## Command names in packaged apps
+
+On 21 December 2026, we compared 14 installed Linux x64 commands with the [same candidate files used for the desktop checks](linux-menu.tsv). Each ran in a disposable profile with no external network. The runner was [ExeWiz 08bb20b](https://github.com/BatchRouter/ExeWiz/commit/08bb20bd68057354452dba884d2d00f63ba5f580). The three arguments were `--version`, `--help` and an unknown option. All 42 exit codes matched. SearchWiz and SpaceWiz returned 1 for the invalid option. The other 12 returned 2.
+
+The [42 observations](linux-cli.tsv) preserve the original outcome. In 31 cases stdout and stderr were identical. In ten cases the packaged help or error text exposed the private filename `ewz-cli` instead of `awz`, `ewiz`, `gwz`, `mwz` or `twz`. The McpWiz version line also used `mcpwiz` instead of `mwz`. Replacing only these strings in the comparison explained all 11 differences. The acceptance check still requires an exact match.
+
+After the fixes, the same arguments passed with identical streams and exits in 15 of 15 comparisons. We built new single-target fixtures from [ApiWiz](https://github.com/BatchRouter/ApiWiz/commit/553959b), [GrepWiz](https://github.com/BatchRouter/GrepWiz/commit/ee2908b), [McpWiz](https://github.com/BatchRouter/McpWiz/commit/0684264), [TaskWiz](https://github.com/BatchRouter/TaskWiz/commit/bd06159) and this ExeWiz checkout. Each fixture put the command under its actual private filename. The public release assets remain unchanged. The new tests compare the ordinary program and the renamed copy on each host. The Linux job also packs and runs ExeWiz through itself.
+
+To reproduce the comparison, use [the Linux driver](../../scripts/check_cli_names.py) with a trusted command and an installer from the table. Use the actual digest from the matching row. Leave off both optional arguments to build a fresh single-target test package with a deliberately failing desktop entry.
+
+```sh
+python3 scripts/check_cli_names.py /path/to/ewiz /path/to/gwz \
+  --package /path/to/GrepWiz-Setup.ewz \
+  --sha256 ff6acbf2f13884f6d2458cf1a61e118d0a60c6bd78480adf23c0891a847e523c
+```
+
+The driver returns a failure for the original GrepWiz candidate because it finds the discrepancy. The [evidence check](../../scripts/test_suite_evidence.py) requires exactly one row per candidate and argument. Keep the original digests separate from any rebuilt installers.
 
 ## Foreground execution with GrepWiz
 

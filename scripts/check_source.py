@@ -49,6 +49,21 @@ def target(path):
     raise ValueError(f"Unknown native image for {path.name}")
 
 
+def image_comparison(built, direct):
+    """Classify a difference without altering either executable or its raw digest."""
+    if built == direct:
+        return "identical"
+    # The COFF header follows the four-byte PE signature. Only its four-byte
+    # TimeDateStamp field may differ for the narrow classification below.
+    if len(built) == len(direct) and len(built) >= 64 and built[:2] == b"MZ":
+        pe = struct.unpack_from("<I", built, 60)[0]
+        if (64 <= pe <= len(built) - 24 and built[pe:pe + 4] == b"PE\0\0"
+                and built[:pe + 8] == direct[:pe + 8]
+                and built[pe + 12:] == direct[pe + 12:]):
+            return "coff-timestamp-only"
+    return "other-difference"
+
+
 def direct_build(ext, dest):
     if ext == "go":
         return ["go", "build", "-trimpath", "-buildvcs=false", "-o", dest, "."]
@@ -135,9 +150,11 @@ def check(ewiz, ext, pin):
                   hashlib.sha256(malformed.read_bytes()).hexdigest(), dest, success=False)
         if dest.exists() or src.name.encode() not in bad.stderr or bad.stdout:
             raise ValueError(f"{ext} malformed build lacked a source diagnostic or left output")
+        built_bytes, direct_bytes = out.read_bytes(), direct.read_bytes()
         return {"package_sha256": pin, "package_bytes": package.stat().st_size,
-                "executable_sha256": hashlib.sha256(out.read_bytes()).hexdigest(),
-                "direct_sha256": hashlib.sha256(direct.read_bytes()).hexdigest(),
+                "executable_sha256": hashlib.sha256(built_bytes).hexdigest(),
+                "direct_sha256": hashlib.sha256(direct_bytes).hexdigest(),
+                "image_comparison": image_comparison(built_bytes, direct_bytes),
                 "executable_bytes": out.stat().st_size, "vectors_per_binary": len(VALID) + len(INVALID) + 3,
                 "foreground_checks": 3, "diagnostic": True}
 
