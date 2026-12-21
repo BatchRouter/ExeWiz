@@ -25,7 +25,7 @@ struct Window {
         SetConfigFlags(FLAG_WINDOW_RESIZABLE);
         InitWindow(1120,760,"Orbit Lab - C++");
         if (!IsWindowReady()) throw std::runtime_error("Cannot create OpenGL window");
-        SetTargetFPS(60);
+        SetTargetFPS(0);  // Measure frame throughput without an application timer.
         SetWindowMinSize(1000,720);
     }
     ~Window() { CloseWindow(); }
@@ -183,7 +183,7 @@ int run(const std::filesystem::path &assets, orbit::Tally tally, const Options &
             recordFrames(suite,result,reference);
         }
         DrawText(TextFormat("MORPH   %.0f%%",pose.morph*100),48,104,17,active);
-        DrawText(TextFormat("%.1f s   /   %d FPS",now,GetFPS()),48,panelY-55,17,dim);
+        DrawText(TextFormat("%.1f s   /   %d FPS   /   UNCAPPED",now,GetFPS()),48,panelY-55,17,dim);
         dashboard.draw(suite,panelY,result,now,cancelled);
         if (finalFrame && !options.evidence.empty()) {
             // Capture only this application's framebuffer after diagnostics have updated the rows.

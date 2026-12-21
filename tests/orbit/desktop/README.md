@@ -34,6 +34,10 @@ A graphical full run with `--evidence graphics` saves the final application fram
 
 The separate `--check` command opens the window and runs four smoke checks covering the model, timing, shape and moving image. Its report records setup, the renderer and frame intervals in milliseconds. Software OpenGL can run the checks. A driver name alone cannot establish physical GPU coverage.
 
+## Frame rate
+
+The desktop renderer runs uncapped and leaves vertical sync off by default. Motion follows elapsed time, so a higher frame rate adds samples without speeding up the animation. The counter measures application frames. The display, compositor or driver can limit how many distinct frames reach the screen. An uncapped window can use more GPU power. Close it with Escape when finished.
+
 ## Check the renderer
 
 The mesh has six subdivided faces with coincident edges. A vertex shader deforms it into a sphere and transforms the surface normals. The app compares real OpenGL readbacks with independent ray intersections and lighting calculations at both endpoints. It also renders a damaged seam and requires that control to fail. Pass `--evidence DIR` to save the cube, sphere and damaged control as PNGs. The log shows coverage and shading errors for each image.
