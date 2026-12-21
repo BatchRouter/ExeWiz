@@ -205,6 +205,27 @@ python3 scripts/check_terminal_linux.py /path/to/ewiz /path/to/gwz /path/to/Grep
 
 All four comparisons matched both output streams byte for byte. Ctrl+C in a private pseudo-terminal stopped the launcher and its blocked command. The first call staged the app in an empty profile. The other three reused that profile. These are single observations of different cases. The timings include package handling and process startup. They show a launch cost that needs profiling before making a speed claim. Repeat an identical workload under controlled cache conditions and time verification, staging and execution separately.
 
+### Streaming checksum comparison
+
+The [12 paired observations](terminal-stream.json) compare the release binaries built from the source at `a97c49e` and the change to ring 0.17.14 for the streaming SHA-256 calculation. Both versions performed the same archive, payload and working tree checks. Both used Rust 1.100.1, the default features and `cargo build --locked --release --bins`. The test ran on a Linux x64 Core i7-7600U with the powersave governor.
+
+| GrepWiz 0.2.0, warm launch | Median elapsed | p95 elapsed | Median CPU time | Highest peak RSS |
+| --- | ---: | ---: | ---: | ---: |
+| Previous build | 2,345 ms | 2,455 ms | 2,336 ms | 8,660 KiB |
+| With ring | 1,416 ms | 1,594 ms | 1,412 ms | 8,876 KiB |
+
+Median elapsed time fell 39.6% for this particular 69,351,320-byte package. Peak memory rose slightly. Both runners matched the standalone command's output and status on all measured runs. Even the faster packaged path still took over a second to search two lines. These numbers measure launch and verification overhead on one machine.
+
+Run the [terminal check](../../scripts/check_terminal_linux.py) with Python 3.11 or later and GNU time at `/usr/bin/time`. Each runner gets one warm-up, followed by 12 alternating pairs using the same profile. The nearest-rank p95 is the slowest sample at this count. CPU time includes child processes. Peak RSS comes from GNU time for each invocation. The same script checks Unicode, literal arguments, exit codes, stream handling and Ctrl+C separately.
+
+```sh
+python3 scripts/check_terminal_linux.py /path/to/trial/ewiz /path/to/gwz /path/to/GrepWiz-Setup.ewz --baseline /path/to/previous/ewiz --metrics launch.json
+```
+
+The [separate extraction trial](target-stream.json) used the same two runners with [the target check driver](../../scripts/compare_target_checks.py). In six warm pairs per archive, median verification time fell from 392 to 268 ms for FileWiz 0.1.0, from 658 to 420 ms for BenchWiz 0.1.0 and from 529 to 342 ms for StartWiz 0.2.0. Each pair returned identical JSON. These runs verified the packages without starting their programs.
+
+The same runner reproduced the [MCP installer inspection](mcp-installers.tsv) byte for byte for all 136 versions and 479 target records. The 16 Tally and platform sample files also retained their original digests. These are compatibility checks on the checksum change. See the [desktop study](../reports/Installer%20compatibility.md#first-launch-and-reopen) for launch outcomes and the [download check](../reports/Installer%20compatibility.md#public-download-links) for release availability.
+
 ### Removing duplicate inspection on explicit file runs
 
 [Change 6d13e20](https://github.com/BatchRouter/ExeWiz/commit/6d13e20) moves the full inspection of a path passed to `ewiz exec --yes` under the manager lock. It eliminates the preceding inspection on that path. The app ID and interactive confirmation paths still recheck the review. The manager continues to check the archive digest, verify staged files and reject portable packages for terminal execution. The Linux tests replace an extracted companion with the wrong binary and verify recovery without saving approval.

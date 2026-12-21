@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail, ensure};
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
+use ring::digest::{Context as DigestContext, SHA256};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, DateTime, System, ZipWriter};
 
@@ -900,7 +900,7 @@ fn stream(
     expected_size: u64,
     writer: &mut impl Write,
 ) -> Result<String> {
-    let mut hasher = Sha256::new();
+    let mut hasher = DigestContext::new(&SHA256);
     let mut remaining = expected_size;
     let mut buffer = [0; 64 * 1024];
     while remaining > 0 {
@@ -914,7 +914,7 @@ fn stream(
         reader.read(&mut buffer[..1])? == 0,
         "File expanded beyond its declared length"
     );
-    Ok(hex::encode(hasher.finalize()))
+    Ok(hex::encode(hasher.finish().as_ref()))
 }
 
 struct CappedWriter<'a>(&'a mut File);
@@ -1005,5 +1005,30 @@ mod extension_tests {
         }
         fs::copy(new, input.join("already-packed.ewz")).unwrap();
         assert!(check(&recipe).is_err());
+    }
+}
+
+#[cfg(test)]
+mod stream_tests {
+    use super::*;
+    use sha2::{Digest, Sha256};
+
+    #[test]
+    fn copied_bytes_and_manifest_digests_are_unchanged_across_buffer_edges() {
+        for len in [0, 1, 65535, 65536, 65537, 131073] {
+            let input: Vec<_> = (0..len).map(|i| (i % 251) as u8).collect();
+            let mut output = Vec::new();
+            let digest = stream(&mut input.as_slice(), len as u64, &mut output).unwrap();
+            assert_eq!(output, input);
+            assert_eq!(digest, hex::encode(Sha256::digest(&input)));
+        }
+    }
+
+    #[test]
+    fn a_size_mismatch_is_never_an_accepted_digest() {
+        let input = vec![42; 65537];
+        for size in [0, 65536, 65538] {
+            assert!(stream(&mut input.as_slice(), size, &mut io::sink()).is_err());
+        }
     }
 }

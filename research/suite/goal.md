@@ -1,8 +1,8 @@
 # Wiz suite goal and release checklist
 
-Snapshot of [CoreWiz 37ea03d](https://github.com/BatchRouter/CoreWiz/blob/37ea03d0347c4dba09492c3eef85ff4c130f0d76/.fleet/wiz-goal.md) on 21 December 2026. Links point to local copies where available. Run commands from CoreWiz.
+Snapshot of [CoreWiz 3766c21](https://github.com/BatchRouter/CoreWiz/blob/3766c219ba2052ee1672d46fed720f52d10609f3/.fleet/wiz-goal.md) on 21 December 2026. Links point to local copies where available. Run commands from CoreWiz.
 
-Updated 21 December 2026. Start here after a handoff. The [suite audit](audit.md) covers each repository. The [release ledger](published.md) covers each published tag. Keep the [earlier rollout record](https://github.com/BatchRouter/CoreWiz/blob/37ea03d0347c4dba09492c3eef85ff4c130f0d76/.fleet/wiz-suite.md) intact.
+Updated 21 December 2026. Start here after a handoff. The [suite audit](audit.md) covers each repository. The [release ledger](published.md) covers each published tag. Keep the [earlier rollout record](https://github.com/BatchRouter/CoreWiz/blob/3766c219ba2052ee1672d46fed720f52d10609f3/.fleet/wiz-suite.md) intact.
 
 ## Reusable goal
 
@@ -51,6 +51,8 @@ Updated 21 December 2026. Start here after a handoff. The [suite audit](audit.md
 - [x] Build local EWZ candidates for the 16 native app releases plus StartWiz. Check 69 target trees, including Windows-only previews. Install 14 Linux x64 candidates in disposable profiles and run their terminal help through the foreground runner. [Packaging details](packaging.md)
 - [x] Verify that the 16 hosted packages match the [local digests](candidate-SHA256SUMS). Launch 13 Linux x64 package windows on fresh virtual displays. Exercise TaskWiz separately with the demo flag to avoid live process data.
 - [x] Verify [63 native install and removal paths](audit.md#six-native-hosts) again in [run 50847554461](https://github.com/BatchRouter/CoreWiz/actions/runs/50847554461) across six hosts, including the 60 supported terminal help commands. The three Windows-only previews have no CLI assertion.
+- [x] Add a [first launch and reopen check](packaging.md#check-the-desktop-entry-twice) to the six-host install workflow. Include the separately published StartWiz setup. Count only app-owned windows from disposable profiles and require normal exit before relaunch.
+- [x] Observe two launches, normal close and removal for [47 app and host combinations](https://github.com/BatchRouter/CoreWiz/actions/runs/50872440453) on Linux and macOS. The Windows jobs had 19 timeouts and three pairs of undersized windows. None counts as a verified Windows desktop.
 - [ ] Run the real desktop entry of every installer on every declared target. Verify correct icon, first useful window, keyboard navigation, scaling, dark/light themes, file picker, cancellation, close and reopen. Keep process, shell and disk tests on disposable data and accounts. Use TaskWiz demo mode.
 - [ ] Verify first install, double-click association, upgrade with existing settings, damaged download, denied permission, offline behavior, rollback, clean removal and reinstall. Preserve user data and prior file associations.
 - [x] On Linux x64 compare the [optimized ExeWiz CLI](https://github.com/BatchRouter/ExeWiz/actions/runs/50830604982) running the pinned GrepWiz candidate with the installed command. Check literal arguments, Unicode filenames with spaces, relative paths, piped input, both output streams, exits 0, 1 and 2, repeated launch and Ctrl+C in a private terminal. In a [separate comparison](https://github.com/BatchRouter/ExeWiz/blob/7a5e2bf/research/results/README.md#removing-duplicate-inspection-on-explicit-file-runs), removing a duplicate inspection reduced median warm launch from 4,445 to 2,691 ms across six paired Linux x64 runs. Check other packages before generalizing.
@@ -103,6 +105,8 @@ Updated 21 December 2026. Start here after a handoff. The [suite audit](audit.md
 - [ ] Verify every app's supported operations are discoverable through typed MCP tools or documented as guide-only. Cover missing executables, unsupported OS, permission denial, cancellation, timeouts, output bounds, protocol compatibility and upgrade discovery.
 - [x] Open all 14 installed Linux application windows on a private display. Verify both EWZ file types resolve to ExeWiz and opening the Rust sample through the desktop requests permission to build.
 - [ ] Recheck all installed versions after upstream releases. Keep release candidates opt-in.
+
+- [ ] Resolve the [Windows launch failures](https://github.com/BatchRouter/CoreWiz/actions/runs/50872440453) on both architectures. Record [software rendering](packaging.md#windows-software-rendering) separately and require the unmodified installer on a supported desktop before claiming a pass.
 
 ## Evidence required before closing an item
 

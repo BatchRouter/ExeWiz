@@ -1,6 +1,6 @@
 # Wiz product audit
 
-Snapshot of [CoreWiz 37ea03d](https://github.com/BatchRouter/CoreWiz/blob/37ea03d0347c4dba09492c3eef85ff4c130f0d76/docs/wiz-audit.md) on 21 December 2026. Links point to local copies where available. Run commands from CoreWiz.
+Snapshot of [CoreWiz 3766c21](https://github.com/BatchRouter/CoreWiz/blob/3766c219ba2052ee1672d46fed720f52d10609f3/docs/wiz-audit.md) on 21 December 2026. Links point to local copies where available. Run commands from CoreWiz.
 
 21 December 2026 • [Goal and checklist](goal.md) • [All 136 releases](published.md) • [Candidate index](candidates.md) • [Packaging instructions](packaging.md)
 

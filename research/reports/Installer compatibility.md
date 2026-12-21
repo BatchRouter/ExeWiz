@@ -88,6 +88,33 @@ On 21 December 2026, 14 Linux x64 candidates and one published StartWiz package 
 
 The launch test exercises desktop dispatch after approval. It does not cover trust prompts, physical hardware or every application feature. DiskWiz reported no drives because the private root excluded host devices. Windows-only previews and projects distributed as resources remain outside these 14 results. All 15 tested packages use prebuilt programs.
 
+## First launch and reopen
+
+The [CoreWiz window test](https://github.com/BatchRouter/CoreWiz/tree/1fe26340cc4ac9ee4af81ebaf8bfbc65dedd06c8/scripts/ewz) runs each installed package twice with `ewiz run`. The probe accepts only a visible window at least 200 × 120 belonging to an executable in that installation's private runtime folder. It checks visibility again after a second, requests a normal close and waits for exit before reopening. The [collector](../../scripts/collect_desktop_launches.py) checks identities against the [release matrix](../results/installer-matrix.tsv), pairs both launches with the matching removal result, and rejects incomplete host logs.
+
+On a [private Linux x64 display](../results/reopen-local.tsv), all 13 compatible app candidates and the separately published StartWiz 0.2.14 setup passed both launches and removal. ExeWiz `bcbe5ab` ran in a separate Bubblewrap environment per candidate with no host network, home directory or running desktop. These checks complement the menu and file association tests above. A correctly sized window still needs checks for visual content, keyboard navigation, preferences, permissions and device access.
+
+The [hosted run](https://github.com/BatchRouter/CoreWiz/actions/runs/50872440453) used the same checks on six machines. The jobs used different sets of apps because some releases lack ARM64 binaries and three previews only support Windows x64. These are counts of app and host combinations. The local repeat above is excluded.
+
+| Original package on host | Confirmed pairs with removal | What the probe observed |
+| --- | ---: | --- |
+| [Linux x64](../results/reopen-linux-x64.tsv) | 14 / 14 | Two windows per app on a virtual display |
+| [Linux ARM64](../results/reopen-linux-arm64.tsv) | 5 / 5 | Two windows per app on a virtual display |
+| [macOS on Apple silicon](../results/reopen-macos-arm64.tsv) | 14 / 14 | Two windows per app |
+| [macOS on Intel](../results/reopen-macos-x64.tsv) | 14 / 14 | Two windows per app |
+| [Windows ARM64](https://github.com/BatchRouter/CoreWiz/actions/runs/50872440453/job/157024498069) | 0 / 5 | No qualifying window before the 40-second deadline |
+| [Windows x64](https://github.com/BatchRouter/CoreWiz/actions/runs/50872440453/job/157024498096) | 0 / 17 | 14 timeouts and three pairs of small windows |
+
+The [Windows record](../results/windows-first.tsv) includes the package and executable hashes for each target. FileWiz, KeyWiz and ShellWiz showed windows 149 pixels tall on both attempts and uninstalled. All three applications can display an error dialog. The first probe accepted them because they cleared its 120-pixel threshold. We cannot confirm that any of the three reached its main view. The [updated probe](../suite/desktop.ps1) checks the window class, a minimum height of 240 pixels and the process exit code. The other 19 cases reached the first launch but produced no matching window. A timeout alone cannot identify the cause.
+
+The [software rendering experiment](../suite/packaging.md#windows-software-rendering) keeps the original packages intact. It adds a pinned OpenGL library to a temporary package for each Windows target and records the executable hash so we can compare it against the original. A successful result here would establish compatibility with that renderer. The original packages still need a Windows desktop test with a working graphics driver.
+
+## Public download links
+
+The [DocWiz candidate](https://github.com/BatchRouter/DocWiz/tree/ee5aba5626b82a8c4e8b7907c6e39f99e6e49ac8) contains 22 HTML pages. On 21 December 2026, anonymous HTTPS HEAD requests following redirects returned HTTP 200 for [138 distinct release asset links](../results/doc-links.tsv). The only linked EWZ is the published StartWiz 0.2.14 picker. TaskWiz uses direct downloads because the picker lacks it. These responses establish availability at the time of the check. They establish neither integrity nor installability.
+
+The local DocWiz 0.2.2 candidate had SHA-256 `163ba028aebf918ac976c23e79229ac74cf7b24fa8f3ce81ebd1e455d17ed12b`. Both release checksums matched. Offline search, download links and page widths passed on the extracted site at 390 and 1280 pixels. This build remains separate from the published release ledger.
+
 ## Implications for the source format
 
 Keep independent results for package integrity, compiler output and runtime behavior. Record the intended target and the actual host architecture, then check the resulting executable and native dependencies. A package that launches through a browser, interpreter or embedded executable must keep that classification even when its visual tests pass. Use the [source-only conformance suite](../../sdk/conformance/README.md) to compare compiler profiles separately.

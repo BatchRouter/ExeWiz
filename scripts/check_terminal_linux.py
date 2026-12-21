@@ -1,6 +1,9 @@
 """Check an explicitly trusted GrepWiz package against its installed Linux CLI."""
 import argparse
 import hashlib
+import json
+import platform
+import resource
 import os
 from pathlib import Path
 import pty
@@ -59,27 +62,55 @@ def interrupt(command, env):
             os.waitpid(pid, 0)
 
 
-def compare(baseline, candidate, direct, package):
+def digest(path):
+    with Path(path).open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def cpu_ns():
+    stats = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return round((stats.ru_utime + stats.ru_stime) * 1e9)
+
+
+def compare(baseline, candidate, direct, package, metrics):
     """Alternate two locked release builds with identical stdin and a shared warm profile."""
     payload = "line 1\nÅ雪🧭\n".encode()
     args = ["-F", "Å雪🧭", "-"]
     tools = {"baseline": baseline, "candidate": candidate}
     times = {key: [] for key in tools}
+    samples = []
     with tempfile.TemporaryDirectory() as work:
         env = dict(os.environ, HOME=work, EXEWIZ_HOME=str(Path(work) / "profile"))
         ref = subprocess.run([*direct, *args], input=payload, capture_output=True,
                              check=True, timeout=60, env=env)
-        for i in range(7):
+        peak = Path(work) / "peak-kib"
+        timer = ["/usr/bin/time", "-f", "%M", "-o", peak] if metrics else []
+        for i in range(13 if metrics else 7):
             for key in (list(tools) if i % 2 == 0 else list(tools)[::-1]):
+                cpu = cpu_ns()
                 start = time.perf_counter()
-                result = subprocess.run([tools[key], "exec", "--yes", package, "--", *args],
+                result = subprocess.run([*timer, tools[key], "exec", "--yes", package, "--", *args],
                                         input=payload, capture_output=True, env=env, cwd=work,
                                         timeout=60, check=True)
                 elapsed = round((time.perf_counter() - start) * 1000, 3)
+                used = cpu_ns() - cpu
                 if result.stdout != ref.stdout or not result.stdout or result.stderr or ref.stderr:
                     raise ValueError(f"{key} output mismatch")
                 if i:  # Both tools get a warm-up. Exclude both from the comparison.
                     times[key].append(elapsed)
+                    if metrics:
+                        samples.append({"round": i, "binary": key, "wall_ms": elapsed,
+                                        "cpu_ns": used, "max_rss_kib": int(peak.read_text())})
+    if metrics:
+        results = {
+            "host": platform.machine(), "package_sha256": digest(package),
+            "binary_sha256": {name: digest(path) for name, path in tools.items()},
+            "gwz_sha256": digest(direct[0]), "stdin_sha256": hashlib.sha256(payload).hexdigest(),
+            "stdout_sha256": hashlib.sha256(ref.stdout).hexdigest(), "samples": samples,
+        }
+        with metrics.open("x", encoding="utf-8") as output:
+            json.dump(results, output, indent=2)
+            output.write("\n")
     for name, samples in times.items():
         print(f"{name} warm ms {samples}, median {statistics.median(samples):.3f}")
 
@@ -90,16 +121,18 @@ def main():
     parser.add_argument("gwz", type=Path)
     parser.add_argument("package", type=Path)
     parser.add_argument("--baseline", type=Path, help="Compare a previous ewiz build with the candidate")
+    parser.add_argument("--metrics", type=Path, help="Record 12 warm pairs with CPU time and GNU time peak RSS")
     args = parser.parse_args()
+    if args.metrics and (not args.baseline or args.metrics.exists()):
+        parser.error("--metrics needs --baseline and a new output file")
     package = args.package.resolve(strict=True)
-    with package.open("rb") as stream:
-        sha = hashlib.file_digest(stream, "sha256").hexdigest()
+    sha = digest(package)
     if sha != "ff6acbf2f13884f6d2458cf1a61e118d0a60c6bd78480adf23c0891a847e523c":
         raise ValueError("This test requires the reviewed GrepWiz setup archive")
     cli = [str(args.ewiz.resolve(strict=True)), "exec", "--yes", str(package), "--"]
     direct = [str(args.gwz.resolve(strict=True))]
     if args.baseline:
-        compare(args.baseline.resolve(strict=True), cli[0], direct, package)
+        compare(args.baseline.resolve(strict=True), cli[0], direct, package, args.metrics)
     with tempfile.TemporaryDirectory(prefix="EWZ å ") as temp:
         env = dict(os.environ, HOME=temp, EXEWIZ_HOME=str(Path(temp) / "profile"))
         name = "a file 雪.txt"

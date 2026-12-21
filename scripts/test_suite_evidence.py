@@ -154,6 +154,25 @@ class SuiteEvidence(unittest.TestCase):
                                   [(i, name) for i in range(1, 7) for name in ("before", "after")])
             self.assertTrue(all(t["wall_ns"] > 0 and t["cpu_ns"] > 0 for t in case["samples"]))
 
+    def test_stream_timings_share_the_same_binaries_and_pinned_packages(self):
+        results = RESEARCH / "results"
+        launch = json.loads((results / "terminal-stream.json").read_bytes())
+        extract = json.loads((results / "target-stream.json").read_bytes())
+        self.assertEqual(launch["binary_sha256"]["baseline"], extract["binary_sha256"]["before"])
+        self.assertEqual(launch["binary_sha256"]["candidate"], extract["binary_sha256"]["after"])
+        pins = {(r["repository"], r["release"]): r["sha256"] for r in rows("installer-matrix.tsv")}
+        self.assertEqual(launch["package_sha256"], pins["GrepWiz", "v0.2.0"])
+        self.assertEqual(len(extract["cases"]), 3)
+        for case in extract["cases"]:
+            self.assertEqual(case["sha256"], pins[case["repository"], case["release"]])
+            self.assertEqual(len(case["samples"]), 12)
+        for name, median, high, rss in (("baseline", 2345, 2455, 8660), ("candidate", 1416, 1594, 8876)):
+            samples = [s for s in launch["samples"] if s["binary"] == name]
+            self.assertEqual([s["round"] for s in samples], list(range(1, 13)))
+            self.assertEqual(round(statistics.median(s["wall_ms"] for s in samples)), median)
+            self.assertEqual(round(max(s["wall_ms"] for s in samples)), high)
+            self.assertEqual(max(s["max_rss_kib"] for s in samples), rss)
+
     def test_read_only_mcp_coverage(self):
         catalog = json.loads((RESEARCH / "results/mcp-catalog-linux.json").read_bytes())
         self.assertEqual(catalog["permissions"], "read-only")
