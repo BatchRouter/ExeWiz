@@ -135,3 +135,54 @@ fn foreground_native_entry_preserves_streams_working_directory_and_status() {
     assert_eq!(out.stdout, b"local data");
     assert!(String::from_utf8_lossy(&out.stderr).contains("missing"));
 }
+
+#[test]
+fn explicit_file_run_rechecks_every_staged_companion_without_granting_approval() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
+    pack(dir, "/bin/false", Some("/bin/echo"));
+    let invoke = || {
+        cli(dir)
+            .args(["exec", "--yes", "Tool.ewz", "--", "Å雪🧭"])
+            .output()
+            .unwrap()
+    };
+    let first = invoke();
+    assert!(first.status.success());
+    assert_eq!(first.stdout, "Å雪🧭\n".as_bytes());
+    let runtime = fs::read_dir(dir.join("profile/runtime"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    fs::copy("/bin/false", runtime.join("ewz-cli")).unwrap();
+    let second = invoke();
+    assert!(second.status.success());
+    assert_eq!(second.stdout, first.stdout);
+    assert!(!cli(dir).arg("Tool.ewz").output().unwrap().status.success());
+}
+
+#[test]
+fn explicit_file_run_rejects_web_packages() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
+    fs::create_dir(dir.join("web")).unwrap();
+    fs::write(dir.join("web/index.html"), "<p>Example</p>").unwrap();
+    let recipe = serde_json::json!({
+        "name":"Test", "id":"org.exewiz.web", "version":"1.0.0", "mode":"run",
+        "sources":[{"target":"web","root":"web","entry":"index.html"}]
+    });
+    fs::write(dir.join("recipe.json"), recipe.to_string()).unwrap();
+    let built = cli(dir)
+        .args(["pack", "recipe.json", "-o", "Web.ewz", "--test"])
+        .output()
+        .unwrap();
+    assert!(built.status.success(), "{:?}", built.stderr);
+    let output = cli(dir)
+        .args(["exec", "--yes", "Web.ewz"])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("Use ewiz run"));
+}

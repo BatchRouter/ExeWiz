@@ -555,23 +555,27 @@ fn main() -> Result<ExitCode> {
                 println!("{}", lab::terminal_sample(&package, language, &args)?);
                 return Ok(ExitCode::SUCCESS);
             }
-            let app = resolve(&package)?;
-            ensure!(
-                !exewiz::package::is_portable_target(&exewiz::target(&app.info)?),
-                "Use ewiz run for browser, Lua or WASI packages"
-            );
-            if !app.approved && !yes {
-                eprintln!(
-                    "{} {} ({})\n{}\nSigning key (identity unverified): {}",
-                    app.info.name,
-                    app.info.version,
-                    app.info.id,
-                    app.path.display(),
-                    app.info.signer.as_deref().unwrap_or("unsigned")
+            let status = if yes && exewiz::package::is_package(&package) {
+                exewiz::run_terminal_once(&package, &args)?
+            } else {
+                let app = resolve(&package)?;
+                ensure!(
+                    !exewiz::package::is_portable_target(&exewiz::target(&app.info)?),
+                    "Use ewiz run for browser, Lua or WASI packages"
                 );
-                approve_once("Run native code once with your account's permissions?")?;
-            }
-            let status = exewiz::run_terminal(&app, &args)?;
+                if !app.approved && !yes {
+                    eprintln!(
+                        "{} {} ({})\n{}\nSigning key (identity unverified): {}",
+                        app.info.name,
+                        app.info.version,
+                        app.info.id,
+                        app.path.display(),
+                        app.info.signer.as_deref().unwrap_or("unsigned")
+                    );
+                    approve_once("Run native code once with your account's permissions?")?;
+                }
+                exewiz::run_terminal(&app, &args)?
+            };
             #[cfg(unix)]
             {
                 use std::os::unix::process::ExitStatusExt;

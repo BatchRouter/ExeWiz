@@ -606,9 +606,29 @@ pub(crate) fn launch_parts(
 pub fn run_terminal(app: &App, args: &[std::ffi::OsString]) -> Result<std::process::ExitStatus> {
     let guard = lock()?;
     unchanged(app)?;
+    launch_terminal(app, args, guard)
+}
+
+/// The caller has explicitly approved this path for one run. Inspect the
+/// complete archive under the manager lock, then stage those exact bytes.
+/// No earlier App or permission decision can be supplied by the caller.
+pub fn run_terminal_once(
+    path: &Path,
+    args: &[std::ffi::OsString],
+) -> Result<std::process::ExitStatus> {
+    let guard = lock()?;
+    let app = review(path)?;
+    launch_terminal(&app, args, guard)
+}
+
+fn launch_terminal(
+    app: &App,
+    args: &[std::ffi::OsString],
+    guard: File,
+) -> Result<std::process::ExitStatus> {
     ensure!(
         !package::is_portable_target(&target(&app.info)?),
-        "Expected a native terminal application"
+        "Use ewiz run for browser, Lua or WASI packages"
     );
     let (entry, preserved) = stage(&app.path, &app.info)?;
     if let Some(old) = preserved {
