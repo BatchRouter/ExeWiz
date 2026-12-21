@@ -3,6 +3,7 @@ import argparse
 import collections
 import hashlib
 import json
+import math
 from pathlib import Path
 import re
 
@@ -11,6 +12,46 @@ SUMS = BASE / "sdk/conformance/SUITE-SHA256SUMS"
 CATALOG = BASE / "research/reports/EWZ platform qualification.md"
 GRAPHICS = ("fps", "frames", "seconds", "median_ms", "p95_ms", "over_33_ms", "version",
             "renderer", "panel_points", "pixels_per_point", "frame_intervals_ms", "sample_fingerprints")
+
+
+def verify_graphics(graphics, statuses):
+    """Recalculate the reported measurements and evidence behind G02–G04."""
+    intervals = graphics["frame_intervals_ms"]
+    seconds = graphics["seconds"]
+    if not math.isfinite(seconds) or seconds < 0 or any(
+            not math.isfinite(ms) or ms < 0 for ms in intervals):
+        raise ValueError("Invalid frame times")
+    count = len(intervals)
+    total = math.fsum(intervals)
+    ordered = sorted(intervals)
+    if total > seconds * 1000 + 1e-6 or graphics["frames"] != count:
+        raise ValueError("Frame times disagree with duration or count")
+    if graphics["over_33_ms"] != sum(ms > 33.333 for ms in intervals):
+        raise ValueError("Wrong number of slow frames")
+    metrics = {"fps": count * 1000 / max(total, 1),
+               "median_ms": ordered[(count - 1) // 2] if count else 0,
+               "p95_ms": ordered[math.ceil(0.95 * count) - 1] if count else 0}
+    for key, value in metrics.items():
+        if not math.isclose(graphics[key], value, rel_tol=1e-9, abs_tol=1e-9):
+            raise ValueError(f"Incorrect graphics measurement: {key}")
+    samples = graphics["sample_fingerprints"]
+    for sample in samples:
+        if len(sample) != 2 or any(
+                type(digest) is not int or not 0 <= digest < 2**64
+                or type(contrast) is not int or not 0 <= contrast <= 255
+                for digest, contrast in sample):
+            raise ValueError("Invalid panel fingerprint")
+    complete = seconds >= 6.2 and len(samples) == 4 and count >= 4
+    if statuses["G04"] == "pass" and not complete:
+        raise ValueError("Incomplete frame delivery evidence")
+    for index, case in enumerate(("G02", "G03")):
+        if statuses[case] != "pass":
+            continue
+        hashes = [sample[index][0] for sample in samples]
+        if (not complete or (index == 0 and statuses["G01"] != "pass")
+                or any(sample[index][1] <= 20 for sample in samples)
+                or any(a == b for a, b in zip(hashes, hashes[1:]))):
+            raise ValueError(f"Insufficient motion evidence for {case}")
 
 
 def collect(directory, languages, mode, host, ids):
@@ -41,7 +82,8 @@ def collect(directory, languages, mode, host, ids):
                 "original_report_sha256": hashlib.sha256(raw).hexdigest()}
         if (mode == "headless") != (r["graphics"] is None):
             raise ValueError(f"Wrong mode for {path}")
-        if r["graphics"]:
+        if r["graphics"] is not None:
+            verify_graphics(r["graphics"], {c["id"]: c["status"] for c in r["cases"]})
             item["graphics"] = {key: r["graphics"][key] for key in GRAPHICS}
         rows.append(item)
     return rows

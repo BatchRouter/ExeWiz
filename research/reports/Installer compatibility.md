@@ -1,0 +1,32 @@
+# What 136 releases tell us about EWZ compatibility
+
+21 December 2026 · [Per-release measurements](../results/installer-matrix.tsv) · [Native compiler experiments](../results/README.md)
+
+A single EWZ can deliver the builds a publisher already provides. It cannot supply a missing OS build. Across 20 Wiz projects, 22 archived or current native releases supplied only Windows x64 builds. Installing an EWZ that contains native executables also says nothing about whether a compiler can build the application from source on a new machine.
+
+## What we measured
+
+The [GitHub release snapshot](https://github.com/BatchRouter/CoreWiz/blob/63d93a562f319f53b9adf9671e77a3d4fd9b09b8/docs/ewz-coverage.md) contained 136 public tags including 25 previews. Only three had a matching setup attachment. We preserved those files and built 133 unsigned candidates from published assets. GitHub marked 84 of the 133 tags immutable. A future archive needs to map each file to its exact original tag and digest without changing release history.
+
+| Package group | Files | Extracted target trees | Linux x64 check |
+| --- | ---: | ---: | --- |
+| Current native builds | 16 | 63 | 13 commands returned help. Three Windows previews had no Linux build. |
+| Earlier native builds | 94 | 375 | 75 commands returned help. Nineteen Windows previews had no Linux build. |
+| Offline resources and catalogs | 23 | 23 | All 23 opened offline in Chromium. |
+| Published StartWiz bootstraps | 3 | 18 | All three passed extraction checks. We did not execute setup. |
+| Total | 136 | 479 | 111 managed install and removal checks on Linux x64 |
+
+The [matrix](../results/installer-matrix.tsv) gives each file's exact SHA-256, byte length, release channel, extracted targets and Linux test. A web target counts once. A bootstrap for six targets counts six times. The numbers count repeated versions and shared components. They do not measure unique applications or compiler support.
+
+## Reproduction and limits
+
+1. Use the [pinned builder and instructions](https://github.com/BatchRouter/CoreWiz/tree/63d93a562f319f53b9adf9671e77a3d4fd9b09b8/scripts/ewz). Check the release digest and publisher checksum before extracting. Use ExeWiz 0.5.1 to package each release and verify every target. Compare the output with the matrix. CoreWiz 0.3.0, GrepWiz 0.1.0 and ShellWiz 0.1.0 each reproduced byte for byte in a second local build.
+2. Use a disposable user profile for each trusted package. Compare the registered name, version and ID, then compare the managed copy with the original bytes. Use the foreground runner to request help or check the web entry. Remove the app and confirm the input file still matches. Published bootstraps get only an extraction check with `ewiz test FILE --json`.
+3. Separately test a visible desktop. On Linux x64 a private X11 display showed the GrepWiz 0.1.0 command prompt and its version output. StartWiz 0.2.0 opened the historical picker with no products selected. The web checks exercised documentation navigation, source disclosure, the gallery and the StartWiz home link. A static scan covered 153 HTML files. External download links still require a network.
+4. For earlier SearchWiz releases, expect the original FindWiz identity. For ShellWiz, explicitly request preview mode. For CoreWiz, preserve the original crates beside the source viewer. These exceptions matter when testing an upgrade or selecting the correct entry point.
+
+The [six-host installation run](https://github.com/BatchRouter/CoreWiz/actions/runs/50823907133) covers the 16 current native packages. The historical Linux results cannot qualify the remaining Windows and Mac desktops. Before public distribution, test signing, OS prompts, upgrade and rollback, then verify the uploaded bytes anonymously. An archive digest alone does not authenticate a publisher.
+
+## Implications for the source format
+
+Keep independent results for package integrity, compiler output and runtime behavior. Record the intended target and the actual host architecture, then check the resulting executable and native dependencies. A package that launches through a browser, interpreter or embedded executable must keep that classification even when its visual tests pass. Use the [source-only conformance suite](../../sdk/conformance/README.md) to compare compiler profiles separately.

@@ -33,6 +33,7 @@ PAGES = {
     "ARCHITECTURE.md": ("format", "Format and runtime"),
     "research/README.md": ("library", "Research library"),
     "research/reports/Compiler qualification and language support.md": ("compiler-study", "Compiler qualification and language support"),
+    "research/reports/Installer compatibility.md": ("installer-study", "Installer compatibility across 136 releases"),
     "research/results/README.md": ("lab-results", "Platform results and reproduction"),
     "research/research_notes/Compiler qualification and language support/test-semantics.md": ("test-semantics", "Language semantics and test oracles"),
     "research/research_notes/Compiler qualification and language support/test-abi.md": ("test-abi", "Native calling conventions and linking"),
@@ -63,6 +64,11 @@ PAGES = {
     "research/launch.md": ("launch-study", "Native and WebAssembly launch times"),
 }
 EXAMPLES = {
+    "research/results/installer-matrix.tsv": ("installer-matrix", "Installer digests and target checks"),
+    "research/results/0d80da0.json": ("frame-archive", "Six-host results after the frame sampling fix"),
+    "research/results/814c629-macos-arm64-js-failure.json": ("apple-stall", "Incomplete macOS frame samples"),
+    "research/results/linux-x64-js-delayed.json": ("linux-stall", "Controlled frame delay"),
+    "scripts/test_graphics.py": ("graphics-evidence", "Frame timing regression tests"),
     "research/results/d47205a.json": ("six-host-archive", "Six-host window and headless results"),
     "research/results/814c629.json": ("lab-archive", "First platform test archive"),
     "scripts/collect_suite_reports.py": ("lab-collector", "Report collector"),

@@ -13,6 +13,10 @@ The [combined workflow at d47205a](https://github.com/BatchRouter/ExeWiz/actions
 
 All six jobs also tested the [independent Go applications](#independent-go-applications), including the loop-variable result, rejection of newer syntax and the same-size edit. The packaged applications used the same eight source digests as the earlier runs. The shared renderer used software on every host. No physical GPU or speaker was measured.
 
+## Repeat after correcting the frame sampler
+
+[Run 50839913355 at 0d80da0](https://github.com/BatchRouter/ExeWiz/actions/runs/50839913355) passed the same 46 profiles in both modes. The [92 reports](0d80da0.json) retain 1,046 headless and 1,230 window passes. The JavaScript profile on macOS ARM64 recorded 53 frame intervals and four screenshots in 6.24 seconds on Apple Software Renderer. The [collector](../../scripts/collect_suite_reports.py) independently checked all 46 sets of frame timings and motion samples against their reported outcomes. The run did not reproduce the earlier multi-second stall. A controlled delay tested that condition separately.
+
 ## A slow macOS run exposed a timing error
 
 In a [repeat on macOS ARM64](https://github.com/BatchRouter/CoreWiz/actions/runs/50836904655/job/156898500941) at ExeWiz 814c629, the JavaScript window recorded [three frame intervals](814c629-macos-arm64-js-failure.json) of 279, 2,537 and 4,874 ms. Apple Software Renderer returned one screenshot in 7.69 seconds. The lab closed the measurement after its 6.2-second minimum. A single screenshot could not establish motion, so the cube, moving image and frame delivery checks failed. The evidence does not establish why the renderer was slow.
@@ -53,7 +57,7 @@ python3 scripts/collect_suite_reports.py evidence \
   --local-linux evidence/local > collected.json
 ```
 
-For a combined ExeWiz workflow run, omit `--desktop-run` and supply six host directories for each mode. The collector checks host, language, package and case order. The workflow run IDs and revision come from the person collecting the evidence. Check them against the workflow and checkout logs before publication. Raw diagnostics and screen captures stay outside the archive. New runs produce new timings and hashes.
+For a combined ExeWiz workflow run, omit `--desktop-run` and supply six host directories for each mode. The collector checks host, language, package and case order. It recalculates FPS, median, p95 and the number of frames over 33.333 ms from the raw intervals. It rejects a motion pass without four nonblank samples that change between successive captures. The [regression cases](../../scripts/test_graphics.py) include a genuine failed report, a deliberate pause, altered timings and frozen images. Both earlier archives passed these checks across 78 window reports. The workflow run IDs and revision come from the person collecting the evidence. Check them against the workflow and checkout logs before publication. The combined archive omits raw diagnostics and screen captures. The two individual timing reports linked above retain their case details. New runs produce new timings and hashes.
 
 ## Independent Go applications
 
