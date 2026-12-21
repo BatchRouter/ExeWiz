@@ -58,6 +58,23 @@ bash research/native/sum/offline-csharp.sh "$ewiz" > csharp-example/result.json
 
 The foreground command should print `6`. The [test driver](../../../scripts/check_source.py) also accepts `--profile csharp` or `--profile all` outside Bubblewrap. The hosted comparison requests all five languages after the Tally checks provision the native packs. Pass `--include-csharp` to the [collector](../../../scripts/collect_source_reports.py) for those runs. It requires the five source digests and complete coverage on all six hosts. Earlier results below cover the original four languages.
 
+## Five programs on six hosts
+
+[Run 50885744972](https://github.com/BatchRouter/ExeWiz/actions/runs/50885744972) compiled the same five source packages on Linux, macOS and Windows. Each language had a single package digest across all six hosts. The [30 comparisons](../../results/7cd31c7-sum.json) cover Rust, C, C++, Go and C#. All passed the input and error checks. Each comparison tests the direct build and the EWZ build separately.
+
+| C# host | EWZ-built executable in bytes | Cases per binary | Foreground runs |
+| --- | ---: | --- | --- |
+| darwin/amd64 | 1,316,736 | 25 of 25 | 3 of 3 |
+| darwin/arm64 | 1,285,440 | 25 of 25 | 3 of 3 |
+| linux/amd64 | 1,324,592 | 25 of 25 | 3 of 3 |
+| linux/arm64 | 1,385,872 | 25 of 25 | 3 of 3 |
+| windows/amd64 | 1,136,128 | 25 of 25 | 3 of 3 |
+| windows/arm64 | 1,142,784 | 25 of 25 | 3 of 3 |
+
+The 1,785-byte C# input produced six native binaries. None matched its direct build byte for byte. Across all five languages, 14 of 30 pairs were identical. In the other 16, a Windows COFF timestamp alone could not explain the difference. Each comparison used a direct build on the same host. The next step for C# is to separate differences caused by temporary paths, build identifiers and the native linker. The evidence does not establish a cause.
+
+This experiment tests one console program. It leaves compiler provisioning on clean machines, desktop integration and arbitrary multi-file application support open.
+
 ## Four programs on six native hosts
 
 [Run 50850197618](https://github.com/BatchRouter/ExeWiz/actions/runs/50850197618) at `8d2514a` built the same four source archives on Linux, macOS and Windows, each on x64 and ARM64. Each archive kept one digest across all six hosts. The builds ran 1,200 input and output comparisons against expected answers (24 language and host pairs × two build paths × 25 cases) and 72 additional foreground checks. All passed. These observations repeat a small set of checks across languages and hosts.

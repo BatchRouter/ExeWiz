@@ -68,7 +68,8 @@ Build one reviewed source archive per app and use each host's native toolchain. 
 - [x] Compile and run independent Rust, C, C++ and Go programs from reviewed source on Linux x64. Compare direct builds, malformed input, diagnostics and offline behavior.
 - [x] Repeat the [independent four-language comparison](native/sum/README.md#four-programs-on-six-native-hosts) on all six hosts. Check the original ZIP digests and record differences in executable bytes.
 - [x] Compile and run an independent [C# program](native/sum/main.cs) offline on Linux x64. Compare two native executables on 25 cases each and three foreground runs. Keep [both output digests](native/sum/csharp-linux-x64.json).
-- [ ] Repeat independent C# checks on the other five hosts and exercise the shared SDK contract in each language. Resolve the two Java gaps. Trial Zig and Dart with the same acceptance tests.
+- [x] Repeat independent C# checks on all six hosts. [Five compiler profiles](native/sum/README.md#five-programs-on-six-hosts) now pass the same command-line tests on both architectures of all three systems.
+- [ ] Exercise the full shared SDK contract in each language. Resolve the two Java gaps. Trial Zig and Dart with the same acceptance tests.
 - [x] Run all 46 available profiles in both modes on [six hosts](https://github.com/BatchRouter/ExeWiz/actions/runs/50834013820). Keep the two unavailable Java targets visible.
 - [x] Add a [local TCP and HTTP fixture](../sdk/conformance/README.md#test-networking-in-the-selected-language) to all eight language samples. Check a complete response and a truncated body independently.
 - [ ] Extend the language tests to DNS, TLS, redirects, interrupted transfers and reconnection. Exercise language-specific rendering, accessibility, audio routing, permission changes and real GPUs against the catalog.

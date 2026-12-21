@@ -8,6 +8,14 @@ A Linux Docker container is useful for repeating Linux builds. It [shares the ho
 
 Use the hosted results to check compilation and window behavior on those runners. Repeat on physical hardware before claiming GPU performance, audio output, display scaling, suspend or device permissions.
 
+## Five compiler profiles on six hosts
+
+[Run 50885744972](https://github.com/BatchRouter/ExeWiz/actions/runs/50885744972) at `7cd31c7` added an independent C# Native AOT program to the four-language comparison. The [program results](7cd31c7-sum.json) contain 30 comparisons with direct builds. See the [C# table](../native/sum/README.md#five-programs-on-six-hosts) for executable sizes and the limits of this result.
+
+We checked all [18 artifact digests](7cd31c7-artifacts.json) before collecting the [92 platform reports](7cd31c7.json). The eight sample digests and every per-case outcome matched `bcbe5ab` in both modes. A desktop run still covers 28 of 83 cases for each native profile. The extra compiler comparison does not change that total.
+
+To repeat the [combined workflow check](#check-a-combined-workflow-run), use commit `7cd31c76be71b29534d4ec517a09df3c7247fe17` and run `50885744972`. Add `--include-csharp` to the source collector. Compare the three files with the corresponding `7cd31c7` results.
+
 ## Network checks on six hosts
 
 [Run 50866869827](https://github.com/BatchRouter/ExeWiz/actions/runs/50866869827) at `6c75a21` passed on Linux, macOS and Windows, each on x64 and Arm64. The [92 reports](6c75a21.json) cover 46 of 48 language and host combinations in each mode. All 46 made a TCP connection from the sample itself, read the expected HTTP response and rejected a truncated one (N12). The two missing Java Native Image builds are Windows Arm64 and macOS x64.
