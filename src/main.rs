@@ -548,7 +548,7 @@ fn main() -> Result<ExitCode> {
             if let Some(language) = lab::sample_language(&package) {
                 if !yes {
                     eprintln!(
-                        "Tally ({language}), bundled reference sample. Compiler tools run with your permissions. The .NET SDK may download dependencies."
+                        "ExeWiz SDK ({language}), bundled reference sample. Compiler tools run with your permissions. The .NET SDK may download dependencies."
                     );
                     approve_once("Build and run this sample once?")?;
                 }

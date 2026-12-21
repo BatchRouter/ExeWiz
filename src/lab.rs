@@ -13,6 +13,7 @@ use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 mod media;
 mod source;
+mod suite;
 #[cfg(feature = "desktop")]
 mod window;
 
@@ -24,6 +25,18 @@ pub struct Lab {
 
 #[derive(Subcommand)]
 enum Action {
+    /// Write eight reviewed platform test packages into a new directory.
+    PackSuite { directory: PathBuf },
+    /// Open the platform tests, or run the non-graphical checks in CI.
+    Suite {
+        package: PathBuf,
+        #[arg(long)]
+        headless: bool,
+        #[arg(long, conflicts_with = "headless")]
+        auto: bool,
+        #[arg(long)]
+        report: Option<PathBuf>,
+    },
     /// Package a trusted single-file Go program with no third-party dependencies.
     PackGo { source: PathBuf, output: PathBuf },
     /// Compile reviewed Go source with the local toolchain. Never runs the result.
@@ -114,7 +127,7 @@ const SAMPLES: &[Sample] = &[
 ];
 
 impl Sample {
-    fn archive(&self) -> Result<Vec<u8>> {
+    fn archive(&self, suite: bool) -> Result<Vec<u8>> {
         let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
         // The ZIP writer defaults to a different creator OS on Windows.
         // Match the suite packer so a reviewed sample has one digest everywhere.
@@ -125,11 +138,20 @@ impl Sample {
         zip.start_file("manifest.json", options)?;
         serde_json::to_writer(
             &mut zip,
-            &serde_json::json!({"format":"ewz-sdk-lab-1","sdk":sdk::VERSION,"language":self.language,"entry":self.files[0].0,"name":"Tally"}),
+            &serde_json::json!({"format":"ewz-sdk-lab-1","sdk":sdk::VERSION,"language":self.language,"entry":self.files[0].0,"name":if suite {"Platform tests"} else {"Tally"}}),
         )?;
         for &(name, source) in self.files {
             zip.start_file(name, options)?;
             zip.write_all(source.replace("\r\n", "\n").as_bytes())?;
+        }
+        if suite {
+            for (file, data) in [
+                ("morph.frag", suite::SHADER),
+                ("qualification.md", suite::PLAN),
+            ] {
+                zip.start_file(file, options)?;
+                zip.write_all(data.replace("\r\n", "\n").as_bytes())?;
+            }
         }
         Ok(zip.finish()?.into_inner())
     }
@@ -137,7 +159,14 @@ impl Sample {
 
 impl Lab {
     pub fn run(self) -> Result<()> {
+        let suite_mode = matches!(&self.action, Action::PackSuite { .. });
         match self.action {
+            Action::Suite {
+                package,
+                headless,
+                auto,
+                report,
+            } => suite::run(App::compile(&package)?, headless, auto, report)?,
             Action::PackGo {
                 source: input,
                 output,
@@ -147,11 +176,12 @@ impl Lab {
                 sha256,
                 output,
             } => source::compile(&package, &sha256, &output)?,
-            Action::Pack { directory } => {
+            Action::Pack { directory } | Action::PackSuite { directory } => {
                 fs::create_dir(&directory).context("Choose a new output directory")?;
                 for sample in SAMPLES {
-                    let path = directory.join(format!("Tally-{}.ewz", sample.language));
-                    let bytes = sample.archive()?;
+                    let title = if suite_mode { "Suite" } else { "Tally" };
+                    let path = directory.join(format!("{title}-{}.ewz", sample.language));
+                    let bytes = sample.archive(suite_mode)?;
                     fs::write(&path, &bytes)?;
                     println!(
                         "{}  {}",
@@ -195,13 +225,17 @@ impl Lab {
                 );
             }
             #[cfg(feature = "desktop")]
-            Action::Open { package } => window::open(App::compile(&package)?)?,
+            Action::Open { package } => App::compile(&package)?.open()?,
         }
         Ok(())
     }
 }
 
 struct App {
+    #[cfg(feature = "desktop")]
+    suite: bool,
+    build_ms: f64,
+    digest: String,
     dir: tempfile::TempDir,
     env: BTreeMap<String, OsString>,
     language: &'static str,
@@ -227,7 +261,7 @@ pub fn open_sample(path: &Path, expected: &str) -> Result<()> {
         sample.language == expected,
         "The sample changed after review"
     );
-    window::open(App::build(sample, bytes)?)
+    App::build(sample, bytes)?.open()
 }
 
 fn read_sample(path: &Path) -> Result<(&'static Sample, Vec<u8>)> {
@@ -241,7 +275,7 @@ fn read_sample(path: &Path) -> Result<(&'static Sample, Vec<u8>)> {
     // Compare the entire input before parsing ZIP or invoking a compiler.
     let mut known = None;
     for sample in SAMPLES {
-        if sample.archive()? == bytes {
+        if sample.archive(false)? == bytes || sample.archive(true)? == bytes {
             known = Some(sample);
             break;
         }
@@ -272,6 +306,15 @@ pub fn terminal_sample(path: &Path, expected: &str, args: &[OsString]) -> Result
 }
 
 impl App {
+    #[cfg(feature = "desktop")]
+    fn open(self) -> Result<()> {
+        if self.suite {
+            suite::run(self, false, false, None)
+        } else {
+            window::open(self)
+        }
+    }
+
     fn count(&self) -> Result<u16> {
         let n = sdk::read_save(&self.env, "tally")?
             .as_deref()
@@ -293,6 +336,8 @@ impl App {
     }
 
     fn build(sample: &Sample, bytes: Vec<u8>) -> Result<Self> {
+        let start = std::time::Instant::now();
+        let suite = bytes == sample.archive(true)?;
         let dir = tempfile::Builder::new().prefix("ewiz-lab-").tempdir()?;
         let root = dir.path();
         let mut archive = ZipArchive::new(Cursor::new(&bytes))?;
@@ -386,7 +431,10 @@ impl App {
         let target = crate::package::host_target()?;
         let info = Info {
             format: "ewz-sdk-lab-1".into(),
-            id: format!("org.exewiz.lab.tally.{language}"),
+            id: format!(
+                "org.exewiz.lab.{}.{language}",
+                if suite { "suite" } else { "tally" }
+            ),
             name: "Tally".into(),
             version: "1.0.0".into(),
             mode: "run".into(),
@@ -403,6 +451,10 @@ impl App {
             },
         )?;
         Ok(Self {
+            build_ms: start.elapsed().as_secs_f64() * 1000.0,
+            digest: info.digest,
+            #[cfg(feature = "desktop")]
+            suite,
             dir,
             env,
             language,

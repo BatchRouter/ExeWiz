@@ -11,6 +11,8 @@ on:
       - src/lab/**
       - scripts/check_lab.py
       - scripts/check_source_go.py
+      - scripts/check_suite.py
+      - research/reports/EWZ platform qualification.md
       - .github/workflows/native-source.yml
   workflow_dispatch:
 
@@ -103,7 +105,17 @@ jobs:
           if ($IsWindows) {
             python scripts/check_lab.py target/debug/ewiz.exe @samples
             python scripts/check_source_go.py target/debug/ewiz.exe
+            python scripts/check_suite.py target/debug/ewiz.exe reports @samples
           } else {
             python3 scripts/check_lab.py target/debug/ewiz @samples
             python3 scripts/check_source_go.py target/debug/ewiz
+            python3 scripts/check_suite.py target/debug/ewiz reports @samples
           }
+      - name: Keep the per-language reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: platform-tests-${{ matrix.runner }}
+          path: reports/*.json
+          retention-days: 7
+          if-no-files-found: warn

@@ -15,7 +15,7 @@ pub fn open(path: &Path) -> i32 {
                 ""
             };
             let prompt = Prompt {
-                title: "Open the Tally SDK sample?".to_owned(),
+                title: "Open the ExeWiz SDK sample?".to_owned(),
                 body: format!(
                     "This file matches the built-in {language} example. Build and run it using your local developer tools?{network} The program runs with your account's permissions."
                 ),

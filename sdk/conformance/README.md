@@ -48,3 +48,23 @@ Each binding reads a [2,000-byte fixture](../../src/lab/media.rs), preserves a z
 On Linux, install Xvfb, xauth, xdotool and Pillow with X11 support. Run `python3 scripts/check_lab_window.py target/debug/ewiz`. It opens its own virtual display, exercises keyboard input and compares screenshots at two counts, after Undo and after Reset. The eight samples produced matching images on Linux x64 on 21 December 2026.
 
 The [native source workflow](../../.github/workflows/native-source.yml) uses temporary native Windows, macOS and Linux runners on x64 and ARM64. Java is excluded on Windows ARM64 and Intel macOS because the selected GraalVM Community release lacks those downloads. A missing profile remains unverified. See [the full test plan](../../research/reports/Testing%20native%20EWZ%20applications.md) for what still needs a device.
+
+## Run the full platform checklist
+
+Build the current development binaries first. Use a new directory and new report filenames. The [83-check catalog](../../research/reports/EWZ%20platform%20qualification.md) drives the filters and expected results. Each suite archive contains its language implementation, SDK helper, the shader and the exact checklist. This lab accepts only byte-identical built-in fixtures. A catalog, shader or source edit requires fresh packages and reviewed [digests](SUITE-SHA256SUMS).
+
+```sh
+cargo build --locked --bins
+target/debug/ewiz lab pack-suite platform-samples
+target/debug/ewiz lab suite platform-samples/Suite-rust.ewz
+target/debug/ewiz lab suite platform-samples/Suite-rust.ewz --auto --report window.json
+target/debug/ewiz lab suite platform-samples/Suite-rust.ewz --headless --report logic.json
+```
+
+Open a Suite file with the development desktop launcher or use the third command above. Choose **Run all tests**. The window shows an OpenGL cube that rounds into a sphere, a working Tally and four PNG layers moving at different speeds. Pause animation between runs, filter by area or search for a requirement. Use **Outstanding only** to keep failures and gaps visible. The test loop runs for at least 6.2 seconds. It saves JSON under the ExeWiz profile's reports directory unless you supply a new path. **Copy report path** copies its location.
+
+The automated window run measures application frame intervals during a mixed workload, including framebuffer readbacks. It records the renderer, frame samples, median, p95 and FPS. Four screenshots stay in memory only long enough to sample motion and contrast. The report retains numerical fingerprints. A changing image alone cannot verify exact geometry, color accuracy, hardware acceleration or latency to a physical display. Compare like-for-like display scale, window size, renderer, refresh and power settings. Do not rank language rendering speed from a shared Rust renderer.
+
+The headless mode leaves the four window tests untested. All networking in this run stays on loopback. Camera, microphone, system settings and external endpoints are outside this button's scope. A successful command means the executed checks passed. The report keeps full qualification false while requirements are outstanding.
+
+Use `python3 scripts/check_suite.py target/debug/ewiz results` to run all eight profiles on a machine with their toolchains. Append profile names to select a subset. Add `--window` on a desktop or isolated graphical test display. The harness verifies report identity, full catalog presence and the exact expected outcome per test. It gives each profile a separate report. See the [driver](../../scripts/check_suite.py) and [host matrix](../../.github/workflows/native-source.yml).

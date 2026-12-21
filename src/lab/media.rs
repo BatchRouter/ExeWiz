@@ -3,7 +3,7 @@ use super::App;
 use anyhow::{Result, ensure};
 use std::fs;
 
-fn fixture() -> (Vec<u8>, Vec<u8>) {
+pub(super) fn fixture() -> (Vec<u8>, Vec<u8>) {
     let mut input = b"Wiz ".to_vec();
     input.extend_from_slice("Å雪🧭".as_bytes());
     input.resize(16, 0);
@@ -39,6 +39,9 @@ pub(super) fn check(app: &App) -> Result<()> {
     let (input, expected) = fixture();
     let source = app.dir.path().join("input.bin");
     let result = app.dir.path().join("output.bin");
+    if result.try_exists()? {
+        fs::remove_file(&result)?;
+    }
     fs::write(&source, &input[..input.len() - 1])?;
     let probe = || app.command().args(["0", "media"]).output();
     let invalid = probe()?;
