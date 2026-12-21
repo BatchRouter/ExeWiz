@@ -8,7 +8,7 @@ namespace orbit {
 std::string readAsset(AAssetManager *assets, const char *path);
 
 class Scene {
-    GLuint shape = 0, planet = 0, texture = 0;
+    GLuint shape = 0, planet = 0, texture = 0, mesh = 0;
     GLint motion = -1;
 public:
     void load(AAssetManager *assets, GLuint textureId);
