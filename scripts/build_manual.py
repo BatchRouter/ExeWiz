@@ -35,6 +35,8 @@ PAGES = {
     "ARCHITECTURE.md": ("format", "Format and runtime"),
     "research/README.md": ("library", "Research library"),
     "research/reports/Compiler qualification and language support.md": ("compiler-study", "Compiler qualification and language support"),
+    "research/reports/Orbit C++ qualification.md": ("orbit-goal", "C++ reference goal"),
+    "research/reports/Orbit case checklist.md": ("orbit-checklist", "Orbit Lab case checklist"),
     "research/reports/Native mobile builds.md": ("mobile-builds", "Native Android and iOS builds"),
     "research/reports/Installer compatibility.md": ("installer-study", "Installer compatibility across 136 releases"),
     "research/suite/goal.md": ("suite-goal", "Suite goal and release checklist"),
@@ -259,6 +261,7 @@ EXAMPLES["tests/orbit.sha256"] = ("orbit-digest", "C++ Orbit Lab source digest")
 PAGES["tests/orbit/ios/README.md"] = ("ios-app", "Orbit Lab for iOS")
 PAGES["tests/orbit/android/README.md"] = ("android-app", "Orbit Lab for Android")
 EXAMPLES[".github/workflows/orbit.yml"] = ("mobile-workflow", "C++ comparison workflow")
+EXAMPLES["scripts/qualify_orbit.py"] = ("orbit-audit", "Audit C++ evidence")
 EXAMPLES["scripts/orbit.py"] = ("mobile-driver", "C++ comparison driver")
 PAGES["sdk/README.md"] = ("sdk-index", "SDK language inventory")
 PAGES["tests/graphics/PROMPT.md"] = ("graphics-contract", "Independent graphics application specification")

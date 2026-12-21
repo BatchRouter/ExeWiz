@@ -227,6 +227,8 @@ Open the [suite checklist](research/suite/goal.md) for the 20-project audit and 
 
 Start with the [research library](research/README.md) for the compiler studies, language roadmap and [archived platform results](research/results/README.md).
 
+Start with the [C++ reference goal](research/reports/Orbit%20C++%20qualification.md) and its [83-case checklist](research/reports/Orbit%20case%20checklist.md).
+
 The [C++ experiment](research/reports/Native%20mobile%20builds.md) builds [Orbit Lab](tests/orbit/README.md) from the same source package on Linux, Windows, macOS, Android and iOS. The guide separates build checks, virtual-device tests and physical installation.
 
 Browse the [SDK languages](sdk/README.md) and [standalone test projects](tests/apps/README.md). Try the [Tally SDK lab](sdk/conformance/README.md) to compare eight implementations of the same small app. The experimental launcher recognizes fixed source samples and builds them locally. Read [the native execution study](research/reports/Native%20execution%20for%20ExeWiz.md) and [the test plan](research/reports/Testing%20native%20EWZ%20applications.md) for the results and limits.

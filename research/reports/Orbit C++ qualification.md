@@ -1,0 +1,93 @@
+# Orbit Lab · C++ qualification goal
+
+Use this as the working brief for the first complete ExeWiz language. Start with the [independent project](../../tests/orbit/README.md), the [83 required cases](EWZ%20platform%20qualification.md) and the [mobile build study](Native%20mobile%20builds.md).
+
+## Copy this goal into a new session
+
+> Finish C++ first. Deliver one ordinary, multi-file Orbit Lab application and one reproducible source EWZ that builds into native applications on Linux, Windows, macOS, Android and iOS. Use the same reviewed package bytes everywhere. Prove that the app behaves correctly with its standard toolchain before using ExeWiz. Keep the application independent of the packager, runner, SDK and test infrastructure.
+>
+> Turn Orbit Lab into the reference test for every later language. Implement all 83 catalog cases and their required subtests. Make each failure reproducible. Give users a Run all tests button, progress, cancellation, per-case results and exportable evidence. Provide the same safe checks through unattended automation. Separate what the application did, what the runner did and what a person verified on a device.
+>
+> Work on Linux, Windows and Android first. Preserve the macOS and iOS targets and leave them open until an appropriate Mac and iPhone are available. Never infer support from a cross-compile, simulator, another CPU or another language. Keep every failure, skip and missing prerequisite visible.
+>
+> For each target, compare a clean conventional build with a clean build from the EWZ. Inspect the machine code. Launch and interact with both. Test corrupted inputs, interrupted builds, installation, upgrades, recovery and removal. Prove the tests can detect known wrong behavior. Fix the cause and rerun the failing case and related suite. Archive the source, digests, exact commands, environment, timings, screenshots, logs and expected versus actual outputs. Stop expanding the language list until the C++ reference passes the full release criteria below. Then reuse its behavior, vectors and evidence contract for independent implementations.
+
+## Starting point
+
+The current button checks **model, timing, shape and image** over one six-second cycle. Those are four smoke checks. They do not establish that four catalog rows are complete. The previous Tally and Suite samples exercise an SDK and a shared renderer. Keep those results separate from the independent app.
+
+The first Linux x64 comparison used source digest `a92e8390307c6c480f88f07487039fad1a9ca32f547898ae5dd18da79d29b34c`. Both 48-file inventories matched and the two native executables had the same SHA-256, `d227de0797c39e84201b253e2268cd7b9e17e7a4db727e9e319e64ed839dda78`. Mesa llvmpipe rendered both runs. A screenshot near 2% morph showed jagged cube edges even though all four smoke checks passed. Make that a regression test. The [current digest](../../tests/orbit.sha256) will change as the application evolves.
+
+## Definition of a full pass
+
+- [ ] Keep one reviewed source revision and one source EWZ per language. Freeze the runner revision, compiler and SDK versions, flags, dependency hashes, fixtures, random seeds, tolerances and performance budgets before measuring. A changed input starts a new candidate.
+- [ ] Cover all eight target rows below. Each row has a minimum-supported and a current-OS run. Record exact versions before qualifying a release. This gives 16 environments and 1,328 case decisions per candidate. Record the direct and EWZ observations together for each decision.
+- [ ] All 83 decisions must pass in every required environment. A missing test, failure, crash, timeout, unverified claim, unavailable permission, untested device or unexplained difference leaves the goal open. Retain the original failed run after a fix.
+- [ ] A platform restriction needs a documented, reviewed expectation and a real test of the supported behavior or rejection. For example, on iOS test the signed install route and a clear refusal to load arbitrary executable content. Do not equate that result with a working desktop terminal. Label every such difference in the release notes. An exclusion cannot silently count as a pass.
+- [ ] Rebuild and replay the candidate on a separate clean machine. Verify the signed release artifacts, documented user launch paths, recovery and removal. Require review of actual evidence, including screenshots and accessibility, before publishing. A green report-format check alone cannot qualify software.
+
+| Target | Required release evidence | Order |
+| --- | --- | --- |
+| Linux x64 and ARM64 | ELF, native process, graphical desktop, terminal, installer and clean removal on each CPU | Now |
+| Windows x64 and ARM64 | PE, matching process and modules, Explorer and terminal launch, signing and uninstall on each CPU | Now |
+| Android ARM64 | Signed APK, native ARM64 library loaded on a phone, touch, lifecycle and install/update/removal | Now |
+| macOS x64 and ARM64 | Mach-O and running slice, Finder and terminal launch, signing, Gatekeeper and removal on each CPU | Later on Mac |
+| iOS ARM64 | Signed, provisioned device app, actual iPhone launch, Metal readback, lifecycle, upgrade and removal | Later on Mac and iPhone |
+
+A Linux VM or Windows cloud runner can verify native CPU behavior. Mark the graphics driver and device type separately. Software graphics, an Android x86-64 emulator and Apple Simulator are valuable early checks. None establishes physical device, graphics, battery or thermal performance. Keep simulator results outside the release count. A single Mac does not prove both Mac architectures.
+
+## Application contract
+
+- [ ] Keep the C++ project buildable after copying it out of this repository. Use a standard CMake project, Gradle with the Android NDK and an Xcode project. The common C++ core owns state, calculations, timing and verdicts. Native host code supplies windowing, touch, accessibility, graphics and lifecycle. No application code may detect ExeWiz, use a test-only renderer or return canned answers.
+- [ ] On desktop, double-clicking opens the application window. Running its EWZ from a terminal accepts arguments, displays diagnostics and propagates exit status. Test both a fresh build and a verified cache hit. On phones the EWZ feeds the build system. The operating system installs the signed application. Keep keys, build commands and private paths outside the source package.
+- [ ] Use a resizable desktop window and a responsive phone layout. Preserve the Orbit Lab heading, shader viewport, tally, moving image, live metrics and Run all tests control. Provide sections for Overview, Graphics, Media, Logic, Storage, Network, System, Input and Results. Every check has a stable ID, purpose, expected value, observed value, elapsed time, implementation owner and a link to evidence.
+- [ ] Keep the animation and input responsive during tests. Support per-case reruns, filtering, progress, cancel, keyboard and touch, screen readers and reduced motion. Show pass, fail, blocked, skipped and pending counts against the entire catalog. Display smoke results separately. Never show a completed full suite when only implemented checks ran.
+- [ ] Make unattended runs use the same code as interactive tests. Define `--check` as the existing smoke mode. Add `--suite full`, `--case ID`, `--seed`, `--report` and an artifact directory. Provide equivalent mobile launch options. Export JSON, readable Markdown, logs, screenshots and raw measurements. Use exit 0 only for the requested complete pass, 1 for failed checks and 2 for invalid usage. Give incomplete, cancelled and timed-out runs distinct documented nonzero exits.
+- [ ] Run safe local checks by default. Use synthetic data, private profiles and temporary directories. Do not touch personal files or production endpoints. Request consent for sensors, real media and external services. Use disposable environments for destructive or destructive-failure simulations. Refusal must be safe and visible.
+
+## Work in this order
+
+1. **Freeze the test contract.** Generate the [case checklist](Orbit%20case%20checklist.md) from the catalog. For each case define the fixture, independent expected result, tolerance, time limit, negative control, actual owner and evidence to retain. Add the research subtests below. Independently review golden data. Never take the first C++ output as the expected answer.
+2. **Prove the build path.** Package the unmodified export twice. Check archive members and digests before invoking compilers. Relocate to a path with spaces and Unicode. Test a new unrelated C++ project, a changed limit of 7, a renamed module, a missing dependency and a broken shader. Check offline compilation after verified provisioning. Invalidate caches on any relevant input change. Reject altered archives and interrupted products.
+3. **Prove deterministic behavior.** Exercise debug and optimized C++ on Clang, GCC and MSVC where available. Compare defined arithmetic, text, state transitions and serialized bytes with independently generated fixtures. Use sanitizers where supported. Minimize a mismatch into a new test. Treat undefined behavior in the fixture as a fixture defect.
+4. **Prove rendering and media.** Exercise the actual shader, loaded texture and submitted audio samples. Capture the cube, intermediate shape, sphere and return at fixed simulation times 0, 1.5, 3, 4.5 and 6 seconds. Compare silhouette, normals, lighting, depth, edge continuity and moving-image position against an independent reference. Check a frozen frame, a blank frame, wrong color channels and incorrect geometry. Pixel changes alone are insufficient.
+5. **Prove system behavior.** Drive file saves, network traffic, IPC, worker shutdown, denied permissions and fault recovery from the app. A local fixture server independently records what arrived. Verify files, socket closure, thread counts and cleanup outside the app. Retry under cancellation, suspend and pressure.
+6. **Prove the user experience.** Drive actual controls and accessibility APIs. Verify resize, text input, touch, focus, sleep, background, restoration and reopening. Capture error screens as well as success. Confirm no secrets or unrelated user content enter reports.
+7. **Prove the release.** Install on clean standard-user accounts and physical phones. Verify signatures and system prompts without disabling protections. Exercise upgrades from the previous release, cancellation, rollback, uninstall and reinstall. Compare repeatable cold and warm performance against the normal build on the same host. Publish measured scope and limitations.
+8. **Freeze the reference for other languages.** Version the input vectors, expected results, UI actions, protocol, schema and tolerances. An independent implementation must pass the same contract with its own standard tools before packaging. A shared launcher result never counts as proof that the language rendered, sent a packet or handled an error.
+
+## Research that determines the tests
+
+| Cases | What the reference must prove | Supporting study |
+| --- | --- | --- |
+| B01–B11 | Source provenance, native instructions, calling convention, runtime boundaries, dependencies, caching and actionable build failures. Exercise exceptions, templates, ownership across callbacks and the native UI bridge. | [ABI and linking](../research_notes/Compiler%20qualification%20and%20language%20support/test-abi.md), [offline builds](../research_notes/Compiler%20qualification%20and%20language%20support/test-builds.md) |
+| L01–L09 | Compare independent byte vectors and seeded variants. Check all 480 signed samples, boundary values, byte order, signed zero, NaN classification, Unicode and locale. Test only defined C++ operations. | [Language semantics](../research_notes/Compiler%20qualification%20and%20language%20support/test-semantics.md) |
+| S01–S10, P01–P09 | Verify path isolation, interrupted writes, migration, concurrent clients, bounded workers, cancellation, terminal restoration, leaks and recovery. Keep SDK-specific fixtures external to the application. | [Storage and process services](../research_notes/Compiler%20qualification%20and%20language%20support/test-services.md) |
+| N01–N12 | Use local IPv4 and IPv6 endpoints, TCP, UDP, DNS, HTTP, TLS and streaming fixtures. Verify the C++ socket operation independently. Include partial reads, delay, refusal, cancellation, untrusted certificates and offline recovery. | [Network tests](../research_notes/Compiler%20qualification%20and%20language%20support/test-services.md) |
+| G01–G10, A01–A05 | Test the shader and rendered output, all 256 RGBA vectors, codecs, sample buffers, loopback audio, video sync and sensor permission changes. Separate generated media from real playback. | [Graphics and media](../research_notes/Compiler%20qualification%20and%20language%20support/test-graphics.md) |
+| U01–U07, R01–R10 | Verify native interactions, accessible controls, OS integrations, agent permissions, package trust, resource limits and clean installation. | [Installer study](Installer%20compatibility.md), [mobile constraints](Native%20mobile%20builds.md) |
+
+Use all applicable P0 subtests in those studies. Include P1 coverage for features the product promises. Preserve a documented scope decision for a language-specific feature such as garbage collection that standard C++ does not provide.
+
+## Evidence and handoff
+
+The [comparison driver](../../scripts/orbit.py) builds the app directly, then packages and rebuilds it. Use [the build instructions](Native%20mobile%20builds.md#reproduce-the-comparison) and the [Mac handoff](Native%20mobile%20builds.md#run-the-apple-checks-later). Put the app, source copy and results under `tests/build/C++/`. Preserve one directory per candidate and attempt, including failures.
+
+Record the OS version, CPU, binary identity, selected slice, toolchain, dependencies, driver, hardware or virtual status, power profile, build flags, case ID and owner. Keep direct and packaged artifacts separate. Store raw frame intervals in time order, reference images, input traces and measurements. Recompute percentiles and slow-frame counts outside the app. Measure verification, compile, cached launch, first usable frame, input latency, peak memory, disk, handles and sustained behavior separately. Alternate the order of comparable trials and retain outliers with reasons. A six-second software run cannot support a fastest claim.
+
+Run the evidence audit after each candidate. The [audit script](../../scripts/qualify_orbit.py) validates coverage, target identity, comparison records and file digests. It cannot determine whether a screenshot looks right, a report is truthful or a permission was granted. Review those artifacts before signing off.
+
+```sh
+python3 scripts/qualify_orbit.py --checklist
+python3 scripts/qualify_orbit.py tests/build/C++/qualification
+```
+
+A missing evidence directory produces an incomplete audit. Put only reviewed, redacted evidence in the repository. In each handoff, report the exact revision and digest, passes by target, open case IDs, missing prerequisites, failures, next executable test and links to the artifacts.
+
+### Recording a decision
+
+Create a template with `python3 scripts/qualify_orbit.py --template linux-x64 --version current`. Save its output as `<audit-root>/linux-x64/current/run.json` in a new candidate directory. Use the same layout for other targets. The template supplies the exact catalog and package digests. Fill in the source and runner Git IDs, frozen fixture and policy digests, OS version, hardware, driver, native binary identity, compiler and reviewer. Keep virtual runs in a separate directory.
+
+For each case, record the owner, expected and observed behavior, status and three SHA-256 values for the evidence files in its directory. For example, `G02/direct.json`, `G02/packaged.json` and `G02/comparison.json` sit next to `run.json` under the environment directory. Each file must contain the matching `case`, `mode` (its filename stem), `status` and an `observation` describing the measurements and artifacts. Include relevant raw outputs and their digests in that record. For packaging-only operations the direct record describes the control condition. Do not invent a direct operation that the platform cannot perform. The audit checks the three records. The reviewer must inspect referenced raw artifacts independently.
+
+The trial button and audit have separate exit conventions. The current smoke mode uses `--check`. The intended suite uses exit 3 for incomplete coverage, 4 for cancellation and 5 for timeout. The evidence audit uses 0 for complete records awaiting review, 1 for incomplete records and 2 for invalid usage or a stale checklist.
