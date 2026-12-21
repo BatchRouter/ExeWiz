@@ -70,6 +70,15 @@ Use threads for C++ with thread-local test data. Keep window events and graphics
 
 The C++ P08 workload runs 32 seeded allocation, recursive sum and sort batches. Repeat under a one-CPU affinity restriction. In a separate build, corrupt one element after shuffling and verify that P08 fails. Collect sanitizer results separately from timing measurements. The app leaves the broader P08 release case open for external evidence. See [desktop commands](../../tests/orbit/desktop/README.md#parallel-tests).
 
+On Linux, run the [worker checks](../../scripts/verify_orbit_workers.py) against both native binaries. Use a fresh output directory for each run.
+
+```sh
+python3 -B scripts/verify_orbit_workers.py orbit-results/direct/app/orbit orbit-results/direct-workers
+python3 -B scripts/verify_orbit_workers.py orbit-results/packaged/app/orbit orbit-results/packaged-workers
+```
+
+The driver requests each worker count from one through eight and checks the actual limit against the CPUs available to the process. It also restricts the child to the last available CPU, then to the first and last CPUs together when possible. These trials use the smallest and largest unsigned 32-bit seeds. Invalid and repeated worker options must return usage error 2 without creating a report. A successful workload still returns 3 while P08 needs independent evidence. The timing includes launch overhead. Use repeated paired measurements for performance comparisons.
+
 ## Definition of a full pass
 
 - [ ] Keep one reviewed source revision and one source EWZ per language. Freeze the runner revision, compiler and SDK versions, flags, dependency hashes, fixtures, random seeds, tolerances and performance budgets before measuring. A changed input starts a new candidate.

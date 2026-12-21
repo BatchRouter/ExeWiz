@@ -12,6 +12,7 @@ on:
       - scripts/qualify_orbit.py
       - scripts/verify_tally_recovery.py
       - scripts/verify_orbit_presses.py
+      - scripts/verify_orbit_workers.py
       - .github/workflows/orbit.yml
   workflow_dispatch:
     inputs:
@@ -167,6 +168,12 @@ jobs:
         run: |
           for side in direct packaged; do
             python -B scripts/orbit_windows_interaction.py "orbit-results/$side/app/orbit.exe" "orbit-results/$side-interaction"
+          done
+      - name: Check CPU affinity and worker limits
+        if: runner.os == 'Linux' && matrix.target == 'desktop'
+        run: |
+          for side in direct packaged; do
+            python3 -B scripts/verify_orbit_workers.py "orbit-results/$side/app/orbit" "orbit-results/$side-workers"
           done
       - name: Replay independent data and process checks
         if: runner.os == 'Linux' && matrix.target == 'desktop'

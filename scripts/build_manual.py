@@ -264,6 +264,7 @@ EXAMPLES[".github/workflows/orbit.yml"] = ("mobile-workflow", "C++ comparison wo
 EXAMPLES["scripts/qualify_orbit.py"] = ("orbit-audit", "Audit C++ evidence")
 EXAMPLES["scripts/orbit.py"] = ("mobile-driver", "C++ comparison driver")
 EXAMPLES["scripts/verify_orbit_offline.py"] = ("orbit-offline", "Offline C++ builds on Linux")
+EXAMPLES["scripts/verify_orbit_workers.py"] = ("orbit-workers", "Verify C++ worker limits on Linux")
 EXAMPLES["scripts/verify_orbit_presses.py"] = ("orbit-presses", "Check clicks between frames")
 EXAMPLES["scripts/verify_tally_recovery.py"] = ("orbit-recovery", "Interrupt and recover a tally save")
 EXAMPLES["scripts/orbit_database.py"] = ("orbit-database", "Reproduce an interrupted database write")
