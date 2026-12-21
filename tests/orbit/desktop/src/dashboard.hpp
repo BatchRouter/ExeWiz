@@ -9,5 +9,5 @@ class Dashboard {
 public:
     void focusResult(const orbit::Suite &suite);
     void draw(const orbit::Suite &suite, int panelY, const Result &result, double now, bool cancelled);
-    void exportReport(const orbit::Suite &suite, double now);
+    void exportReport(const std::string &json, double now);
 };

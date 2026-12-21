@@ -157,7 +157,7 @@ int run(const std::filesystem::path &assets, orbit::Tally tally, const Options &
             DrawRectangleLinesEx({left-3,y-3,width+6,52},2,Color{255,209,111,255});
             return pressed || IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE);
         };
-        if (control(3,w-372,22,126,"Export",KEY_E)) dashboard.exportReport(suite,now);
+        if (control(3,w-372,22,126,"Export",KEY_E)) dashboard.exportReport(suite.json(trial.running),now);
         const bool pressed = control(4,w-226,22,198,activeRun ? "Cancel" : "Run all tests",KEY_T,true);
         if (activeRun && (pressed || IsKeyPressed(KEY_C))) {
             suite.cancel();

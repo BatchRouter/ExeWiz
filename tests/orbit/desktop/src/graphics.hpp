@@ -24,5 +24,5 @@ int suiteStatus(const orbit::Suite &suite);
 int run(const std::filesystem::path &assets, orbit::Tally tally, const Options &options,
         orbit::Suite &suite, Result &result);
 void writeReport(const std::filesystem::path &path, const Result &result);
-void saveJson(const std::filesystem::path &path, const orbit::Suite &suite);
-std::filesystem::path exportResults(const orbit::Suite &suite);
+void saveJson(const std::filesystem::path &path, const std::string &json);
+std::filesystem::path exportResults(const std::string &json);

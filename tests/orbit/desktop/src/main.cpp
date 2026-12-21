@@ -47,7 +47,7 @@ static fs::path assetDirectory() {
 #endif
 }
 
-fs::path exportResults(const orbit::Suite &suite) {
+fs::path exportResults(const std::string &json) {
 #ifdef _WIN32
     const auto *home = _wgetenv(L"USERPROFILE");
 #else
@@ -59,7 +59,7 @@ fs::path exportResults(const orbit::Suite &suite) {
     const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
     auto file = folder / ("results-" + std::to_string(stamp) + ".json");
     if (fs::exists(file)) throw std::runtime_error("Report already exists");
-    saveJson(file, suite);
+    saveJson(file, json);
     return file;
 }
 
@@ -217,7 +217,7 @@ int main(int argc, char **argv) {
     }
     if (!options.report.empty()) {
         try {
-            if (options.full) saveJson(options.report,suite);
+            if (options.full) saveJson(options.report,suite.json());
             else writeReport(options.report,result);
         } catch (const std::exception &e) {
             std::cerr << "Could not write report: " << e.what() << '\n';

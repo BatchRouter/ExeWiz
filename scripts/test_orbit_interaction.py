@@ -1,0 +1,49 @@
+"""Host-independent checks for the interaction fixtures and their failure paths."""
+from pathlib import Path
+import subprocess as sp
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from orbit import ANDROID, android_interactions
+from orbit_interaction import record
+from orbit_windows_interaction import Window
+
+
+class InteractionTests(unittest.TestCase):
+    def test_checksummed_save_boundaries(self):
+        self.assertEqual(record(0).hex(), "020000fcc50d7c")
+        self.assertEqual(record(1).hex(), "0200018bc23dea")
+        self.assertEqual(record(999).hex(), "0203e7e9862964")
+
+    def test_reject_foreign_windows_before_input(self):
+        window = Window.__new__(Window)
+        window.window = 123
+        with patch.object(window, "owned", return_value=False):
+            with self.assertRaisesRegex(ValueError, "closed"):
+                window.post(0x100, 0x20, 1)
+
+    def test_android_needs_two_processes_and_removes_test_package(self):
+        for other, marker, screenshot, valid in (
+            (202, "passed", True, True), (101, "passed", True, False),
+            (202, "failed", True, False), (202, "passed", False, False)):
+            with self.subTest(other=other, marker=marker, screenshot=screenshot), TemporaryDirectory() as tmp:
+                def run(cmd, **kwargs):
+                    if "instrument" not in cmd:
+                        return sp.CompletedProcess(cmd, 0)
+                    stage = cmd[cmd.index("phase") + 1]
+                    pid = 101 if stage == "controls" else other
+                    log = (f"INSTRUMENTATION_RESULT: pid={pid}\n"
+                           f"INSTRUMENTATION_RESULT: orbit={stage} {marker}\n"
+                           "INSTRUMENTATION_CODE: -1\n")
+                    return sp.CompletedProcess(cmd, 0, stdout=log.encode())
+                png = b"\x89PNG\r\n\x1a\n" + bytes(6000) if screenshot else b""
+                with patch("orbit.sp.run", side_effect=run) as call, \
+                     patch("orbit.sp.check_output", return_value=png):
+                    if valid:
+                        android_interactions(["adb"], Path(tmp))
+                        self.assertTrue((Path(tmp) / "reopen.png").is_file())
+                    else:
+                        with self.assertRaises(ValueError):
+                            android_interactions(["adb"], Path(tmp))
+                    self.assertEqual(call.call_args.args[0], ["adb", "uninstall", ANDROID + ".test"])

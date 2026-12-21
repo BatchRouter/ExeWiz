@@ -137,7 +137,7 @@ def exercise(binary, out):
                     tally_pixels_sha256=sha256(values[count]).hexdigest(),
                     save_hex=path.read_bytes().hex() if path.exists() else None)
 
-    def exported(win, label):
+    def exported(win, label, running=False):
         folder = home / "Orbit Lab"
         before = set(folder.glob("results-*.json"))
         win.input(export)
@@ -152,8 +152,8 @@ def exercise(binary, out):
         output = out / (label + ".json")
         output.write_bytes(content)
         data = json.loads(content, object_pairs_hook=unique)
-        require(data["running"] is False and [r["id"] for r in data["cases"]] == IDS,
-                "Missing, reordered or unfinished export")
+        require(data["running"] is running and [r["id"] for r in data["cases"]] == IDS,
+                f"Invalid case order or running state for {label}")
         return data["cases"]
 
     try:
@@ -191,8 +191,11 @@ def exercise(binary, out):
             win.frame().save(out / "cancelled.png")
             win.input("t")
             check(win, "during-run", "Left", 1, 1)
+            time.sleep(.8)
+            pending = exported(win, "in-progress", running=True)
+            require(next(r for r in pending if r["id"] == "G04")["status"] == "pending",
+                    "Frame trial was recorded before a full animation cycle")
             def completed():
-                # No pending G04 until the six-second trial and diagnostics finish.
                 log = (out / "reopen.log").read_bytes()
                 return b"C++ native |" in log
             until(completed, "No completed trial after rerun", 30)

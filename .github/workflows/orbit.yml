@@ -157,6 +157,13 @@ jobs:
           for side in direct packaged; do
             /usr/bin/python3 -B scripts/orbit_interaction.py "orbit-results/$side/app/orbit" "orbit-results/$side-interaction"
           done
+      - name: Verify Windows input and profile reopening
+        if: runner.os == 'Windows' && runner.environment == 'github-hosted'
+        shell: bash
+        run: |
+          for side in direct packaged; do
+            python -B scripts/orbit_windows_interaction.py "orbit-results/$side/app/orbit.exe" "orbit-results/$side-interaction"
+          done
       - name: Replay independent data and process checks
         if: runner.os == 'Linux' && matrix.target == 'desktop'
         run: |

@@ -41,9 +41,9 @@ void wrapped(const std::string &value, int x, int y, int width, int lines) {
 }
 }
 
-void Dashboard::exportReport(const orbit::Suite &suite, double now) {
+void Dashboard::exportReport(const std::string &json, double now) {
     try {
-        const auto file = exportResults(suite);
+        const auto file = exportResults(json);
         notice = "Saved in Orbit Lab / " + file.filename().u8string();
         std::cout << "Exported " << file.u8string() << std::endl;
     } catch (const std::exception &error) {

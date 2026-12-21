@@ -23,7 +23,8 @@ public:
     bool running() const { return running_; }
     std::vector<Check> snapshot() const;
     void record(Check check);
-    std::string json() const;
+    // Rendering can continue after the background worker has finished.
+    std::string json(bool measuring = false) const;
     bool complete() const;
 };
 }

@@ -139,12 +139,12 @@ bool Suite::complete() const {
         std::all_of(rows_.begin(), rows_.end(), [](const Check &c) { return c.status == "pass"; });
 }
 
-std::string Suite::json() const {
+std::string Suite::json(bool measuring) const {
     std::lock_guard<std::mutex> lock(guard_);
     std::ostringstream stream;
     stream.imbue(std::locale::classic());
     stream << "{\n  \"schema\":1,\"language\":\"C++\",\"seed\":" << seed_
-           << ",\"selection\":" << quote(selection_) << ",\"running\":" << (running_ ? "true" : "false")
+           << ",\"selection\":" << quote(selection_) << ",\"running\":" << (measuring || running_ ? "true" : "false")
            << ",\"cases\":[\n";
     bool first = true;
     for (const auto &row : rows_) {

@@ -146,7 +146,7 @@ extern "C" JNIEXPORT jbyteArray JNICALL
 Java_org_orbitlab_android_MainActivity_results(JNIEnv *env, jclass) {
     if (!app.suite) return nullptr;
     try {
-        const auto text = app.suite->json();
+        const auto text = app.suite->json(app.trial.running || app.request);
         auto data = env->NewByteArray(jsize(text.size()));
         if (data) env->SetByteArrayRegion(data, 0, jsize(text.size()),
             reinterpret_cast<const jbyte *>(text.data()));

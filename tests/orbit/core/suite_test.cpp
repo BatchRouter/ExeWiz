@@ -37,6 +37,8 @@ int main() {
     suite.record({"G01", "pass", "quotes", "\"line\n\t\\"});
     finish(suite);
     assert(suite.complete() && suite.json().find("\\\"line\\n\\t\\\\") != std::string::npos);
+    assert(suite.json(true).find("\"running\":true") != std::string::npos);
+    assert(suite.json(false).find("\"running\":false") != std::string::npos);
     suite.start(42, "G10");
     suite.record({"G10", "fail", "context recovery", "missing texture"});
     finish(suite);

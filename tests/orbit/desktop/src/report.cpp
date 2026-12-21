@@ -53,10 +53,10 @@ void writeReport(const std::filesystem::path &path, const Result &result) {
     out.close();
 }
 
-void saveJson(const std::filesystem::path &path, const orbit::Suite &suite) {
+void saveJson(const std::filesystem::path &path, const std::string &json) {
     std::ofstream out;
     out.exceptions(std::ios::badbit | std::ios::failbit);
     out.open(path, std::ios::binary);
-    out << suite.json() << '\n';
+    out << json << '\n';
     out.close();
 }
