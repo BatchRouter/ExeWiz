@@ -1,6 +1,7 @@
 name: Build extra ExeWiz preview kits
 
 on:
+  workflow_call:
   workflow_dispatch:
 
 permissions:

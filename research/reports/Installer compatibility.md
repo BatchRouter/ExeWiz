@@ -27,6 +27,14 @@ The [matrix](../results/installer-matrix.tsv) gives each file's exact SHA-256, b
 
 The [six-host installation run](https://github.com/BatchRouter/CoreWiz/actions/runs/50823907133) covers the 16 current native packages. The historical Linux results cannot qualify the remaining Windows and Mac desktops. Before public distribution, test signing, OS prompts, upgrade and rollback, then verify the uploaded bytes anonymously. An archive digest alone does not authenticate a publisher.
 
+## Testing the launcher as its own application
+
+The ExeWiz 0.5.1 kits contain four demo packages. The [new Linux x64 kit](https://github.com/BatchRouter/ExeWiz/actions/runs/50842096401) ships without them. Removing those four files unconditionally broke packaging for the smaller kit. The builder now removes a known demo only when present. The format still rejects unexpected nested packages.
+
+A local replay used all 18 published files for 0.5.1. The six old kits reproduced the installer digest in the matrix. A separate compatibility check replaced only the Linux x64 input with the new kit. All six targets passed extraction. That deliberately mixed set was a test fixture. It cannot qualify a release.
+
+Keep the six kit artifacts separate until their checksums and copies of the manual agree. A flat download can silently replace one host's manual or checksum list with another's. The [release workflow](../../.github/workflows/release.yml) builds all inputs at one revision. It keeps standalone platform installers available for machines without an EWZ handler.
+
 ## Implications for the source format
 
 Keep independent results for package integrity, compiler output and runtime behavior. Record the intended target and the actual host architecture, then check the resulting executable and native dependencies. A package that launches through a browser, interpreter or embedded executable must keep that classification even when its visual tests pass. Use the [source-only conformance suite](../../sdk/conformance/README.md) to compare compiler profiles separately.

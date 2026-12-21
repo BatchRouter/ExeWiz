@@ -64,6 +64,9 @@ PAGES = {
     "research/launch.md": ("launch-study", "Native and WebAssembly launch times"),
 }
 EXAMPLES = {
+    ".github/workflows/release.yml": ("release-workflow", "Assemble and verify a release"),
+    "scripts/stage_release.py": ("release-stage", "Collect kits and installers"),
+    "scripts/test_stage_release.py": ("release-tests", "Release assembly tests"),
     "research/results/installer-matrix.tsv": ("installer-matrix", "Installer digests and target checks"),
     "research/results/8a0c58f.json": ("kit-archive", "Six-host results for the installed test kit"),
     "research/results/0d80da0.json": ("frame-archive", "Six-host results after the frame sampling fix"),
@@ -77,6 +80,12 @@ EXAMPLES = {
     "scripts/check_offline_go.sh": ("offline-provision", "Offline Go provisioning"),
     "research/native/offline-png.sh": ("offline-go", "Isolated PNGInfo check"),
     "research/native/utf8count/main.go": ("utf8-go", "UTF-8 counter"),
+    "sdk/conformance/main.rs": ("rust-tally", "Rust Tally"),
+    "sdk/conformance/main.go": ("go-tally", "Go Tally"),
+    "sdk/conformance/main.c": ("c-tally", "C Tally"),
+    "sdk/conformance/main.cpp": ("cpp-tally", "C++ Tally"),
+    "sdk/conformance/Program.cs": ("csharp-tally", "C# Tally"),
+    "sdk/conformance/Tally.java": ("java-tally", "Java Tally"),
     "sdk/conformance/Tally.csproj": ("dotnet-tally", "C# Tally project"),
     "sdk/conformance/main.mjs": ("js-tally", "JavaScript Tally"),
     "src/dotnet.rs": ("dotnet-adapter", "C# builder"),

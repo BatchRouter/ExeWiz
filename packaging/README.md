@@ -85,3 +85,19 @@ The launcher has no background service and asks before running a newly seen pack
 The Linux desktop handler and macOS Finder association depend on the user's actual desktop session. Windows may show a default-app prompt. If no association is active, open the package from the desktop app. Disabling file integration preserves installed packages and the launcher files used by their menu entries. On macOS, Finder can rediscover a bundle that remains in Applications.
 
 [Back to the README](../README.md) · [Test on macOS](../docs/macos-testing.md) · [Technical reference](../ARCHITECTURE.md)
+
+## Prepare a complete release
+
+Run the [release workflow](../.github/workflows/release.yml) manually for a rehearsal. It assembles the current commit's two x64 kits, four additional kits and six platform installer jobs into one artifact. The platform installers remain available for first installation. Opening `ExeWiz-Setup.ewz` already requires a compatible launcher.
+
+The job keeps each artifact in its own directory. [Release staging](../scripts/stage_release.py) checks all six kit archives against their original manifests, compares the six handbook copies and requires eight native installers. It includes the two installation scripts from the checkout. The pinned CoreWiz action builds the EWZ from the six verified kits. The resulting `SHA256SUMS` covers 18 downloads. Test the actual files in disposable profiles and check platform signing and user prompts before promotion.
+
+For a local rehearsal, unpack the twelve workflow artifacts under `incoming/`, each in its original artifact directory. Start with no `dist/` directory, use Python 3.11 or later and check out the CoreWiz revision pinned in the workflow alongside ExeWiz.
+
+```sh
+python3 -IB scripts/stage_release.py
+python3 -IB ../CoreWiz/scripts/ewz/release/build.py ExeWiz dist
+(cd dist && sha256sum --check --strict SHA256SUMS)
+```
+
+Only a version tag pushed by a maintainer can reach the publisher. The job checks the manifest version and main branch ancestry, verifies the transferred files, creates a new release and compares anonymous downloads against the same manifest. A failed public check requires investigation. Keep existing tags and files intact. The individual installer workflow only produces build artifacts.

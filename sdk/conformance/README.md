@@ -16,16 +16,16 @@ cargo build --locked --bins
 
 Choose a new directory for the pack step. Use the same build of ExeWiz to open the result. For a desktop test, open a generated file with the new ExeWiz launcher and confirm the build. The launcher leaves the default system file handler unchanged until you explicitly enable it.
 
-| File suffix | Required tools | Execution |
-| --- | --- | --- |
-| rust | Rust compiler and native linker | Native |
-| go | Go 1.21 or newer | Native, cgo disabled |
-| c | C17 compiler and linker | Native |
-| cpp | C++17 compiler and linker | Native |
-| csharp | .NET 10 SDK and Native AOT prerequisites | Native AOT, first restore can download dependencies |
-| java | GraalVM Community JDK 25 with Native Image and native build tools | Native AOT |
-| js | Node.js 22 or newer | Node compatibility |
-| python | Python 3 | Python compatibility |
+| File suffix | Sample source | Required tools | Execution |
+| --- | --- | --- | --- |
+| rust | [main.rs](main.rs) | Rust compiler and native linker | Native |
+| go | [main.go](main.go) | Go 1.21 or newer | Native, cgo disabled |
+| c | [main.c](main.c) | C17 compiler and linker | Native |
+| cpp | [main.cpp](main.cpp) | C++17 compiler and linker | Native |
+| csharp | [Program.cs](Program.cs) | .NET 10 SDK and Native AOT prerequisites | Native AOT, first restore can download dependencies |
+| java | [Tally.java](Tally.java) | GraalVM Community JDK 25 with Native Image and native build tools | Native AOT |
+| js | [main.mjs](main.mjs) | Node.js 22 or newer | Node compatibility |
+| python | [main.py](main.py) | Python 3 | Python compatibility |
 
 On Windows, start from the matching Visual Studio Developer Command Prompt for C and C++. On macOS, install the Command Line Tools. The systems above rely on developer tools already on the host. A compiler distribution, offline dependency provisioning and native profiles for the two runtime-based samples remain open work.
 

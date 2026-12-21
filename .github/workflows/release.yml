@@ -1,0 +1,97 @@
+name: ExeWiz release
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: exewiz-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  kits:
+    uses: ./.github/workflows/ci.yml
+
+  extra-kits:
+    uses: ./.github/workflows/extra-kits.yml
+
+  installers:
+    uses: ./.github/workflows/installers.yml
+
+  assemble:
+    needs: [kits, extra-kits, installers]
+    runs-on: ubuntu-24.04
+    outputs:
+      manifest: ${{ steps.manifest.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          path: incoming
+      - name: Check six kits, matching manuals and eight platform installers
+        run: python3 -IB scripts/stage_release.py
+      - name: Build and verify the EWZ from the six kits
+        uses: BatchRouter/CoreWiz/scripts/ewz@3eca081ae260a37f1a6bd9cb9a574eb87c074085
+        with:
+          product: ExeWiz
+      - id: manifest
+        run: echo "digest=$(sha256sum dist/SHA256SUMS | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-with-ewz
+          path: dist/*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: assemble
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check release ancestry and tag
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          version="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')"
+          test "$GITHUB_REF_NAME" = "v$version"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-with-ewz
+          path: dist
+      - name: Verify the exact download set
+        working-directory: dist
+        env:
+          EXPECTED: ${{ needs.assemble.outputs.manifest }}
+        run: |
+          echo "$EXPECTED  SHA256SUMS" | sha256sum --check --strict
+          sha256sum --check --strict SHA256SUMS
+          test "$(wc -l < SHA256SUMS)" -eq 18
+          test -s ExeWiz-Setup.ewz
+          diff -u <(awk '{print $2}' SHA256SUMS | LC_ALL=C sort) <(find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | LC_ALL=C sort)
+      - name: Create a new release with all downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --target main --verify-tag \
+            --title "ExeWiz $GITHUB_REF_NAME" --generate-notes dist/*
+      - name: Compare public downloads with the staged checksums
+        run: |
+          mkdir public
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          for file in dist/*; do
+            curl -fsSL --retry 4 --retry-all-errors --max-time 300 --proto '=https' \
+              "$base/${file##*/}" -o "public/${file##*/}"
+          done
+          cmp dist/SHA256SUMS public/SHA256SUMS
+          (cd public && sha256sum --check --strict SHA256SUMS)
