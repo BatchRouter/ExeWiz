@@ -68,6 +68,30 @@ pub fn host_target() -> Result<String> {
     Ok(name)
 }
 
+pub(crate) fn check_compiler_output(path: &Path) -> Result<()> {
+    let mut file = open_regular(path)?;
+    let len = file.metadata()?.len();
+    native::check_executable(
+        &host_target()?,
+        path.file_name()
+            .and_then(OsStr::to_str)
+            .context("Missing program name")?,
+        len,
+        |offset, size| {
+            ensure!(
+                offset
+                    .checked_add(size as u64)
+                    .is_some_and(|end| end <= len),
+                "Truncated compiler output"
+            );
+            file.seek(SeekFrom::Start(offset))?;
+            let mut bytes = vec![0; size];
+            file.read_exact(&mut bytes)?;
+            Ok(bytes)
+        },
+    )
+}
+
 /// Default extension for new packages, without the dot.
 pub const PRIMARY_EXTENSION: &str = "ewz";
 /// Supported extensions, with the preferred extension first.

@@ -1,6 +1,5 @@
 use super::App;
-use crate::sdk;
-use anyhow::{Result, ensure};
+use anyhow::Result;
 use eframe::egui::{self, Frame, Key, Margin, RichText, Ui, ViewportCommand};
 use wiz_ui::{Button, Icon, Product};
 
@@ -11,11 +10,7 @@ struct Tally {
 }
 
 pub(super) fn open(app: App) -> Result<()> {
-    let count = sdk::read_save(&app.env, "tally")?
-        .as_deref()
-        .unwrap_or("0")
-        .parse()?;
-    ensure!(count <= 999, "Saved tally is out of range");
+    let count = app.count()?;
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([430.0, 340.0])
@@ -39,9 +34,7 @@ pub(super) fn open(app: App) -> Result<()> {
 
 impl Tally {
     fn apply(&mut self, action: &str) -> Result<()> {
-        let next = self.app.step(self.count, action)?;
-        sdk::write_save(&self.app.env, "tally", &next.to_string())?;
-        self.count = next;
+        self.count = self.app.apply(self.count, action)?;
         Ok(())
     }
 }

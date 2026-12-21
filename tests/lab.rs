@@ -50,3 +50,33 @@ fn lab_only_builds_exact_source_fixtures() {
     );
     assert!(String::from_utf8_lossy(&out.stdout).contains("PASS rust (native)"));
 }
+
+#[test]
+fn terminal_tally_preserves_state_and_requires_consent() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_ewiz"))
+            .current_dir(dir.path())
+            .env("EXEWIZ_HOME", dir.path().join("profile"))
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    assert!(run(&["lab", "pack", "samples"]).status.success());
+    let file = "samples/Tally-rust.ewz";
+    assert!(!run(&[file, "--yes", "add"]).status.success());
+    assert!(
+        !run(&["exec", "--yes", file, "--", "unknown"])
+            .status
+            .success()
+    );
+    for (action, expected) in [("add", "1"), ("add", "2"), ("undo", "1"), ("reset", "0")] {
+        let out = run(&["exec", "--yes", file, "--", action]);
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), expected);
+    }
+}

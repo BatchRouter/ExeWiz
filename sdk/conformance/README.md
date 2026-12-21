@@ -10,6 +10,7 @@ Use a source checkout of this branch. ExeWiz 0.5.1 cannot open these experimenta
 cargo build --locked --bins
 ./target/debug/ewiz lab pack samples
 ./target/debug/ewiz lab check samples/Tally-rust.ewz
+./target/debug/ewiz samples/Tally-rust.ewz -- add
 ./target/debug/ewiz lab open samples/Tally-rust.ewz
 ```
 
@@ -22,11 +23,11 @@ Choose a new directory for the pack step. Use the same build of ExeWiz to open t
 | c | C17 compiler and linker | Native |
 | cpp | C++17 compiler and linker | Native |
 | csharp | .NET 10 SDK and Native AOT prerequisites | Native AOT, first restore can download dependencies |
-| java | JDK 17 or newer | JVM compatibility |
+| java | GraalVM Community JDK 25 with Native Image and native build tools | Native AOT |
 | js | Node.js 22 or newer | Node compatibility |
 | python | Python 3 | Python compatibility |
 
-On Windows, start from the matching Visual Studio Developer Command Prompt for C and C++. On macOS, install the Command Line Tools. The systems above rely on developer tools already on the host. A compiler distribution, offline dependency provisioning and native profiles for the three runtime-based samples remain open work.
+On Windows, start from the matching Visual Studio Developer Command Prompt for C and C++. On macOS, install the Command Line Tools. The systems above rely on developer tools already on the host. A compiler distribution, offline dependency provisioning and native profiles for the two runtime-based samples remain open work.
 
 ## Contract
 
@@ -34,4 +35,16 @@ The lab archives contain a manifest, source and the matching [SDK v1 helper](../
 
 The host passes the current count and an event as two arguments. Each implementation validates the save slot through its helper, rejects an invalid slot and returns a decimal count from 0 to 999. Unknown events must return 2 with no standard output. The host writes successful changes through the SDK. It starts a fresh process for each event so this test can inspect exit status and output. A production interactive app would normally keep its process alive.
 
+The terminal accepts one action per call, `add`, `undo` or `reset`. It prints the new count and shares the save slot with the desktop for that language.
+
 The check command exercises increment, decrement, both limits, reset, invalid event handling and an isolated test slot. It leaves the visible tally unchanged. The native window is shared by all eight variants. A matching screenshot tests that renderer and its event handling. It does not show that each language can draw its own native widgets.
+
+## Compare languages and hosts
+
+Run `python3 scripts/check_lab.py target/debug/ewiz` for the whole set or append the desired suffixes. Every generated archive must match [SHA256SUMS](SHA256SUMS). Review a source change before regenerating this file from a new output directory with `sha256sum Tally-*.ewz`. The lab checks the host program's executable format and architecture for all native adapters. The JS and Python tests exercise the runtime compatibility path.
+
+Each binding reads a [2,000-byte fixture](../../src/lab/media.rs), preserves a zero-padded UTF-8 header, premultiplies 256 RGBA pixels and halves 480 signed 16-bit audio samples. The checker compares every output byte and verifies that a truncated input fails without creating an output file. This tests the math and file I/O. Speakers, audio drivers and GPU presentation require separate tests.
+
+On Linux, install Xvfb, xauth, xdotool and Pillow with X11 support. Run `python3 scripts/check_lab_window.py target/debug/ewiz`. It opens its own virtual display, exercises keyboard input and compares screenshots at two counts, after Undo and after Reset. The eight samples produced matching images on Linux x64 on 21 December 2026.
+
+The [native source workflow](../../.github/workflows/native-source.yml) uses temporary native Windows, macOS and Linux runners on x64 and ARM64. Java is excluded on Windows ARM64 and Intel macOS because the selected GraalVM Community release lacks those downloads. A missing profile remains unverified. See [the full test plan](../../research/reports/Testing%20native%20EWZ%20applications.md) for what still needs a device.

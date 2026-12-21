@@ -383,6 +383,22 @@ fn confirm(app: &App, verb: &str, yes: bool, updates: bool) -> Result<()> {
     Ok(())
 }
 
+fn approve_once(question: &str) -> Result<()> {
+    ensure!(
+        io::stdin().is_terminal(),
+        "Review in a terminal or use ewiz exec --yes for a trusted file"
+    );
+    eprint!("{question} [y/N] ");
+    io::stderr().flush()?;
+    let mut reply = String::new();
+    io::stdin().read_line(&mut reply)?;
+    ensure!(
+        matches!(reply.trim().to_ascii_lowercase().as_str(), "y" | "yes"),
+        "Cancelled"
+    );
+    Ok(())
+}
+
 fn main() -> Result<ExitCode> {
     exewiz::worker_entry();
     let interactive = io::stdin().is_terminal() && io::stdout().is_terminal();
@@ -529,16 +545,22 @@ fn main() -> Result<ExitCode> {
             serde_json::to_string_pretty(&exewiz::package::inspect(&package)?)?
         ),
         Operation::Exec { package, yes, args } => {
+            if let Some(language) = lab::sample_language(&package) {
+                if !yes {
+                    eprintln!(
+                        "Tally ({language}), bundled reference sample. Compiler tools run with your permissions. The .NET SDK may download dependencies."
+                    );
+                    approve_once("Build and run this sample once?")?;
+                }
+                println!("{}", lab::terminal_sample(&package, language, &args)?);
+                return Ok(ExitCode::SUCCESS);
+            }
             let app = resolve(&package)?;
             ensure!(
                 !exewiz::package::is_portable_target(&exewiz::target(&app.info)?),
                 "Use ewiz run for browser, Lua or WASI packages"
             );
             if !app.approved && !yes {
-                ensure!(
-                    io::stdin().is_terminal(),
-                    "Unapproved package. Review it in a terminal first or explicitly use ewiz exec --yes for a trusted file"
-                );
                 eprintln!(
                     "{} {} ({})\n{}\nSigning key (identity unverified): {}",
                     app.info.name,
@@ -547,14 +569,7 @@ fn main() -> Result<ExitCode> {
                     app.path.display(),
                     app.info.signer.as_deref().unwrap_or("unsigned")
                 );
-                eprint!("Run native code once with your account's permissions? [y/N] ");
-                io::stderr().flush()?;
-                let mut reply = String::new();
-                io::stdin().read_line(&mut reply)?;
-                ensure!(
-                    matches!(reply.trim().to_ascii_lowercase().as_str(), "y" | "yes"),
-                    "Cancelled"
-                );
+                approve_once("Run native code once with your account's permissions?")?;
             }
             let status = exewiz::run_terminal(&app, &args)?;
             #[cfg(unix)]

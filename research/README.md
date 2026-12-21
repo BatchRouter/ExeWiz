@@ -4,6 +4,15 @@ Start with [Native execution for ExeWiz](reports/Native%20execution%20for%20ExeW
 
 The current research target excludes embedded executables, emulation, interpreters and WebAssembly. The earlier Wasmtime proposal and the [startup comparison](launch.md) remain here as background. Existing ExeWiz formats continue to support native payloads, Lua, WASI and web apps.
 
+## SDK and host qualification
+
+[Testing native EWZ applications](reports/Testing%20native%20EWZ%20applications.md) lists the checks for each language, OS and CPU. The [Tally lab](../sdk/conformance/README.md) runs one source package per binding through the same desktop, terminal, image and audio checks.
+
+| Research question | Technical notes |
+| --- | --- |
+| Which code can be compiled on the destination? | [Compiler inputs](research_notes/Native%20execution%20for%20ExeWiz/compilers.md), [language profiles](research_notes/Native%20execution%20for%20ExeWiz/languages.md), [platform requirements](research_notes/Native%20execution%20for%20ExeWiz/platforms.md) |
+| What proves that the program works? | [Functions and calculations](research_notes/Testing%20native%20EWZ%20applications/semantics.md), [graphics and audio](research_notes/Testing%20native%20EWZ%20applications/media.md), [release qualification](research_notes/Testing%20native%20EWZ%20applications/qualification.md) |
+
 ## Earlier research
 
 | File | What it holds |

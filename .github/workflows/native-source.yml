@@ -4,6 +4,9 @@ on:
     paths:
       - research/native/**
       - sdk/**
+      - src/main.rs
+      - src/package.rs
+      - src/package/native.rs
       - src/lab.rs
       - src/lab/**
       - scripts/check_lab.py
@@ -43,6 +46,20 @@ jobs:
           GOPROXY: 'off'
           EXPECTED_HOST: ${{ matrix.host }}
         run: go run probe.go
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Provision Native Image where the JDK 25 community build is available
+        if: matrix.host != 'darwin/amd64' && matrix.host != 'windows/arm64'
+        uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1
+        with:
+          distribution: graalvm-community
+          java-version: '25'
+          github-token: ${{ github.token }}
       - name: Build the host CLI and check the SDK samples
         shell: pwsh
         env:
@@ -62,8 +79,10 @@ jobs:
           $env:RUSTUP_TOOLCHAIN = "stable-$cpu-$platform"
           rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal
           cargo build --locked --no-default-features --bin ewiz
+          $samples = @('rust', 'go', 'c', 'cpp', 'csharp', 'python', 'js')
+          if ($env:EXPECTED_HOST -notin @('darwin/amd64', 'windows/arm64')) { $samples += 'java' }
           if ($IsWindows) {
-            python scripts/check_lab.py target/debug/ewiz.exe rust go c cpp
+            python scripts/check_lab.py target/debug/ewiz.exe @samples
           } else {
-            python3 scripts/check_lab.py target/debug/ewiz rust go c cpp
+            python3 scripts/check_lab.py target/debug/ewiz @samples
           }

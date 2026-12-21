@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
+mod media;
 #[cfg(feature = "desktop")]
 mod window;
 
@@ -157,6 +158,7 @@ impl Lab {
                     invalid.status.code() == Some(2) && invalid.stdout.is_empty(),
                     "Unknown event must exit 2 without a result"
                 );
+                media::check(&app)?;
                 // SDK storage is derived from the app ID, never a caller-supplied path.
                 sdk::write_save(&app.env, "lab-check", "42")?;
                 ensure!(
@@ -164,7 +166,7 @@ impl Lab {
                     "Save round trip failed"
                 );
                 println!(
-                    "PASS {} ({}) on {}: six transitions, invalid event, SDK save and reload",
+                    "PASS {} ({}) on {}: six transitions, invalid event, UTF-8 bytes, RGBA, PCM, truncated input, SDK save and reload",
                     app.language,
                     app.engine,
                     crate::package::host_target()?
@@ -186,8 +188,7 @@ struct App {
     prefix: Vec<&'static str>,
 }
 
-/// Only byte-identical built-in fixtures qualify for the special lab dialog.
-#[cfg(feature = "desktop")]
+/// Only byte-identical built-in fixtures qualify for the lab prompt.
 pub fn sample_language(path: &Path) -> Option<&'static str> {
     let meta = path.symlink_metadata().ok()?;
     if !meta.is_file() || meta.len() > 65536 {
@@ -229,7 +230,41 @@ fn read_sample(path: &Path) -> Result<(&'static Sample, Vec<u8>)> {
     Ok((sample, bytes))
 }
 
+/// Run a single event and share the visible tally with the desktop.
+pub fn terminal_sample(path: &Path, expected: &str, args: &[OsString]) -> Result<u16> {
+    let (sample, bytes) = read_sample(path)?;
+    ensure!(
+        sample.language == expected,
+        "The sample changed after review"
+    );
+    let [action] = args else {
+        anyhow::bail!("Pass one Tally action: add, undo or reset");
+    };
+    let event = action.to_str().context("Expected a Tally action")?;
+    ensure!(
+        matches!(event, "add" | "undo" | "reset"),
+        "Expected add, undo or reset"
+    );
+    let app = App::build(sample, bytes)?;
+    app.apply(app.count()?, event)
+}
+
 impl App {
+    fn count(&self) -> Result<u16> {
+        let n = sdk::read_save(&self.env, "tally")?
+            .as_deref()
+            .unwrap_or("0")
+            .parse()?;
+        ensure!(n <= 999, "Saved tally is out of range");
+        Ok(n)
+    }
+
+    fn apply(&self, count: u16, event: &str) -> Result<u16> {
+        let next = self.step(count, event)?;
+        sdk::write_save(&self.env, "tally", &next.to_string())?;
+        Ok(next)
+    }
+
     fn compile(path: &Path) -> Result<Self> {
         let (sample, bytes) = read_sample(path)?;
         Self::build(sample, bytes)
@@ -252,6 +287,7 @@ impl App {
             let name = cmd.get_program().to_string_lossy().into_owned();
             let status = cmd
                 .current_dir(root)
+                .stdout(std::process::Stdio::from(std::io::stderr()))
                 .status()
                 .with_context(|| format!("Install the {name} toolchain for {language}"))?;
             ensure!(status.success(), "{name} failed for {language} ({status})");
@@ -316,9 +352,13 @@ impl App {
             }
             "java" => {
                 build(Command::new("javac").args(["Tally.java", "ExeWizSdk.java"]))?;
-                program = "java".into();
-                prefix = vec!["-cp", ".", "Tally"];
-                engine = "JVM compatibility";
+                let tool = if cfg!(windows) {
+                    "native-image.cmd"
+                } else {
+                    "native-image"
+                };
+                build(Command::new(tool).args(["-Ob", "-cp", ".", "Tally", "-o", "Tally"]))?;
+                engine = "native, GraalVM";
             }
             "python" => {
                 program = if cfg!(windows) { "python" } else { "python3" }.into();
@@ -331,6 +371,10 @@ impl App {
                 engine = "Node compatibility";
             }
             _ => unreachable!(),
+        }
+        if prefix.is_empty() {
+            crate::package::check_compiler_output(&program)
+                .context("Compiler output does not match this host")?;
         }
         let target = crate::package::host_target()?;
         let info = Info {
