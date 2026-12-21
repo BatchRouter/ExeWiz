@@ -29,7 +29,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix="EWZ PNG å ") as temp:
         work = Path(temp)
         env = dict(os.environ, EXEWIZ_HOME=str(work / "profile"), GOENV="off",
-                   GOFLAGS="", GOWORK="off", GOTOOLCHAIN="local", CGO_ENABLED="0", GOPROXY="off")
+                   GOFLAGS="", GOWORK="off", GOTOOLCHAIN="local", CGO_ENABLED="0", GOPROXY="off",
+                   GO111MODULE="on", GOSUMDB="off", GOVCS="*:off")
         env.pop("GOOS", None)
         env.pop("GOARCH", None)
 
@@ -60,7 +61,11 @@ def main():
             raise ValueError("Unreviewed program produced output")
         run(*compile_go, sha, app)
         run(*compile_go, sha, app, success=False)
-        run("go", "build", "-trimpath", "-buildvcs=false", "-o", direct, source)
+        # Mirror the adapter's module language version, independently of the installed SDK.
+        (work / "go.mod").write_bytes(b"module ewz.local/app\n\ngo 1.21\n")
+        main_go = work / "main.go"
+        main_go.write_bytes(source.read_bytes().replace(b"\r\n", b"\n"))
+        run("go", "build", "-trimpath", "-buildvcs=false", "-o", direct, ".")
         for binary in (app, direct):
             valid = run(binary, data=fixture())
             if valid.stdout != b'{"width":3,"height":1,"nonOpaque":2}\n' or valid.stderr:
@@ -69,6 +74,28 @@ def main():
                 invalid = run(binary, data=bad, success=False)
                 if invalid.returncode != 2 or invalid.stdout or not invalid.stderr:
                     raise ValueError("Malformed input must fail cleanly")
+        # Before go 1.22 all closures below share the loop variable. Run them
+        # only after the loop so scheduling cannot change the expected output.
+        main_go.write_bytes(b'''package main
+import "fmt"
+func main() {
+    var functions []func() int
+    for i := 0; i < 3; i++ {
+        functions = append(functions, func() int { return i })
+    }
+    fmt.Println(functions[0](), functions[1](), functions[2]())
+}
+''')
+        loop = work / "Loop.ewz"
+        run(ewiz, "lab", "pack-go", main_go, loop)
+        built = work / ("loop-ewz" + suffix)
+        reference = work / ("loop-direct" + suffix)
+        run(ewiz, "lab", "compile-go", loop, "--sha256", hashlib.sha256(loop.read_bytes()).hexdigest(), built)
+        run("go", "build", "-trimpath", "-buildvcs=false", "-o", reference, ".")
+        for binary in (built, reference):
+            if run(binary).stdout != b"3 3 3\n":
+                raise ValueError("Go 1.21 loop-variable semantics changed")
+        print("PASS go 1.21 loop-variable capture in direct and EWZ builds")
         print(f"PASS PNGInfo {sha} ({package.stat().st_size} bytes): direct and EWZ builds, "
               "RGBA decode, malformed input, separate streams, exit status, overwrite refusal")
 

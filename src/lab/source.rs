@@ -86,7 +86,7 @@ pub(super) fn compile(package: &Path, expected: &str, output: &Path) -> Result<(
     )?;
     let name = if cfg!(windows) { "app.exe" } else { "app" };
     let status = go_compiler()
-        .args([name, "main.go"])
+        .args([name, "."])
         .current_dir(work.path())
         .status()
         .context("Install the native Go toolchain to compile this package")?;
