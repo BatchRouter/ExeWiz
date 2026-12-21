@@ -7,7 +7,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-from build_manual import ROOT, build
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def checked_samples(folder, checksums):
@@ -26,6 +26,8 @@ def checked_samples(folder, checksums):
 
 
 def export(runner, output):
+    from build_manual import build
+
     def git(*args):
         return subprocess.check_output(["git", *args], cwd=ROOT)
 

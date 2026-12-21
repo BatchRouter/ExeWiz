@@ -77,72 +77,94 @@ struct Sample {
     files: &'static [(&'static str, &'static str)],
 }
 
-macro_rules! file {
-    ($name:literal,$path:literal) => {
-        ($name, include_str!(concat!("../sdk/", $path)))
+// Only reviewed project files reach a compiler. Keep the entry first.
+// Project tests and build outputs are deliberately outside the runtime archive.
+macro_rules! project {
+    ($lang:literal, $($file:literal),+ $(,)?) => {
+        Sample {
+            language: $lang,
+            files: &[$(($file, include_str!(concat!("../tests/apps/", $lang, "/", $file)))),+],
+        }
     };
 }
 
-const C_HEADER: (&str, &str) = file!("c/exewiz_sdk.h", "c/exewiz_sdk.h");
-const HTTP_PROBE: (&str, &str) = file!("http_probe.h", "conformance/http_probe.h");
 const SAMPLES: &[Sample] = &[
-    Sample {
-        language: "rust",
-        files: &[
-            file!("main.rs", "conformance/main.rs"),
-            file!("exewiz_sdk.rs", "rust/exewiz_sdk.rs"),
-        ],
-    },
-    Sample {
-        language: "go",
-        files: &[
-            file!("main.go", "conformance/main.go"),
-            file!("exewizsdk/exewizsdk.go", "go/exewizsdk.go"),
-            ("go.mod", "module tally\n\ngo 1.21\n"),
-        ],
-    },
-    Sample {
-        language: "c",
-        files: &[file!("main.c", "conformance/main.c"), C_HEADER, HTTP_PROBE],
-    },
-    Sample {
-        language: "cpp",
-        files: &[
-            file!("main.cpp", "conformance/main.cpp"),
-            C_HEADER,
-            HTTP_PROBE,
-            file!("cpp/exewiz_sdk.hpp", "cpp/exewiz_sdk.hpp"),
-        ],
-    },
-    Sample {
-        language: "csharp",
-        files: &[
-            file!("Program.cs", "conformance/Program.cs"),
-            file!("ExeWizSdk.cs", "csharp/ExeWizSdk.cs"),
-            file!("Tally.csproj", "conformance/Tally.csproj"),
-        ],
-    },
-    Sample {
-        language: "java",
-        files: &[
-            file!("Tally.java", "conformance/Tally.java"),
-            file!("ExeWizSdk.java", "java/ExeWizSdk.java"),
-        ],
-    },
-    Sample {
-        language: "python",
-        files: &[
-            file!("main.py", "conformance/main.py"),
-            file!("exewiz_sdk.py", "python/exewiz_sdk.py"),
-        ],
-    },
-    Sample {
-        language: "js",
-        files: &[
-            file!("main.mjs", "conformance/main.mjs"),
-            file!("exewiz-sdk.mjs", "js/exewiz-sdk.mjs"),
-        ],
-    },
+    project!(
+        "rust",
+        "src/main.rs",
+        "Cargo.toml",
+        "assets/counter/limit.txt",
+        "src/counter.rs",
+        "src/exewiz_sdk.rs",
+        "src/media.rs",
+    ),
+    project!(
+        "go",
+        "main.go",
+        "assets/counter/limit.txt",
+        "exewizsdk/exewizsdk.go",
+        "go.mod",
+        "internal/counter/counter.go",
+        "internal/media/media.go",
+    ),
+    project!(
+        "c",
+        "src/main.c",
+        "CMakeLists.txt",
+        "assets/counter/limit.txt",
+        "src/app/counter.h",
+        "src/app/media.h",
+        "src/c/exewiz_sdk.h",
+        "src/http_probe.h",
+    ),
+    project!(
+        "cpp",
+        "src/main.cpp",
+        "CMakeLists.txt",
+        "assets/counter/limit.txt",
+        "src/app/counter.h",
+        "src/app/media.h",
+        "src/c/exewiz_sdk.h",
+        "src/cpp/exewiz_sdk.hpp",
+        "src/http_probe.h",
+    ),
+    project!(
+        "csharp",
+        "src/Program.cs",
+        "Tally.csproj",
+        "assets/counter/limit.txt",
+        "src/App/Counter.cs",
+        "src/App/Media.cs",
+        "src/ExeWizSdk.cs",
+    ),
+    project!(
+        "java",
+        "src/Tally.java",
+        "assets/counter/limit.txt",
+        "sources.txt",
+        "src/ExeWizSdk.java",
+        "src/app/Counter.java",
+        "src/app/Media.java",
+    ),
+    project!(
+        "python",
+        "src/main.py",
+        "assets/counter/limit.txt",
+        "pyproject.toml",
+        "src/app/__init__.py",
+        "src/app/counter.py",
+        "src/app/media.py",
+        "src/exewiz_sdk.py",
+    ),
+    project!(
+        "js",
+        "src/main.mjs",
+        "assets/counter/limit.txt",
+        "package.json",
+        "src/app/counter.mjs",
+        "src/app/media.mjs",
+        "src/exewiz-sdk.mjs",
+    ),
 ];
 
 impl Sample {
@@ -238,6 +260,20 @@ impl Lab {
                     "Unknown event must exit 2 without a result"
                 );
                 media::check(&app)?;
+                // Exercise the runtime path in the disposable extracted project.
+                // A constant compiled into the counter would miss both failures.
+                let limit = app.dir.path().join("assets/counter/limit.txt");
+                fs::write(&limit, b"007\n")?;
+                ensure!(
+                    app.step(7, "add")? == 7,
+                    "Counter ignored its bundled limit"
+                );
+                fs::remove_file(limit)?;
+                let missing = app.command().args(["0", "add"]).output()?;
+                ensure!(
+                    missing.status.code() == Some(2) && missing.stdout.is_empty(),
+                    "A missing counter limit must exit 2 without a result"
+                );
                 // SDK storage is derived from the app ID, never a caller-supplied path.
                 sdk::write_save(&app.env, "lab-check", "42")?;
                 ensure!(
@@ -245,7 +281,7 @@ impl Lab {
                     "Save round trip failed"
                 );
                 println!(
-                    "PASS {} ({}) on {}: six transitions, invalid event, UTF-8 bytes, RGBA, PCM, truncated input, SDK save and reload",
+                    "PASS {} ({}) on {}: six transitions, changed and missing assets, invalid event, UTF-8 bytes, RGBA, PCM, truncated input, SDK save and reload",
                     app.language,
                     app.engine,
                     crate::package::host_target()?
@@ -390,7 +426,7 @@ impl App {
         match language {
             "rust" | "go" | "c" | "cpp" => {
                 let native = source::Language::from_path(Path::new(sample.files[0].0))?;
-                build(&mut native.compiler(&program))?;
+                build(&mut native.compiler_for(&program, sample.files[0].0))?;
             }
             "csharp" => {
                 build(Command::new("dotnet").args([
@@ -404,7 +440,7 @@ impl App {
                 program = root.join("out").join(program.file_name().unwrap());
             }
             "java" => {
-                build(Command::new("javac").args(["Tally.java", "ExeWizSdk.java"]))?;
+                build(Command::new("javac").args(["-d", ".", "@sources.txt"]))?;
                 let tool = if cfg!(windows) {
                     "native-image.cmd"
                 } else {
@@ -415,12 +451,12 @@ impl App {
             }
             "python" => {
                 program = if cfg!(windows) { "python" } else { "python3" }.into();
-                prefix = vec!["-E", "-s", "main.py"];
+                prefix = vec!["-E", "-s", "src/main.py"];
                 engine = "Python compatibility";
             }
             "js" => {
                 program = "node".into();
-                prefix = vec!["main.mjs"];
+                prefix = vec!["src/main.mjs"];
                 engine = "Node compatibility";
             }
             _ => unreachable!(),

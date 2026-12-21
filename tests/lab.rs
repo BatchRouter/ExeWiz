@@ -26,11 +26,13 @@ fn lab_only_builds_exact_source_fixtures() {
             fs::read(lab.path().join("second").join(&name)).unwrap()
         );
         let zip = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
+        assert!(zip.index_for_name("assets/counter/limit.txt").is_some());
+        assert!(zip.len() >= 7);
         for path in zip.file_names() {
             assert!(
                 [
                     "json", "c", "cpp", "cs", "csproj", "go", "mod", "rs", "py", "mjs", "java",
-                    "h", "hpp"
+                    "h", "hpp", "txt", "toml"
                 ]
                 .contains(&path.unwrap().rsplit('.').next().unwrap())
             );

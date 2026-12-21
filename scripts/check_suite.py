@@ -8,6 +8,28 @@ import subprocess
 import tempfile
 
 
+def validate_report(path, lang, digest, window):
+    report = json.loads(path.read_bytes())
+    if (report["package_sha256"] != digest or report["language"] != lang
+            or report["qualified"] is not False or len(report["cases"]) != 83
+            or len({c["id"] for c in report["cases"]}) != 83):
+        raise ValueError("Invalid report identity or coverage")
+    if window != bool(report["graphics"]):
+        raise ValueError("Wrong graphics mode")
+    network = next((c for c in report["cases"] if c["id"] == "N12"), None)
+    if (not network or network["evidence"] != "Language" or network["status"] != "pass"
+            or network["detail"] != f"{lang} read 8 bytes and rejected a 7-byte body"):
+        raise ValueError(f"Missing language HTTP result for {lang}")
+    for case in report["cases"]:
+        status = {"Device": "device", "Lab": "planned", "Permission": "permission",
+                  "Window": "pass" if window else "untested"}.get(case["evidence"], "pass")
+        if case["id"] == "B02" and lang in ("js", "python"):
+            status = "runtime"
+        if case["status"] != status:
+            raise ValueError(f"{case['id']} reported {case['status']} rather than {status}")
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ewiz", type=Path)
@@ -36,23 +58,7 @@ def main():
                 subprocess.run([binary, "lab", "suite", directory / name,
                                 "--auto" if args.window else "--headless", "--report", path],
                                env=env, timeout=600, check=True)
-                report = json.loads(path.read_bytes())
-                if (report["package_sha256"] != actual[name] or report["language"] != lang
-                        or report["qualified"] or len({c["id"] for c in report["cases"]}) != 83):
-                    raise ValueError("Invalid report identity or coverage")
-                if args.window != bool(report["graphics"]):
-                    raise ValueError("Wrong graphics mode")
-                network = next((c for c in report["cases"] if c["id"] == "N12"), None)
-                if (not network or network["evidence"] != "Language" or network["status"] != "pass"
-                        or network["detail"] != f"{lang} read 8 bytes and rejected a 7-byte body"):
-                    raise ValueError(f"Missing language HTTP result for {lang}")
-                for case in report["cases"]:
-                    status = {"Device": "device", "Lab": "planned", "Permission": "permission",
-                              "Window": "pass" if args.window else "untested"}.get(case["evidence"], "pass")
-                    if case["id"] == "B02" and lang in ("js", "python"):
-                        status = "runtime"
-                    if case["status"] != status:
-                        raise ValueError(f"{case['id']} reported {case['status']} rather than {status}")
+                validate_report(path, lang, actual[name], args.window)
             except (OSError, ValueError, subprocess.SubprocessError) as error:
                 print(f"{lang} failed: {error}", flush=True)
                 failures.append(lang)

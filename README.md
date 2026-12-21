@@ -227,7 +227,7 @@ Open the [suite checklist](research/suite/goal.md) for the 20-project audit and 
 
 Start with the [research library](research/README.md) for the compiler studies, language roadmap and [archived platform results](research/results/README.md).
 
-Try the [Tally SDK lab](sdk/conformance/README.md) to compare eight implementations of the same small app. The experimental launcher recognizes fixed source samples and builds them locally. Read [the native execution study](research/reports/Native%20execution%20for%20ExeWiz.md) and [the test plan](research/reports/Testing%20native%20EWZ%20applications.md) for the results and limits.
+Browse the [SDK languages](sdk/README.md) and [standalone test projects](tests/apps/README.md). Try the [Tally SDK lab](sdk/conformance/README.md) to compare eight implementations of the same small app. The experimental launcher recognizes fixed source samples and builds them locally. Read [the native execution study](research/reports/Native%20execution%20for%20ExeWiz.md) and [the test plan](research/reports/Testing%20native%20EWZ%20applications.md) for the results and limits.
 
 For a program outside the built-in samples, try [Sum in Rust, C, C++, Go or C#](research/native/sum/README.md). The development command `ewiz lab run-source` accepts a reviewed source package and its expected digest. It builds with a local compiler and forwards terminal input and arguments. Only use trusted code. The compiler and program have your account’s permissions.
 

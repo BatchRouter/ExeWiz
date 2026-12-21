@@ -4,6 +4,7 @@ on:
     paths:
       - research/native/**
       - sdk/**
+      - tests/apps/**
       - src/main.rs
       - src/package.rs
       - src/package/native.rs

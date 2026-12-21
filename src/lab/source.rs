@@ -45,7 +45,11 @@ impl Language {
         }
     }
 
-    pub(super) fn compiler(self, output: &Path) -> Command {
+    fn compiler(self, output: &Path) -> Command {
+        self.compiler_for(output, self.file())
+    }
+
+    pub(super) fn compiler_for(self, output: &Path, entry: &str) -> Command {
         let mut cmd = match self {
             Self::Go => {
                 let mut go = go_compiler();
@@ -92,7 +96,7 @@ impl Language {
                     }
                     let mut dest = OsString::from("/Fe:");
                     dest.push(output);
-                    cl.arg(self.file()).arg(dest);
+                    cl.arg(entry).arg(dest);
                     return cl;
                 }
                 let mut cc = Command::new(if cpp { "c++" } else { "cc" });
@@ -100,7 +104,7 @@ impl Language {
                 cc
             }
         };
-        cmd.arg(self.file()).arg("-o").arg(output);
+        cmd.arg(entry).arg("-o").arg(output);
         cmd
     }
 }

@@ -16,7 +16,7 @@ Test [Bun 1.5 AOT](https://bun.com/docs/compiler/aot) first on all six hosts. Ke
 
 ### Inferences
 
-Start with the unmodified [Tally JS entry](../../../sdk/conformance/main.mjs) and [SDK helper](../../../sdk/js/exewiz-sdk.mjs). Try `bun compile --trim --disallow-code-generation-from-strings=strict ./main.mjs --outfile tally` in a clean workspace, with a Windows output suffix where needed. Repeat with a typed entry. Exercise `node:fs`, `node:path`, environment, argument positions and little-endian Buffer operations. Keep package-supplied flags, external imports, disk code loading, runtime compilation, FFI, addons and Wasm out of the profile. For Hermes, start with the arithmetic and a reviewed SDK binding. Record every change needed to replace Node services.
+Start with the unmodified [Tally JS entry](../../../tests/apps/js/src/main.mjs) and [SDK helper](../../../sdk/js/exewiz-sdk.mjs). Try `bun compile --trim --disallow-code-generation-from-strings=strict ./main.mjs --outfile tally` in a clean workspace, with a Windows output suffix where needed. Repeat with a typed entry. Exercise `node:fs`, `node:path`, environment, argument positions and little-endian Buffer operations. Keep package-supplied flags, external imports, disk code loading, runtime compilation, FFI, addons and Wasm out of the profile. For Hermes, start with the arithmetic and a reviewed SDK binding. Record every change needed to replace Node services.
 
 ### Gaps
 
@@ -37,7 +37,7 @@ Trial a named [Codon v0.20.9](https://github.com/exaloop/codon/releases/tag/v0.2
 
 ### Inferences
 
-Try `codon build -release -exe -o tally main.py` with the [existing entry](../../../sdk/conformance/main.py) and [helper](../../../sdk/python/exewiz_sdk.py). Test `pathlib`, regex slot validation and `struct.pack_into`/`unpack_from` independently. If a library fails, record the failure and try a separate source variant with explicit little-endian arithmetic. Forbid CPython imports, JIT decorators, plugins and arbitrary native calls. Compare signed division, negative audio rounding and integer limits. Reject programs requiring unbounded integers unless an exact implementation passes.
+Try `codon build -release -exe -o tally main.py` with the [existing entry](../../../tests/apps/python/src/main.py) and [helper](../../../sdk/python/exewiz_sdk.py). Test `pathlib`, regex slot validation and `struct.pack_into`/`unpack_from` independently. If a library fails, record the failure and try a separate source variant with explicit little-endian arithmetic. Forbid CPython imports, JIT decorators, plugins and arbitrary native calls. Compare signed division, negative audio rounding and integer limits. Reject programs requiring unbounded integers unless an exact implementation passes.
 
 ### Gaps
 

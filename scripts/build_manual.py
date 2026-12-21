@@ -2,6 +2,7 @@
 
 from base64 import b64encode
 from html import escape
+import json
 from pathlib import Path
 import argparse
 import posixpath
@@ -114,6 +115,7 @@ EXAMPLES = {
     "research/results/7cd31c7.json": ("platform-7cd31c7", "Platform reports at 7cd31c7"),
     "research/results/7cd31c7-sum.json": ("sum-7cd31c7", "Five independent programs at 7cd31c7"),
     "research/results/7cd31c7-artifacts.json": ("artifacts-7cd31c7", "Workflow archive checksums at 7cd31c7"),
+    "research/results/mesa-windows-x64.tsv": ("mesa-windows-x64", "Windows x64 desktop pairs after the cleanup fixes"),
     "research/results/e415a53-linux.json": ("platform-e415-local", "Eight Linux clients and the network check"),
     "research/results/d37e6bc.json": ("platform-d37", "Platform reports at d37e6bc"),
     "research/results/d37e6bc-sum.json": ("sum-d37", "Independent native builds at d37e6bc"),
@@ -165,15 +167,15 @@ EXAMPLES = {
     "scripts/check_offline_go.sh": ("offline-provision", "Offline Go provisioning"),
     "research/native/offline-png.sh": ("offline-go", "Isolated PNGInfo check"),
     "research/native/utf8count/main.go": ("utf8-go", "UTF-8 counter"),
-    "sdk/conformance/main.rs": ("rust-tally", "Rust Tally"),
-    "sdk/conformance/main.go": ("go-tally", "Go Tally"),
-    "sdk/conformance/http_probe.h": ("lab-http-probe", "C and C++ loopback client"),
-    "sdk/conformance/main.c": ("c-tally", "C Tally"),
-    "sdk/conformance/main.cpp": ("cpp-tally", "C++ Tally"),
-    "sdk/conformance/Program.cs": ("csharp-tally", "C# Tally"),
-    "sdk/conformance/Tally.java": ("java-tally", "Java Tally"),
+    "tests/apps/rust/src/main.rs": ("rust-tally", "Rust Tally"),
+    "tests/apps/go/main.go": ("go-tally", "Go Tally"),
+    "tests/apps/c/src/http_probe.h": ("lab-http-probe", "C and C++ loopback client"),
+    "tests/apps/c/src/main.c": ("c-tally", "C Tally"),
+    "tests/apps/cpp/src/main.cpp": ("cpp-tally", "C++ Tally"),
+    "tests/apps/csharp/src/Program.cs": ("csharp-tally", "C# Tally"),
+    "tests/apps/java/src/Tally.java": ("java-tally", "Java Tally"),
     "sdk/conformance/Tally.csproj": ("dotnet-tally", "C# Tally project"),
-    "sdk/conformance/main.mjs": ("js-tally", "JavaScript Tally"),
+    "tests/apps/js/src/main.mjs": ("js-tally", "JavaScript Tally"),
     "src/dotnet.rs": ("dotnet-adapter", "C# builder"),
     "src/lab/suite.rs": ("suite-driver", "Suite checks"),
     "src/lab/suite/display.rs": ("suite-display", "Suite window"),
@@ -210,7 +212,7 @@ EXAMPLES = {
     "sdk/conformance/SHA256SUMS": ("lab-digests", "Tally archive checksums"),
     "sdk/conformance/SUITE-SHA256SUMS": ("platform-digests", "Platform sample checksums"),
     "scripts/check_suite.py": ("platform-driver", "Platform test driver"),
-    "sdk/conformance/main.py": ("lab-python", "Tally Python implementation"),
+    "tests/apps/python/src/main.py": ("lab-python", "Tally Python implementation"),
     "scripts/check_lab.py": ("lab-check", "SDK sample checks"),
     "scripts/check_lab_window.py": ("lab-pixels", "Window comparison"),
     "tests/lab.rs": ("lab-tests", "SDK archive tests"),
@@ -243,6 +245,26 @@ EXAMPLES = {
     "examples/dotnet/Info.plist": ("dotnet-plist", "Mac bundle metadata"),
     "examples/dotnet/recipe.json": ("dotnet-recipe", "HelloWiz recipe"),
 }
+
+
+# Index the pinned catalog. Never crawl a developer's untracked build folders.
+PAGES["sdk/README.md"] = ("sdk-index", "SDK language inventory")
+PAGES["tests/graphics/PROMPT.md"] = ("graphics-contract", "Independent graphics application specification")
+PAGES["tests/apps/README.md"] = ("test-projects", "Standalone test projects")
+EXAMPLES["scripts/build_test_apps.py"] = ("project-builder", "Build the language folders")
+EXAMPLES["sdk/languages.json"] = ("sdk-languages", "Language catalog and extensions")
+EXAMPLES["sdk/LINGUIST-LICENSE.txt"] = ("linguist-license", "Linguist license")
+EXAMPLES["tests/apps/planned.tsv"] = ("planned-projects", "Suggested toolchains and first tests")
+for key, item in json.loads((ROOT / "sdk/languages.json").read_bytes())["languages"].items():
+    EXAMPLES[f"sdk/{key}/README.md"] = (f"language-{key}", item["name"] + " SDK status")
+    if item["status"] != "Shared renderer":
+        continue
+    base = f"tests/apps/{key}/"
+    PAGES[base + "README.md"] = (f"test-{key}", item["name"] + " test project")
+    for link in re.findall(r"\]\(([^)]+)\)", (ROOT / base / "README.md").read_text(encoding="utf-8")):
+        if base + link not in EXAMPLES:
+            anchor = f"app-{key}-" + re.sub("[^a-z0-9]+", "-", link.lower())
+            EXAMPLES[base + link] = (anchor, item["name"] + " " + link)
 
 
 def internal_link(path, href):
