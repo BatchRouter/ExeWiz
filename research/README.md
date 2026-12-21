@@ -40,7 +40,7 @@ Build one reviewed source archive per app and use each host's native toolchain. 
 - [ ] Qualify independent programs in Rust, C, C++ and C# against the same SDK contract. Resolve the two Java gaps. Trial Zig and Dart with the same acceptance tests.
 - [ ] Run the remaining window combinations. Exercise language-specific networking and rendering, accessibility, audio routing, permission changes and real GPUs against the catalog.
 
-CoreWiz maintains the [suite goal and release checklist](https://github.com/BatchRouter/CoreWiz/blob/codex/wiz-release-audit/.fleet/wiz-goal.md), [app audit](https://github.com/BatchRouter/CoreWiz/blob/f1c61e3/docs/wiz-audit.md), [release ledger](https://github.com/BatchRouter/CoreWiz/blob/f1c61e3/docs/ewz-coverage.md) and [desktop workflow used for the archived results](https://github.com/BatchRouter/CoreWiz/blob/f1c61e3/.github/workflows/ewz-desktop.yml). The [headless workflow](../.github/workflows/native-source.yml) lives here.
+CoreWiz maintains the [suite goal and release checklist](https://github.com/BatchRouter/CoreWiz/blob/codex/wiz-release-audit/.fleet/wiz-goal.md), [app audit](https://github.com/BatchRouter/CoreWiz/blob/f1c61e3/docs/wiz-audit.md), [release ledger](https://github.com/BatchRouter/CoreWiz/blob/f1c61e3/docs/ewz-coverage.md) and [desktop workflow used for the archived results](https://github.com/BatchRouter/CoreWiz/blob/f1c61e3/.github/workflows/ewz-desktop.yml). The [combined headless and desktop workflow](../.github/workflows/native-source.yml) lives here.
 
 ## Earlier research
 

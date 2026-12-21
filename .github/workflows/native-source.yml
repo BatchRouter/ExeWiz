@@ -23,7 +23,7 @@ jobs:
   probe:
     name: Native source on ${{ matrix.host }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -81,7 +81,13 @@ jobs:
           if ($IsMacOS) { $jdk = Join-Path $jdk 'Contents/Home' }
           (Join-Path $jdk 'bin') >> $env:GITHUB_PATH
           "JAVA_HOME=$jdk" >> $env:GITHUB_ENV
-      - name: Build the host CLI and check the SDK samples
+      - name: Set up a private Linux display
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libx11-dev libxcursor-dev libxi-dev libxrandr-dev libgl1-mesa-dev libegl-dev libgl1-mesa-dri xvfb xauth
+      - name: Build the native CLI and check the SDK samples
         shell: pwsh
         env:
           EXPECTED_HOST: ${{ matrix.host }}
@@ -99,17 +105,33 @@ jobs:
           $platform = if ($IsWindows) { 'pc-windows-msvc' } elseif ($IsMacOS) { 'apple-darwin' } else { 'unknown-linux-gnu' }
           $env:RUSTUP_TOOLCHAIN = "stable-$cpu-$platform"
           rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal
-          cargo build --locked --no-default-features --bin ewiz
+          cargo build --locked --bin ewiz
           $samples = @('rust', 'go', 'c', 'cpp', 'csharp', 'python', 'js')
           if ($env:EXPECTED_HOST -notin @('darwin/amd64', 'windows/arm64')) { $samples += 'java' }
           if ($IsWindows) {
             python scripts/check_lab.py target/debug/ewiz.exe @samples
             python scripts/check_source_go.py target/debug/ewiz.exe
             python scripts/check_suite.py target/debug/ewiz.exe reports @samples
+            # This driver stays in this temporary job, beside the test executable only.
+            $hashes = @{
+              arm64 = 'b71d3817287eb3ef0f4306b777f68a11e3674e9c1e869e5c83717b60adc15576'
+              x64 = '904093888e5ddd8a07388929341a75499f45ff6c5c2927fe2ad071a6ad004de8'
+            }
+            $archive = Join-Path $env:RUNNER_TEMP 'llvmpipe.7z'
+            curl.exe -fsSL --retry 3 --max-time 300 -o $archive "https://github.com/mmozeiko/build-mesa/releases/download/26.3.2/mesa-llvmpipe-$arch-26.3.2.7z"
+            if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $hashes[$arch]) { throw 'Incorrect Mesa archive' }
+            7z e $archive opengl32.dll -otarget/debug -y
+            if (!(Test-Path target/debug/opengl32.dll)) { throw 'Missing OpenGL software driver' }
+            python scripts/check_suite.py target/debug/ewiz.exe desktop-reports @samples --window
           } else {
             python3 scripts/check_lab.py target/debug/ewiz @samples
             python3 scripts/check_source_go.py target/debug/ewiz
             python3 scripts/check_suite.py target/debug/ewiz reports @samples
+            if ($IsLinux) {
+              xvfb-run -a -s '-screen 0 1280x920x24 -noreset -nolisten tcp' python3 scripts/check_suite.py target/debug/ewiz desktop-reports @samples --window
+            } else {
+              python3 scripts/check_suite.py target/debug/ewiz desktop-reports @samples --window
+            }
           }
       - name: Keep the per-language reports
         if: always()
@@ -117,5 +139,13 @@ jobs:
         with:
           name: platform-tests-${{ matrix.runner }}
           path: reports/*.json
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Keep the window reports separately
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: desktop-${{ matrix.runner }}
+          path: desktop-reports/*.json
           retention-days: 7
           if-no-files-found: warn

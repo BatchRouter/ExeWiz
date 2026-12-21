@@ -14,7 +14,7 @@ C, C++, C#, Go and Rust ran natively on six hosts. Java used GraalVM Native Imag
 
 ## Reproduce the checks
 
-Use the [suite setup and toolchains](../../sdk/conformance/README.md) and a fresh output directory for each command. On Windows use the path to ewiz.exe. The [headless workflow](../../.github/workflows/native-source.yml) specifies the two reduced Java matrices. The [desktop workflow](https://github.com/BatchRouter/CoreWiz/blob/f1c61e3231b73dd9d369d2a83409223d93c063cf/.github/workflows/ewz-desktop.yml) pins the tested ExeWiz revision and graphics setup.
+Use the [suite setup and toolchains](../../sdk/conformance/README.md) and a fresh output directory for each command. On Windows use the path to ewiz.exe. The [ExeWiz workflow](../../.github/workflows/native-source.yml) now requests both modes on all six hosts. It omits Java on two hosts. Its ephemeral Windows jobs verify a pinned [Mesa llvmpipe archive](https://github.com/mmozeiko/build-mesa/releases/tag/26.3.2) for the corresponding CPU. The archive above predates this workflow change. The [desktop workflow](https://github.com/BatchRouter/CoreWiz/blob/f1c61e3231b73dd9d369d2a83409223d93c063cf/.github/workflows/ewz-desktop.yml) pins the tested ExeWiz revision and graphics setup.
 
 ```sh
 python3 scripts/check_suite.py target/debug/ewiz headless-reports
@@ -30,7 +30,7 @@ python3 scripts/collect_suite_reports.py evidence \
   --local-linux evidence/local > collected.json
 ```
 
-The collector checks host, language, package and case order. The workflow run IDs and revision come from the person collecting the evidence. Check them against the workflow and checkout logs before publication. Raw diagnostics and screen captures stay outside the archive. New runs produce new timings and hashes.
+For a combined ExeWiz workflow run, omit `--desktop-run` and supply six host directories for each mode. The collector checks host, language, package and case order. The workflow run IDs and revision come from the person collecting the evidence. Check them against the workflow and checkout logs before publication. Raw diagnostics and screen captures stay outside the archive. New runs produce new timings and hashes.
 
 ## Independent Go applications
 

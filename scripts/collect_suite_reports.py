@@ -52,7 +52,8 @@ def main():
     parser.add_argument("directory", type=Path, help="Contains headless/HOST and desktop/HOST folders")
     parser.add_argument("--commit", required=True, help="Full tested ExeWiz commit")
     parser.add_argument("--headless-run", required=True, type=int)
-    parser.add_argument("--desktop-run", required=True, type=int)
+    parser.add_argument("--desktop-run", type=int,
+                        help="Separate legacy CoreWiz window run. Otherwise use the six-host ExeWiz run.")
     parser.add_argument("--local-linux", type=Path, help="Additional Linux x64 reports")
     args = parser.parse_args()
     if not re.fullmatch("[0-9a-f]{40}", args.commit):
@@ -63,12 +64,15 @@ def main():
     if not ids or len(ids) != len(set(ids)) or len(languages) != 8:
         raise ValueError("Check the catalog and package digests")
     hosts = ["linux-x64", "windows-x64", "macos-arm64"]
+    all_hosts = hosts + ["linux-arm64", "windows-arm64", "macos-x64"]
+    run = f"https://github.com/BatchRouter/ExeWiz/actions/runs/{args.headless_run}"
+    desktop_run = f"https://github.com/BatchRouter/CoreWiz/actions/runs/{args.desktop_run}" if args.desktop_run else run
     output = {"revision": args.commit, "package_sha256": languages,
-              "headless_run": f"https://github.com/BatchRouter/ExeWiz/actions/runs/{args.headless_run}",
-              "desktop_run": f"https://github.com/BatchRouter/CoreWiz/actions/runs/{args.desktop_run}",
+              "headless_run": run, "desktop_run": desktop_run,
               "qualified": False, "headless": {}, "desktop": {}}
     for mode in ("headless", "desktop"):
-        for host in hosts + (["linux-arm64", "windows-arm64", "macos-x64"] if mode == "headless" else []):
+        targets = hosts if mode == "desktop" and args.desktop_run else all_hosts
+        for host in targets:
             selection = languages.copy()
             if host in ("windows-arm64", "macos-x64"):
                 del selection["java"]
