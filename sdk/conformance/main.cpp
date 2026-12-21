@@ -1,3 +1,6 @@
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include "http_probe.h"
 #include "cpp/exewiz_sdk.hpp"
 #include <cstdio>
