@@ -97,9 +97,20 @@ A Linux VM or Windows cloud runner can verify native CPU behavior. Mark the grap
 - [ ] Make unattended runs use the same code as interactive tests. Define `--check` as the existing smoke mode. Add `--suite full`, `--case ID`, `--seed`, `--report` and an artifact directory. Provide equivalent mobile launch options. Export JSON, readable Markdown, logs, screenshots and raw measurements. Use exit 0 only for the requested complete pass, 1 for failed checks and 2 for invalid usage. Give incomplete, cancelled and timed-out runs distinct documented nonzero exits.
 - [ ] Run safe local checks by default. Use synthetic data, private profiles and temporary directories. Do not touch personal files or production endpoints. Request consent for sensors, real media and external services. Use disposable environments for destructive or destructive-failure simulations. Refusal must be safe and visible.
 
+## Offline build after provisioning
+
+The [offline driver](../../scripts/verify_orbit_offline.py) uses a clean export of the current commit. It requires Linux, Python 3.12 or later, util-linux user and network namespaces, an installed C++17 toolchain and the normal desktop development packages. Supply the original archives named in the desktop and SQLite CMake files. The driver checks their SHA-256 values before extraction. It refuses to build if the network namespace did not change or an interface besides loopback is visible.
+
+```sh
+python3 -B scripts/verify_orbit_offline.py --ewiz "$EWIZ" \
+  --raylib "$RAYLIB_ARCHIVE" --sqlite "$SQLITE_ARCHIVE" --output "$NEW_OUTPUT"
+```
+
+Check `inputs.json`, `source.json`, `offline.log` and `comparison.json`. Both CMake builds start with empty build trees and FetchContent downloads disabled. Each must produce a host-native executable, pass the storage unit test, return 42 for the tally control and report the same successful S10 result. This test assumes an installed compiler. Clean-machine bootstrap, graphical behavior, other targets and first-time provisioning require separate evidence.
+
 ## S07 and S08 desktop recovery
 
-Run `python3 scripts/verify_tally_recovery.py /absolute/path/to/orbit new-output` as an ordinary Linux user with Xvfb, xdotool, Mesa and Pillow. Use each build in turn. The test owns a fresh display, home directory and profile. It migrates a three-byte v1 fixture, checks that reopening leaves the migrated file intact and saves a second value. Denying directory writes must leave the saved bytes unchanged and display the unsaved value on screen.
+Run the [recovery test](../../scripts/verify_tally_recovery.py) with `python3 scripts/verify_tally_recovery.py /absolute/path/to/orbit new-output` as an ordinary Linux user with Xvfb, xdotool, Mesa and Pillow. Use each build in turn. The test owns a fresh display, home directory and profile. It migrates a three-byte v1 fixture, checks that reopening leaves the migrated file intact and saves a second value. Denying directory writes must leave the saved bytes unchanged and display the unsaved value on screen.
 
 After restarting, the driver limits just the test process to three bytes per file and requests another change. Require a real SIGXFSZ exit, the expected three-byte prefix of the interrupted backup, and unchanged committed files. Reopen, check the tally and clean staging slot, retry the change and reopen once more. Keep the eight screenshots, checksums and observed signal. The file-size limit does not exercise a filesystem quota, directory synchronization or power loss. A synthetic legacy record still needs comparison with a historical installation.
 
@@ -107,7 +118,7 @@ After restarting, the driver limits just the test process to three bytes per fil
 
 Use an isolated temporary database. The portable check stores a raw archive, changes both the schema and the payload in one transaction, proves the old row is still readable through another connection, checks contention, rolls back and commits a second migration. Compare each 17-byte read with the source, including the final short read. Reject a one-byte read beyond the end. Require a clean integrity check on reopen. The archive test also rejects truncated prefixes, corrupt headers, invalid runs and incorrect CRCs.
 
-On desktop, run the separate native test writer under the build driver. Wait until it flushes an uncommitted replacement, check for a busy writer from a second process and terminate only the disposable writer. Preserve the interrupted database and rollback journal before reopening. Recover the exact committed row, issue a new transaction and check it after another reopen. Replay recovery from copies and compare the recovered bytes. Keep this evidence separate from the in-app result. Android still requires its own process-death evidence. These checks cover SQLite and the declared Orbit archive format. They do not establish device power-loss behavior.
+On desktop, run the separate native test writer under the [interruption driver](../../scripts/orbit_database.py). Wait until it flushes an uncommitted replacement, check for a busy writer from a second process and terminate only the disposable writer. Preserve the interrupted database and rollback journal before reopening. Recover the exact committed row, issue a new transaction and check it after another reopen. Replay recovery from copies and compare the recovered bytes. Keep this evidence separate from the in-app result. Android still requires its own process-death evidence. These checks cover SQLite and the declared Orbit archive format. They do not establish device power-loss behavior.
 
 See the SQLite documentation on [transaction modes](https://sqlite.org/lang_transaction.html), [incremental BLOB reads](https://sqlite.org/c3ref/blob_read.html) and [rollback journal recovery](https://sqlite.org/lockingv3.html).
 
@@ -151,6 +162,7 @@ python3 -B scripts/compare_orbit_hosts.py --interactions "tests/build/C++/downlo
 Use `--interactions` for current candidates with Python Pillow installed. The audit decodes the captured images and checks the Linux focus rings and tally pixels. Omit it to inspect older runs that lack input traces. Their input column will read “Not audited”. Keep these checks separate from physical input and accessibility review.
 
 - On Linux, the [window test](../../scripts/orbit_interaction.py) uses a private X display and profile. It checks the visible tally and keyboard focus, reopens the app, tests a second window and preserves a damaged save. Cancel a run, start another and export twice. During the six-second trial, `running` must be true and G04 must still be pending. At completion, `running` must be false. A previous build incorrectly reported completion as soon as the background work ended.
+  For functional checks the driver now waits for the button to show hover, holds a single press through two new rendered frames and waits for hover to clear after release. It never submits a second click automatically. Keep short-pulse input loss and actual input-to-present latency in U07. A successful held click cannot stand in for those measurements.
 - On hosted Windows, the [input test](../../scripts/orbit_windows_interaction.py) sends messages to the window owned by the test process. Compare the saved tally bytes after each action and after reopening the application.
 - On Android, the comparison driver installs a separate test APK on an empty emulator. Check the input trace and screenshots, the two distinct process IDs and the restored tally of two. Keep the emulator results separate from ARM64 phone runs.
 
