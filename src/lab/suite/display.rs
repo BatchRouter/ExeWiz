@@ -109,7 +109,10 @@ fn sample(image: &egui::ColorImage, rect: Rect, scale: f32) -> (u64, u8) {
             let l = ((u16::from(c.r()) + u16::from(c.g()) + u16::from(c.b())) / 3) as u8;
             lo = lo.min(l);
             hi = hi.max(l);
-            hash = (hash ^ u64::from(l)).wrapping_mul(0x100000001b3);
+            // Preserve channel order. Brightness alone misses e.g. red/blue swaps.
+            for channel in [c.r(), c.g(), c.b()] {
+                hash = (hash ^ u64::from(channel)).wrapping_mul(0x100000001b3);
+            }
         }
     }
     (hash, hi.saturating_sub(lo))
@@ -163,7 +166,12 @@ impl Lab {
             })
         }) {
             let ppp = ui.ctx().pixels_per_point();
-            run.samples.push(rects.map(|r| sample(&img, r, ppp)));
+            // Exclude the independently animated birds. A frozen PNG scene
+            // must fail even while the overlay continues to move.
+            let mut landscape = rects[1];
+            landscape.set_top(landscape.center().y);
+            run.samples
+                .push([sample(&img, rects[0], ppp), sample(&img, landscape, ppp)]);
         }
         if run.requested < 4 && elapsed > 0.25 + run.requested as f64 * 1.65 {
             run.requested += 1;
@@ -194,7 +202,7 @@ impl Lab {
             .map_err(|s| anyhow::anyhow!("{s}"));
         result.record("G01", driver, 0.);
         for (index, id) in ["G02", "G03"].into_iter().enumerate() {
-            let moving = run.samples.len() >= 3
+            let moving = run.samples.len() == 4
                 && run.samples.iter().all(|s| s[index].1 > 20)
                 && run
                     .samples
@@ -212,7 +220,7 @@ impl Lab {
         }
         result.record(
             "G04",
-            if intervals.len() >= 3 {
+            if intervals.len() >= 4 && run.samples.len() == 4 {
                 Ok(format!("{fps:.1} FPS • p95 {:.1} ms", percentile(0.95)))
             } else {
                 Err(anyhow::anyhow!("Too few frames"))
@@ -576,5 +584,17 @@ impl eframe::App for Lab {
         if let (Ok(shader), Some(gl)) = (&self.shader, gl) {
             shader.destroy(gl);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn framebuffer_fingerprint_distinguishes_channel_swaps() {
+        let rect = Rect::from_min_size(egui::Pos2::ZERO, vec2(64., 48.));
+        let color = |rgb| sample(&egui::ColorImage::filled([64, 48], rgb), rect, 1.);
+        assert_ne!(color(Color32::RED).0, color(Color32::BLUE).0);
+        assert_eq!(color(Color32::RED).1, 0);
     }
 }
