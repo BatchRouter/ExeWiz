@@ -11,6 +11,7 @@ on:
       - src/lab/**
       - scripts/check_lab.py
       - scripts/check_source_go.py
+      - scripts/check_source.py
       - scripts/check_suite.py
       - research/reports/EWZ platform qualification.md
       - .github/workflows/native-source.yml
@@ -111,6 +112,7 @@ jobs:
           if ($IsWindows) {
             python scripts/check_lab.py target/debug/ewiz.exe @samples
             python scripts/check_source_go.py target/debug/ewiz.exe
+            python scripts/check_source.py target/debug/ewiz.exe --expected-host $env:EXPECTED_HOST --report independent.json
             python scripts/check_suite.py target/debug/ewiz.exe reports @samples
             # This driver stays in this temporary job, beside the test executable only.
             $hashes = @{
@@ -126,6 +128,7 @@ jobs:
           } else {
             python3 scripts/check_lab.py target/debug/ewiz @samples
             python3 scripts/check_source_go.py target/debug/ewiz
+            python3 scripts/check_source.py target/debug/ewiz --expected-host $env:EXPECTED_HOST --report independent.json
             python3 scripts/check_suite.py target/debug/ewiz reports @samples
             if ($IsLinux) {
               xvfb-run -a -s '-screen 0 1280x920x24 -noreset -nolisten tcp' python3 scripts/check_suite.py target/debug/ewiz desktop-reports @samples --window
@@ -133,6 +136,14 @@ jobs:
               python3 scripts/check_suite.py target/debug/ewiz desktop-reports @samples --window
             }
           }
+      - name: Keep the independent compiler comparison
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: independent-${{ matrix.runner }}
+          path: independent.json
+          retention-days: 7
+          if-no-files-found: warn
       - name: Keep the per-language reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

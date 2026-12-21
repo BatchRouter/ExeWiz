@@ -15,6 +15,8 @@ The [installer study](reports/Installer%20compatibility.md) covers 136 releases 
 
 ## Independent programs and the first Go experiment
 
+[Sum in Rust, C, C++ and Go](native/sum/README.md) compares one command-line application built by four native compilers. On Linux x64 all four EWZ builds matched direct builds byte for byte, including a repeat without network access. The [results](native/sum/linux-x64.json) record the exact input and output digests.
+
 [PNGInfo](native/pnginfo/README.md) and the [UTF-8 counter](native/utf8count/main.go) use the separate Go developer command. [Run PNGInfo offline on Linux x64](native/offline-png.sh) with an existing Go installation.
 
 [Native execution for ExeWiz](reports/Native%20execution%20for%20ExeWiz.md) describes the first experiment. On 21 December 2026, six hosts compiled the same 631-byte source package into local programs and ran them. The package contained Go source and a manifest. The test used the installed Go compiler and a fixed fixture. [Raw host results](native/host-runs.json) · [Test code](native/probe.go)
@@ -40,7 +42,8 @@ Build one reviewed source archive per app and use each host's native toolchain. 
 - [x] On Linux x64, [provision Go offline](results/README.md#provision-a-compiler-with-the-network-disabled) from a pinned archive and verify that an invalid archive is rejected. Compare cold and warm builds in a temporary environment.
 - [ ] Repeat on clean computers across all target systems. Integrate trusted provisioning into the launcher, restrict build permissions and check the actual child architecture and loaded dependencies.
 - [ ] Repeat launch through a verified cache. Change one input at a time, interrupt the build and recover without losing user data. Check OS signing, first launch and updates on clean accounts.
-- [ ] Qualify independent programs in Rust, C, C++ and C# against the same SDK contract. Resolve the two Java gaps. Trial Zig and Dart with the same acceptance tests.
+- [x] Compile and run independent Rust, C, C++ and Go programs from reviewed source on Linux x64. Compare direct builds, malformed input, diagnostics and offline behavior.
+- [ ] Repeat across all six hosts. Qualify an independent C# program and exercise the shared SDK contract in each language. Resolve the two Java gaps. Trial Zig and Dart with the same acceptance tests.
 - [x] Run all 46 available profiles in both modes on [six hosts](https://github.com/BatchRouter/ExeWiz/actions/runs/50834013820). Keep the two unavailable Java targets visible.
 - [ ] Exercise language-specific networking and rendering, accessibility, audio routing, permission changes and real GPUs against the catalog.
 

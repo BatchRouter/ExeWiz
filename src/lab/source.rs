@@ -1,10 +1,84 @@
-//! Compile-only developer experiment. Never called by the file handler or runner.
+//! Explicit, digest-gated developer builds. Never entered through a file association.
 use super::*;
 use std::io::Read;
 
 const LIMIT: u64 = 256 * 1024;
-const MANIFEST: &[u8] =
-    br#"{"format":"ewz-go-lab-1","entry":"main.go","language":"go","dependencies":"stdlib"}"#;
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Language {
+    Go,
+    Rust,
+    C,
+    Cpp,
+}
+
+impl Language {
+    pub(super) fn from_path(path: &Path) -> Result<Self> {
+        match path.extension().and_then(|ext| ext.to_str()) {
+            Some("go") => Ok(Self::Go),
+            Some("rs") => Ok(Self::Rust),
+            Some("c") => Ok(Self::C),
+            Some("cpp") => Ok(Self::Cpp),
+            _ => anyhow::bail!("Expected a .go, .rs, .c or .cpp source file"),
+        }
+    }
+
+    fn file(self) -> &'static str {
+        match self {
+            Self::Go => "main.go",
+            Self::Rust => "main.rs",
+            Self::C => "main.c",
+            Self::Cpp => "main.cpp",
+        }
+    }
+
+    fn manifest(self) -> &'static [u8] {
+        match self {
+            // Keep the original Go packages byte-for-byte compatible.
+            Self::Go => br#"{"format":"ewz-go-lab-1","entry":"main.go","language":"go","dependencies":"stdlib"}"#,
+            Self::Rust => br#"{"format":"ewz-source-lab-1","entry":"main.rs","language":"rust","edition":"2021","dependencies":"stdlib"}"#,
+            Self::C => br#"{"format":"ewz-source-lab-1","entry":"main.c","language":"c","standard":"c17","dependencies":"stdlib"}"#,
+            Self::Cpp => br#"{"format":"ewz-source-lab-1","entry":"main.cpp","language":"cpp","standard":"c++17","dependencies":"stdlib"}"#,
+        }
+    }
+
+    pub(super) fn compiler(self, output: &Path) -> Command {
+        let mut cmd = match self {
+            Self::Go => {
+                let mut go = go_compiler();
+                go.arg(output).arg(".");
+                return go;
+            }
+            Self::Rust => {
+                let mut rust = Command::new("rustc");
+                rust.args(["--edition=2021", "-O"]);
+                rust
+            }
+            Self::C | Self::Cpp => {
+                let cpp = self == Self::Cpp;
+                if cfg!(windows) {
+                    let mut cl = Command::new("cl");
+                    cl.env_remove("CL")
+                        .env_remove("_CL_")
+                        .args(["/nologo", "/O2", "/utf-8"]);
+                    if cpp {
+                        cl.args(["/EHsc", "/std:c++17"]);
+                    } else {
+                        cl.arg("/std:c17");
+                    }
+                    let mut dest = OsString::from("/Fe:");
+                    dest.push(output);
+                    cl.arg(self.file()).arg(dest);
+                    return cl;
+                }
+                let mut cc = Command::new(if cpp { "c++" } else { "cc" });
+                cc.args(["-O2", if cpp { "-std=c++17" } else { "-std=c17" }]);
+                cc
+            }
+        };
+        cmd.arg(self.file()).arg("-o").arg(output);
+        cmd
+    }
+}
 
 fn regular(path: &Path) -> Result<Vec<u8>> {
     ensure!(
@@ -19,10 +93,10 @@ fn regular(path: &Path) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn archive(code: &str) -> Result<Vec<u8>> {
+fn archive(language: Language, code: &str) -> Result<Vec<u8>> {
     ensure!(
         !code.trim().is_empty() && !code.contains('\0'),
-        "Expected Go source"
+        "Expected nonempty source"
     );
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
     let options = SimpleFileOptions::default()
@@ -30,20 +104,25 @@ fn archive(code: &str) -> Result<Vec<u8>> {
         .compression_method(zip::CompressionMethod::Stored)
         .last_modified_time(zip::DateTime::default());
     zip.start_file("manifest.json", options)?;
-    zip.write_all(MANIFEST)?;
-    zip.start_file("main.go", options)?;
+    zip.write_all(language.manifest())?;
+    zip.start_file(language.file(), options)?;
     zip.write_all(code.replace("\r\n", "\n").as_bytes())?;
     let data = zip.finish()?.into_inner();
     ensure!(data.len() as u64 <= LIMIT, "Lab archive exceeds 256 KiB");
     Ok(data)
 }
 
-pub(super) fn pack(source: &Path, output: &Path) -> Result<()> {
+pub(super) fn pack(source: &Path, output: &Path, go_only: bool) -> Result<()> {
     ensure!(
         crate::package::is_package(output),
         "Expected an .ewz output"
     );
-    let bytes = archive(std::str::from_utf8(&regular(source)?)?)?;
+    let language = if go_only {
+        Language::Go
+    } else {
+        Language::from_path(source)?
+    };
+    let bytes = archive(language, std::str::from_utf8(&regular(source)?)?)?;
     fs::File::create_new(output)?.write_all(&bytes)?;
     println!(
         "{}  {}",
@@ -53,46 +132,93 @@ pub(super) fn pack(source: &Path, output: &Path) -> Result<()> {
     Ok(())
 }
 
-fn read_code(bytes: &[u8], expected: &str) -> Result<String> {
+fn read_code(bytes: &[u8], expected: &str) -> Result<(Language, String)> {
     ensure!(
         hex::encode(Sha256::digest(bytes)) == expected,
         "Review the package digest before building"
     );
     let mut zip = ZipArchive::new(Cursor::new(bytes))?;
-    ensure!(zip.len() == 2, "Expected only manifest.json and main.go");
+    ensure!(
+        zip.len() == 2,
+        "Expected only manifest.json and one source file"
+    );
+    let language = Language::from_path(Path::new(zip.by_index(1)?.name()?.as_ref()))?;
     let mut code = String::new();
-    let entry = zip.by_name("main.go")?;
+    let entry = zip.by_name(language.file())?;
     ensure!(
         entry.compression() == zip::CompressionMethod::Stored,
         "Expected stored source"
     );
     entry.take(LIMIT + 1).read_to_string(&mut code)?;
-    ensure!(archive(&code)? == bytes, "Noncanonical source package");
-    Ok(code)
+    ensure!(
+        archive(language, &code)? == bytes,
+        "Noncanonical source package"
+    );
+    Ok((language, code))
 }
 
-pub(super) fn compile(package: &Path, expected: &str, output: &Path) -> Result<()> {
+fn build(package: &Path, expected: &str, go_only: bool, root: &Path) -> Result<PathBuf> {
     ensure!(
         crate::package::is_package(package),
         "Expected an .ewz input"
     );
-    let code = read_code(&regular(package)?, expected)?;
+    let (language, code) = read_code(&regular(package)?, expected)?;
+    ensure!(
+        !go_only || language == Language::Go,
+        "Expected a Go source package"
+    );
+    fs::write(root.join(language.file()), code)?;
+    if language == Language::Go {
+        fs::write(root.join("go.mod"), "module ewz.local/app\n\ngo 1.21\n")?;
+    }
+    let name = if cfg!(windows) { "app.exe" } else { "app" };
+    let mut compiler = language.compiler(Path::new(name));
+    let tool = compiler.get_program().to_string_lossy().into_owned();
+    // A successful compiler can print banners (notably MSVC). Keep the
+    // foreground program's two streams independent of the build tools.
+    let mut diagnostics = tempfile::tempfile()?;
+    let status = compiler
+        .current_dir(root)
+        .stdin(std::process::Stdio::null())
+        .stdout(diagnostics.try_clone()?)
+        .stderr(diagnostics.try_clone()?)
+        .status()
+        .with_context(|| {
+            if language == Language::Go {
+                "Install the native Go toolchain to compile this package".to_owned()
+            } else {
+                format!("Install the native {tool} toolchain to compile this package")
+            }
+        })?;
+    if !status.success() {
+        use std::io::Seek;
+        diagnostics.rewind()?;
+        std::io::copy(&mut diagnostics.take(64 * 1024), &mut std::io::stderr())?;
+        anyhow::bail!("{tool} build failed ({status})");
+    }
+    let binary = root.join(name);
+    crate::package::check_compiler_output(&binary)?;
+    Ok(binary)
+}
+
+pub(super) fn run(
+    package: &Path,
+    expected: &str,
+    args: &[OsString],
+) -> Result<std::process::ExitStatus> {
+    let work = tempfile::tempdir()?;
+    let binary = build(package, expected, false, work.path())?;
+    // Only the child inherits the caller's standard input and working directory.
+    Command::new(binary)
+        .args(args)
+        .status()
+        .context("Start the reviewed native program")
+}
+
+pub(super) fn compile(package: &Path, expected: &str, output: &Path, go_only: bool) -> Result<()> {
     ensure!(!output.try_exists()?, "Choose a new output file");
     let work = tempfile::tempdir()?;
-    fs::write(work.path().join("main.go"), code)?;
-    fs::write(
-        work.path().join("go.mod"),
-        "module ewz.local/app\n\ngo 1.21\n",
-    )?;
-    let name = if cfg!(windows) { "app.exe" } else { "app" };
-    let status = go_compiler()
-        .args([name, "."])
-        .current_dir(work.path())
-        .status()
-        .context("Install the native Go toolchain to compile this package")?;
-    ensure!(status.success(), "Go build failed ({status})");
-    let binary = work.path().join(name);
-    crate::package::check_compiler_output(&binary)?;
+    let binary = build(package, expected, go_only, work.path())?;
     let parent = output
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -133,9 +259,10 @@ mod tests {
 
     #[test]
     fn only_a_reviewed_canonical_source_archive_can_build() {
-        let bytes = archive("package main\r\nfunc main() {}\r\n").unwrap();
+        let bytes = archive(Language::Go, "package main\r\nfunc main() {}\r\n").unwrap();
         let digest = |data: &[u8]| hex::encode(Sha256::digest(data));
-        let code = read_code(&bytes, &digest(&bytes)).unwrap();
+        let (language, code) = read_code(&bytes, &digest(&bytes)).unwrap();
+        assert_eq!(language, Language::Go);
         assert_eq!(code, "package main\nfunc main() {}\n");
         assert!(read_code(&bytes, &"0".repeat(64)).is_err());
         let mut extra = bytes.clone();
@@ -143,12 +270,12 @@ mod tests {
         assert!(read_code(&extra, &digest(&extra)).is_err());
         let mut other = bytes;
         let pos = other
-            .windows(MANIFEST.len())
-            .position(|w| w == MANIFEST)
+            .windows(language.manifest().len())
+            .position(|w| w == language.manifest())
             .unwrap();
         other[pos] = b'x';
         assert!(read_code(&other, &digest(&other)).is_err());
-        assert!(archive(" \n").is_err());
-        assert!(archive(&"x".repeat(LIMIT as usize)).is_err());
+        assert!(archive(language, " \n").is_err());
+        assert!(archive(language, &"x".repeat(LIMIT as usize)).is_err());
     }
 }

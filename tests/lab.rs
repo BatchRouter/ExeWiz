@@ -80,3 +80,70 @@ fn terminal_tally_preserves_state_and_requires_consent() {
         assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), expected);
     }
 }
+
+#[test]
+fn independent_source_needs_its_own_digest_and_explicit_run() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_ewiz"))
+            .current_dir(dir.path())
+            .env("EXEWIZ_HOME", dir.path().join("profile"))
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    fs::write(
+        dir.path().join("own.rs"),
+        r#"fn main() {
+            let input: Vec<_> = std::env::args().skip(1).collect();
+            assert_eq!(input, ["--literal", "Å 雪 $(echo)", ""]);
+            std::fs::write("receipt", b"ran once").unwrap();
+            println!("answer");
+            eprintln!("diagnostic");
+            std::process::exit(37);
+        }"#,
+    )
+    .unwrap();
+    let packed = run(&["lab", "pack-source", "own.rs", "own.ewz"]);
+    assert!(packed.status.success());
+    let report = String::from_utf8(packed.stdout).unwrap();
+    let digest = report.split_whitespace().next().unwrap();
+    let receipt = dir.path().join("receipt");
+    let output = format!("built{}", std::env::consts::EXE_SUFFIX);
+    assert!(!run(&["exec", "--yes", "own.ewz"]).status.success());
+    assert!(
+        !run(&["lab", "run-source", "own.ewz", "--sha256", &"0".repeat(64)])
+            .status
+            .success()
+    );
+    let compile = run(&[
+        "lab",
+        "compile-source",
+        "own.ewz",
+        "--sha256",
+        digest,
+        &output,
+    ]);
+    assert!(
+        compile.status.success(),
+        "{}",
+        String::from_utf8_lossy(&compile.stderr)
+    );
+    assert!(dir.path().join(&output).is_file());
+    assert!(!receipt.exists());
+    let result = run(&[
+        "lab",
+        "run-source",
+        "own.ewz",
+        "--sha256",
+        digest,
+        "--",
+        "--literal",
+        "Å 雪 $(echo)",
+        "",
+    ]);
+    assert_eq!(result.status.code(), Some(37));
+    assert_eq!(result.stdout, b"answer\n");
+    assert_eq!(result.stderr, b"diagnostic\n");
+    assert_eq!(fs::read(receipt).unwrap(), b"ran once");
+}

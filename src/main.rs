@@ -57,7 +57,7 @@ enum Operation {
     },
     /// Use the optional ExeWiz SDK in a launched application.
     Sdk(exewiz::sdk::Sdk),
-    /// Test SDK samples or compile trusted single-file Go source (experimental).
+    /// Test SDK samples or build trusted native source packages (experimental).
     Lab(lab::Lab),
     /// Open the interactive builder and tester. Accepts a folder, recipe or package.
     Tui { input: Option<PathBuf> },
@@ -399,6 +399,17 @@ fn approve_once(question: &str) -> Result<()> {
     Ok(())
 }
 
+fn child_exit(status: std::process::ExitStatus) -> Result<ExitCode> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::ExitStatusExt;
+        if let Some(signal) = status.signal() {
+            return Ok(ExitCode::from((128 + signal) as u8));
+        }
+    }
+    std::process::exit(status.code().unwrap_or(1));
+}
+
 fn main() -> Result<ExitCode> {
     exewiz::worker_entry();
     let interactive = io::stdin().is_terminal() && io::stdout().is_terminal();
@@ -428,7 +439,11 @@ fn main() -> Result<ExitCode> {
         Operation::Build(options) => options.run()?,
         Operation::Stage(options) => options.run()?,
         Operation::Sdk(command) => command.run()?,
-        Operation::Lab(lab) => lab.run()?,
+        Operation::Lab(lab) => {
+            if let Some(status) = lab.run()? {
+                return child_exit(status);
+            }
+        }
         Operation::Doctor { project, json } => {
             let result = exewiz::doctor::inspect(&project);
             if json {
@@ -576,14 +591,7 @@ fn main() -> Result<ExitCode> {
                 }
                 exewiz::run_terminal(&app, &args)?
             };
-            #[cfg(unix)]
-            {
-                use std::os::unix::process::ExitStatusExt;
-                if let Some(signal) = status.signal() {
-                    return Ok(ExitCode::from((128 + signal) as u8));
-                }
-            }
-            std::process::exit(status.code().unwrap_or(1));
+            return child_exit(status);
         }
         Operation::Run {
             package,

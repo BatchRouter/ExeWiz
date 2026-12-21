@@ -1,0 +1,54 @@
+# Four native compilers, one command-line contract
+
+Sum reads signed decimal integers from standard input or one relative file path. It prints the sum and exits 0. Bad input prints `invalid` on standard error and exits 2. A package carries one source file and its manifest. Each host compiles that same input for its own CPU.
+
+The implementations are independent programs. None of their source is embedded in the ExeWiz launcher. They use the same local compiler commands as the Tally lab. These packages have no desktop entry, precompiled app, interpreter or WebAssembly payload.
+
+## Try it with Rust
+
+Use a development checkout with a native Rust compiler and linker. Review [main.rs](main.rs) and the [compiler adapter](../../../src/lab/source.rs) first. Use a fresh output directory. The following example runs from the repository root in a Unix shell.
+
+```sh
+cargo build --locked --bin ewiz
+ewiz=target/debug/ewiz
+mkdir sum-example
+"$ewiz" lab pack-source research/native/sum/main.rs sum-example/Sum.ewz
+digest=aef35ef30f661148d52117b03cdd96a3b435f899a78d0f023d82bd8fa80a7333
+"$ewiz" lab compile-source sum-example/Sum.ewz --sha256 "$digest" sum-example/sum
+printf '2 -5 9\n' | sum-example/sum
+printf '2 -5 9\n' | "$ewiz" lab run-source sum-example/Sum.ewz --sha256 "$digest"
+```
+
+Both commands should print `6`. To test file arguments, create a file named `values 1.txt` in your working directory and append `-- "values 1.txt"` to the last command. The source runner preserves the calling directory and passes arguments directly to the new child. It rebuilds in a fresh temporary directory each time. The compile-only command refuses to overwrite an existing program.
+
+## What must be trusted
+
+Use only reviewed code, tools and inputs. **There is no sandbox in these commands.** Both the compiler and the resulting program run with your permissions. Source code may read files at compile time. Matching a SHA-256 digest establishes which bytes were selected. It gives no assurance about authorship or safety. A checksum supplied with an untrusted download is insufficient. Neither double-click nor ordinary `ewiz exec --yes` opts into this source profile.
+
+The adapter accepts at most 256 KiB for the whole archive. It normalizes CRLF to LF and reconstructs the exact canonical ZIP before invoking a compiler. The launcher selects its own compiler, arguments and entry name. The archive cannot specify a shell command. It accepts a single UTF-8 entry and provides no dependency resolver. It validates the native executable format and CPU before publishing an output or running the child. Compiler failures retain up to 64 KiB of diagnostics.
+
+## Results on Linux x64
+
+On 21 December 2026 the following four builds passed using rustc 1.100.1, GCC and G++ 13.3.0 and Go 1.27.0. The [machine-readable results](linux-x64.json) include both executable digests for every language and the package digests. The Go adapter preserves the original `ewz-go-lab-1` encoding and Go 1.21 module semantics. The other three use `ewz-source-lab-1` with an explicit language edition or standard.
+
+| Source | Compiler mode | EWZ bytes | Executable bytes |
+| --- | --- | ---: | ---: |
+| [Rust](main.rs) | Rust 2021 | 1,341 | 4,523,104 |
+| [C](main.c) | C17 | 1,767 | 16,360 |
+| [C++](main.cpp) | C++17 | 1,701 | 17,080 |
+| [Go](main.go) | Go 1.21, cgo disabled | 1,087 | 2,374,100 |
+
+The [comparison driver](../../../scripts/check_source.py) used 25 cases per executable, on both the direct and the EWZ build. It checked the output, error stream and exit code against independent expected values. Four languages produced 200 observations. Three additional foreground runs per language tested piped data, a file with spaces and literal shell metacharacters, and a nonzero exit. The input rules allow only space, tab, CR and LF separators, an optional minus sign and signed 32-bit numbers. The total uses 64 bits. Tests cover both integer bounds, a sum beyond 32 bits, empty input, NUL, malformed bytes and the 4,096-byte limit.
+
+The driver also rejected changed digests, accidental overwrites and malformed source. A syntax error had to name the original entry and leave no executable. Direct and packaged builds produced identical executable bytes for each language on this host. The same four hashes matched in a second run with a fresh home, an empty Go build cache, read-only toolchains and no outside network interface. Binary equality on other toolchains is an observation to record, not a condition for semantic correctness.
+
+## Reproduce the comparison
+
+Run the following from the repository root. The [isolated check](offline.sh) needs Bubblewrap on a merged-/usr Linux machine with the toolchains already available. It does not install compilers. The [six-host workflow](../../../.github/workflows/native-source.yml) also runs the comparison and records independent results separately from the 83-case catalog.
+
+```sh
+python3 scripts/check_source.py target/debug/ewiz --report sum.json
+bash research/native/sum/offline.sh target/debug/ewiz > sum-offline.json
+```
+
+On Windows use a native MSVC developer shell and the `.exe` suffix. Validate a new application against independent answers before extending the language profile. Project trees, third-party dependencies, signing, interactive approval, compiler distribution, resource limits and a trusted executable cache remain open.

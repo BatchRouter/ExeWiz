@@ -1,4 +1,4 @@
-//! Fixed Tally samples and a separate compile-only Go developer experiment.
+//! Fixed Tally samples and separate developer commands for reviewed native source.
 use crate::{Entry, Info, sdk};
 use anyhow::{Context, Result, ensure};
 use clap::{Args, Subcommand};
@@ -36,6 +36,23 @@ enum Action {
         auto: bool,
         #[arg(long)]
         report: Option<PathBuf>,
+    },
+    /// Package one trusted .rs, .c, .cpp or .go file for a local native compiler.
+    PackSource { source: PathBuf, output: PathBuf },
+    /// Compile reviewed source without running it. Only use trusted code.
+    CompileSource {
+        package: PathBuf,
+        #[arg(long)]
+        sha256: String,
+        output: PathBuf,
+    },
+    /// Compile and run trusted source once with your account's permissions. No sandbox.
+    RunSource {
+        package: PathBuf,
+        #[arg(long)]
+        sha256: String,
+        #[arg(last = true)]
+        args: Vec<OsString>,
     },
     /// Package a trusted single-file Go program with no third-party dependencies.
     PackGo { source: PathBuf, output: PathBuf },
@@ -158,7 +175,7 @@ impl Sample {
 }
 
 impl Lab {
-    pub fn run(self) -> Result<()> {
+    pub fn run(self) -> Result<Option<std::process::ExitStatus>> {
         let suite_mode = matches!(&self.action, Action::PackSuite { .. });
         match self.action {
             Action::Suite {
@@ -167,15 +184,23 @@ impl Lab {
                 auto,
                 report,
             } => suite::run(App::compile(&package)?, headless, auto, report)?,
-            Action::PackGo {
-                source: input,
+            Action::PackSource { source, output } => source::pack(&source, &output, false)?,
+            Action::PackGo { source, output } => source::pack(&source, &output, true)?,
+            Action::CompileSource {
+                package,
+                sha256,
                 output,
-            } => source::pack(&input, &output)?,
+            } => source::compile(&package, &sha256, &output, false)?,
             Action::CompileGo {
                 package,
                 sha256,
                 output,
-            } => source::compile(&package, &sha256, &output)?,
+            } => source::compile(&package, &sha256, &output, true)?,
+            Action::RunSource {
+                package,
+                sha256,
+                args,
+            } => return source::run(&package, &sha256, &args).map(Some),
             Action::Pack { directory } | Action::PackSuite { directory } => {
                 fs::create_dir(&directory).context("Choose a new output directory")?;
                 for sample in SAMPLES {
@@ -227,7 +252,7 @@ impl Lab {
             #[cfg(feature = "desktop")]
             Action::Open { package } => App::compile(&package)?.open()?,
         }
-        Ok(())
+        Ok(None)
     }
 }
 
@@ -361,35 +386,9 @@ impl App {
             Ok(())
         };
         match language {
-            "rust" => build(
-                Command::new("rustc")
-                    .args(["--edition=2021", "-O", "main.rs", "-o"])
-                    .arg(&program),
-            )?,
-            "go" => build(source::go_compiler().arg(&program).arg("."))?,
-            "c" | "cpp" => {
-                let cpp = language == "cpp";
-                if cfg!(windows) {
-                    build(Command::new("cl").args([
-                        "/nologo",
-                        "/O2",
-                        "/EHsc",
-                        if cpp { "/std:c++17" } else { "/std:c17" },
-                        sample.files[0].0,
-                        "/Fe:Tally.exe",
-                    ]))?;
-                } else {
-                    build(
-                        Command::new(if cpp { "c++" } else { "cc" })
-                            .args([
-                                "-O2",
-                                if cpp { "-std=c++17" } else { "-std=c17" },
-                                sample.files[0].0,
-                                "-o",
-                            ])
-                            .arg(&program),
-                    )?;
-                }
+            "rust" | "go" | "c" | "cpp" => {
+                let native = source::Language::from_path(Path::new(sample.files[0].0))?;
+                build(&mut native.compiler(&program))?;
             }
             "csharp" => {
                 build(Command::new("dotnet").args([
