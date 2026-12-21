@@ -27,6 +27,25 @@ Use only reviewed code, tools and inputs. **There is no sandbox in these command
 
 The adapter accepts at most 256 KiB for the whole archive. It normalizes CRLF to LF and reconstructs the exact canonical ZIP before invoking a compiler. The launcher selects its own compiler, arguments and entry name. The archive cannot specify a shell command. It accepts a single UTF-8 entry and provides no dependency resolver. It validates the native executable format and CPU before publishing an output or running the child. Compiler failures retain up to 64 KiB of diagnostics.
 
+## Four programs on six native hosts
+
+[Run 50850197618](https://github.com/BatchRouter/ExeWiz/actions/runs/50850197618) at `8d2514a` built the same four source archives on Linux, macOS and Windows, each on x64 and ARM64. Each archive kept one digest across all six hosts. The builds ran 1,200 input and output comparisons against expected answers (24 language and host pairs × two build paths × 25 cases) and 72 additional foreground checks. All passed. These observations repeat a small set of checks across languages and hosts.
+
+The table compares the two executable digests **within each host**. “Same” means the native compiler and the EWZ build produced identical bytes. “Different” means the hashes differed while all tested behavior agreed.
+
+| Host | Rust | C | C++ | Go |
+| --- | --- | --- | --- | --- |
+| Linux x64 | Same | Same | Same | Same |
+| Linux ARM64 | Same | Same | Same | Same |
+| Windows x64 | Different | Same | Different | Same |
+| Windows ARM64 | Different | Same | Different | Same |
+| macOS x64 | Different | Different | Different | Same |
+| macOS ARM64 | Different | Different | Different | Same |
+
+The two build paths produced identical binaries in 14 of 24 pairs. The [full comparison](../../results/8d2514a-sum.json) records the source archive, both executable hashes, executable size, counts and diagnostic check. [Reproduce the archive](../../results/README.md#check-a-combined-workflow-run) from the original reports.
+
+The checks establish behavior for this input set. They do not identify the cause of differing binaries. For each mismatch, retain two direct builds and two EWZ builds, compare sections and linker metadata, then vary the build path and build time separately. A verified cache must include toolchain and target identity along with the source digest.
+
 ## Results on Linux x64
 
 On 21 December 2026 the following four builds passed using rustc 1.100.1, GCC and G++ 13.3.0 and Go 1.27.0. The [machine-readable results](linux-x64.json) include both executable digests for every language and the package digests. The Go adapter preserves the original `ewz-go-lab-1` encoding and Go 1.21 module semantics. The other three use `ewz-source-lab-1` with an explicit language edition or standard.

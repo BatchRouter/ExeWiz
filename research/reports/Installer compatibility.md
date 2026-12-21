@@ -27,6 +27,12 @@ The [matrix](../results/installer-matrix.tsv) gives each file's exact SHA-256, b
 
 The [six-host installation run](https://github.com/BatchRouter/CoreWiz/actions/runs/50823907133) covers the 16 current native packages. The historical Linux results cannot qualify the remaining Windows and Mac desktops. Before public distribution, test signing, OS prompts, upgrade and rollback, then verify the uploaded bytes anonymously. An archive digest alone does not authenticate a publisher.
 
+## Repeat checks and a native desktop example
+
+A [second installer run](https://github.com/BatchRouter/CoreWiz/actions/runs/50847554461) passed the same 63 install and removal paths across all six hosts. The 60 packages with command entries returned help. On 21 December, a new query of public releases reproduced the tag, channel, immutability and EWZ asset list in the [release ledger](https://github.com/BatchRouter/CoreWiz/blob/b9bb147/docs/ewz-coverage.md). All 14 installed Linux commands reported their latest release versions. CoreWiz, DesignWiz and DocWiz supplied local resources. FileWiz, KeyWiz and ShellWiz had Windows-only builds.
+
+The [CoreWiz mount inspector](https://github.com/BatchRouter/CoreWiz/tree/b9bb147/examples/desktop) is a separate native example for the two libraries. The [command checks](https://github.com/BatchRouter/CoreWiz/actions/runs/50853163067) ran on Windows x64, Linux x64 and both Mac architectures. A local Linux x64 EWZ exposed that same binary through a desktop entry and an adjacent `ewz-cli`. Terminal execution through the EWZ matched direct command results for escaped paths, Unicode, invalid UTF-8 bytes and invalid arguments. In the [desktop test](https://github.com/BatchRouter/CoreWiz/blob/b9bb147/docs/wiz-audit.md#native-corewiz-example), resetting a changed field restored the original screenshot. The example uses a prebuilt executable and stays outside the 136-tag history.
+
 ## Testing the launcher as its own application
 
 The ExeWiz 0.5.1 kits contain four demo packages. The [new Linux x64 kit](https://github.com/BatchRouter/ExeWiz/actions/runs/50842096401) ships without them. Removing those four files unconditionally broke packaging for the smaller kit. The builder now removes a known demo only when present. The format still rejects unexpected nested packages.

@@ -1,5 +1,7 @@
 # Native platform test evidence
 
+[Run 50850197618](https://github.com/BatchRouter/ExeWiz/actions/runs/50850197618) at `8d2514a` reproduced every platform case outcome at `8a0c58f`. The [92 reports](8d2514a.json) include 1,046 headless and 1,230 window passes across 46 language and host combinations. The [independent compiler comparison](../native/sum/README.md#four-programs-on-six-native-hosts) separately checks four command-line programs. These observations do not increase the number of implemented cases in the 83-case catalog.
+
 The [combined workflow at d47205a](https://github.com/BatchRouter/ExeWiz/actions/runs/50834013820) ran both modes on six native OS and CPU combinations. The [92 archived reports](d47205a.json) contain 1,046 headless and 1,230 window checks that passed, including repeated checks. Each of the 34 compiled profiles passed 23 and 27 checks respectively. The 12 runtime profiles passed 22 and 26. The [83-case catalog](../reports/EWZ%20platform%20qualification.md) includes tests that still need implementation, permission or hardware.
 
 | Host | Compiled | Runtime | Headless passes | Window passes | Renderer |
@@ -64,6 +66,23 @@ python3 scripts/collect_suite_reports.py evidence \
 ```
 
 For a combined ExeWiz workflow run, omit `--desktop-run` and supply six host directories for each mode. The collector checks host, language, package and case order. It recalculates FPS, median, p95 and the number of frames over 33.333 ms from the raw intervals. It rejects a motion pass without four nonblank samples that change between successive captures. The [regression cases](../../scripts/test_graphics.py) include a genuine failed report, a deliberate pause, altered timings and frozen images. Both earlier archives passed these checks across 78 window reports. The workflow run IDs and revision come from the person collecting the evidence. Check them against the workflow and checkout logs before publication. The combined archive omits raw diagnostics and screen captures. The two individual timing reports linked above retain their case details. New runs produce new timings and hashes.
+
+## Check a combined workflow run
+
+The [downloader](../../scripts/fetch_native_reports.py) checks the source workflow, commit and successful conclusion before downloading anything beyond metadata. It checks the SHA-256 of every archive and accepts only the expected JSON files for each runner. The [18 archive digests](8d2514a-artifacts.json) came from the GitHub Actions artifact records. The [source collector](../../scripts/collect_source_reports.py) compares host identities and reviewed package pins, validates the case counts and retains the original JSON digests. A differing executable hash remains visible.
+
+Use Python 3.11 or later and an authenticated GitHub CLI from an ExeWiz checkout containing the collectors. Run from the repository root with a new output directory. Original workflow artifacts expire after seven days. The three JSON files checked into this directory retain the public results after expiration.
+
+```sh
+sha=8d2514a98d38f8e7226b1102cd79a8221fa8f0e7
+run=50850197618
+python3 scripts/fetch_native_reports.py evidence --commit "$sha" --run "$run"
+python3 scripts/collect_source_reports.py evidence --commit "$sha" --run "$run" > sum.json
+python3 scripts/collect_suite_reports.py evidence --commit "$sha" --headless-run "$run" > suite.json
+cmp sum.json research/results/8d2514a-sum.json
+cmp suite.json research/results/8d2514a.json
+cmp evidence/artifacts.json research/results/8d2514a-artifacts.json
+```
 
 ## Independent Go applications
 
