@@ -69,9 +69,25 @@ class Window:
     def input(self, action):
         require(self.x("getwindowfocus") == self.id, "Input focus moved")
         if isinstance(action, tuple):
-            self.x("mousemove", "--window", self.id, *map(str, action), "mousedown", "1")
-            time.sleep(.12)
-            self.x("mouseup", "1", "mousemove", "--window", self.id, "20", "20")
+            # Keep the pointer over the button until the program has polled
+            # input. A complete 120 ms click can fall between software frames.
+            point = (action[0], action[1] - 16)
+            base = (152, 208, 255) if action == (988, 45) else (51, 61, 97)
+            self.x("mousemove", "--window", self.id, *map(str, action))
+            until(lambda: self.frame().getpixel(point) != base, "Button did not show hover")
+            require(self.x("getwindowfocus") == self.id, "Input focus moved before click")
+            self.x("mousedown", "1")
+            try:
+                # The first swap might already be in progress at mouse-down.
+                # Observe two new renderings without sending any further input.
+                def scene():
+                    return self.frame().crop((180, 130, 530, 380)).tobytes()
+                for _ in range(2):
+                    before = scene()
+                    until(lambda: scene() != before, "Scene stalled during click")
+            finally:
+                self.x("mouseup", "1", "mousemove", "--window", self.id, "20", "20")
+            until(lambda: self.frame().getpixel(point) == base, "Button stayed highlighted")
         else:
             self.x("keydown", action)
             time.sleep(.12)

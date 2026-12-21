@@ -3,10 +3,10 @@ from pathlib import Path
 import subprocess as sp
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from orbit import ANDROID, android_interactions
-from orbit_interaction import record
+from orbit_interaction import record, Window as LinuxWindow
 from orbit_windows_interaction import Window
 
 
@@ -15,6 +15,31 @@ class InteractionTests(unittest.TestCase):
         self.assertEqual(record(0).hex(), "020000fcc50d7c")
         self.assertEqual(record(1).hex(), "0200018bc23dea")
         self.assertEqual(record(999).hex(), "0203e7e9862964")
+
+
+    def test_linux_click_waits_for_rendered_frames_then_releases_once(self):
+        window = LinuxWindow.__new__(LinuxWindow)
+        window.id = "test"
+        window.x = Mock(return_value=window.id)
+        frame = Mock()
+        frame.getpixel.side_effect = [(64, 74, 115), (51, 61, 97)]
+        frame.crop.return_value.tobytes.side_effect = [b"a", b"a", b"b", b"b", b"c"]
+        window.frame = Mock(return_value=frame)
+        window.input((791, 174))
+        ops = [call.args[0] for call in window.x.call_args_list]
+        self.assertEqual(ops, ["getwindowfocus", "mousemove", "getwindowfocus", "mousedown", "mouseup"])
+        self.assertEqual(frame.crop.return_value.tobytes.call_count, 5)
+
+    def test_linux_click_releases_even_on_render_error(self):
+        window = LinuxWindow.__new__(LinuxWindow)
+        window.id = "test"
+        window.x = Mock(return_value=window.id)
+        frame = Mock()
+        frame.getpixel.return_value = (64, 74, 115)
+        window.frame = Mock(side_effect=[frame, RuntimeError("no image")])
+        with self.assertRaisesRegex(RuntimeError, "no image"):
+            window.input((791, 174))
+        self.assertEqual(window.x.call_args.args[0], "mouseup")
 
     def test_reject_foreign_windows_before_input(self):
         window = Window.__new__(Window)
