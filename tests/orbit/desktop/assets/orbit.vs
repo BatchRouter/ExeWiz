@@ -1,19 +1,27 @@
 #version 330 core
 in vec3 vertexPosition;
+in vec3 vertexNormal;
 uniform vec4 layoutBox;
 uniform vec2 motion;
 out vec3 position;
-out vec3 direction;
-mat2 turn(float a) { return mat2(cos(a),sin(a),-sin(a),cos(a)); }
+out vec3 normal;
+
+mat2 turn(float a) { return mat2(cos(a), sin(a), -sin(a), cos(a)); }
 
 void main() {
-    vec3 n = normalize(vertexPosition);
-    vec3 box = n / max(abs(n.x),max(abs(n.y),abs(n.z)));
-    position = mix(box,n,motion.y);
-    direction = n;
-    position.xz *= turn(0.65+motion.x);
-    position.yz *= turn(0.46);
-    direction.xz *= turn(0.65+motion.x);
-    direction.yz *= turn(0.46);
-    gl_Position = vec4(layoutBox.xy+position.xy*layoutBox.zw,-position.z*0.25,1.0);
+    float radius = length(vertexPosition);
+    vec3 sphere = vertexPosition / radius;
+    position = mix(vertexPosition, sphere, motion.y);
+
+    // Inverse transpose of the radial deformation, up to scale. The six
+    // independent face normals converge to the same radial normal at the sphere.
+    normal = normalize((1.0-motion.y)*vertexNormal
+                       + motion.y*dot(sphere, vertexNormal)*sphere/radius);
+    mat2 yaw = turn(0.65 + motion.x);
+    mat2 pitch = turn(0.46);
+    position.xz *= yaw;
+    position.yz *= pitch;
+    normal.xz *= yaw;
+    normal.yz *= pitch;
+    gl_Position = vec4(layoutBox.xy + position.xy*layoutBox.zw, -position.z*0.25, 1.0);
 }

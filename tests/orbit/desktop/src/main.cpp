@@ -1,4 +1,10 @@
 #include "graphics.hpp"
+#include "network.hpp"
+#include "storage.hpp"
+#include <charconv>
+#include <chrono>
+#include <cstdlib>
+#include <thread>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -7,6 +13,8 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <fcntl.h>
+#include <io.h>
 #else
 #include <raylib.h>
 #endif
@@ -34,41 +42,150 @@ static fs::path assetDirectory() {
 #endif
 }
 
+fs::path exportResults(const orbit::Suite &suite) {
+#ifdef _WIN32
+    const auto *home = _wgetenv(L"USERPROFILE");
+#else
+    const auto *home = std::getenv("HOME");
+#endif
+    if (!home || !*home) throw std::runtime_error("Home directory unavailable");
+    const auto folder = fs::path(home) / "Orbit Lab";
+    fs::create_directories(folder);
+    const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
+    auto file = folder / ("results-" + std::to_string(stamp) + ".json");
+    if (fs::exists(file)) throw std::runtime_error("Report already exists");
+    saveJson(file, suite);
+    return file;
+}
+
+bool renderedCase(std::string_view id) {
+    return id == "G01" || id == "G02" || id == "G03" || id == "G04";
+}
+
+int suiteStatus(const orbit::Suite &suite) {
+    if (suite.complete()) return 0;
+    bool cancelled = false;
+    for (const auto &row : suite.snapshot()) {
+        if (row.status == "fail") return 1;
+        if (row.status == "cancelled") cancelled = true;
+    }
+    return cancelled ? 4 : 3;
+}
+
+namespace {
+template<class Integer>
+bool number(const fs::path &text, Integer &value) {
+    const auto digits = text.u8string();
+    auto end = digits.data() + digits.size();
+    auto parsed = std::from_chars(digits.data(),end,value);
+    return parsed.ec == std::errc{} && parsed.ptr == end;
+}
+
+int usage() {
+    std::cerr << "Usage: orbit [--check | --suite full [--case ID] [--seed N]]"
+                 " [--report FILE] [--evidence DIR]\n"
+                 "       orbit --transform INPUT OUTPUT | --probe-loopback PORT\n"
+                 "       orbit --count INITIAL add|undo|reset [...]\n";
+    return 2;
+}
+
+int isolatedCase(const Options &options, orbit::Suite &suite) {
+    using namespace std::chrono;
+    suite.start(options.seed,options.selection);
+    const auto deadline = steady_clock::now() + seconds(90);
+    while (suite.running()) {
+        if (steady_clock::now() >= deadline) {
+            suite.cancel();
+            return 5;
+        }
+        std::this_thread::sleep_for(milliseconds(5));
+    }
+    return suiteStatus(suite);
+}
+}
+
 #ifdef _WIN32
 int wmain(int argc, wchar_t **argv) {
 #else
 int main(int argc, char **argv) {
 #endif
-    fs::path report;
-    bool check = false;
-    for (int i = 1; i < argc; ++i) {
-        const fs::path arg(argv[i]);
-        if (arg == "--check") check = true;
-        else if (arg == "--report" && i + 1 < argc) report = argv[++i];
-        else {
-            std::cerr << "Usage: orbit [--check] [--report FILE]\n";
-            return 2;
-        }
-    }
-
+    Options options;
     Result result;
+    orbit::Suite suite;
+    int status = 0;
     try {
-        const auto assets = assetDirectory();
-        const int limit = orbit::parseLimit(readAsset(assets / "limit.txt"));
-        if (!limit) throw std::runtime_error("Invalid assets/limit.txt");
-        run(assets, orbit::Tally{limit}, check, result);
+        if (argc >= 2 && fs::path(argv[1]) == "--count") {
+            unsigned initial = 0;
+            if (argc < 4 || !number(argv[2],initial) || initial > 999) return 2;
+            orbit::Tally tally{999, static_cast<int>(initial)};
+            for (int i = 3; i < argc; ++i) {
+                const auto event = fs::path(argv[i]).u8string();
+                if (event == "add") tally.change(1);
+                else if (event == "undo") tally.change(-1);
+                else if (event == "reset") tally.change(0);
+                else return 2;
+            }
+#ifdef _WIN32
+            if (_setmode(_fileno(stdout),_O_BINARY) == -1) return 2;
+#endif
+            std::cout << tally.count << '\n' << std::flush;
+            return std::cout ? 0 : 2;
+        }
+        if (argc == 4 && fs::path(argv[1]) == "--transform")
+            return orbit::transformFile(argv[2],argv[3]);
+        if (argc == 3 && fs::path(argv[1]) == "--probe-loopback") {
+            std::uint16_t port = 0;
+            if (!number(argv[2],port) || !port) return 2;
+            auto bytes = orbit::probeLoopback(port);
+            if (bytes.size() != 8) return 2;
+#ifdef _WIN32
+            if (_setmode(_fileno(stdout),_O_BINARY) == -1) return 2;
+#endif
+            std::cout.write(bytes.data(),8).flush();
+            return std::cout ? 0 : 2;
+        }
+        bool seeded = false;
+        for (int i = 1; i < argc; ++i) {
+            const fs::path arg(argv[i]);
+            if (arg == "--check") options.smoke = true;
+            else if (arg == "--suite" && i+1 < argc && fs::path(argv[i+1]) == "full") {
+                options.full = true;
+                ++i;
+            } else if (arg == "--case" && i+1 < argc) {
+                options.selection = fs::path(argv[++i]).u8string();
+                if (orbit::title(options.selection).empty()) return usage();
+            } else if (arg == "--seed" && i+1 < argc) {
+                if (!number(argv[++i],options.seed)) return usage();
+                seeded = true;
+            } else if (arg == "--evidence" && i+1 < argc) options.evidence = argv[++i];
+            else if (arg == "--report" && i+1 < argc) options.report = argv[++i];
+            else return usage();
+        }
+        if ((options.full && options.smoke) || (!options.full && (seeded || !options.selection.empty())))
+            return usage();
+        if (options.full && !options.selection.empty() && !renderedCase(options.selection)) {
+            status = isolatedCase(options,suite);
+        } else {
+            const auto assets = assetDirectory();
+            const int limit = orbit::parseLimit(readAsset(assets / "limit.txt"));
+            if (!limit) throw std::runtime_error("Invalid assets/limit.txt");
+            status = run(assets,orbit::Tally{limit},options,suite,result);
+        }
     } catch (const std::exception &e) {
         std::cerr << e.what() << '\n';
-        if (report.empty()) return 2;
-        check = true;
+        status = 1;
+        if (options.full && (options.selection.empty() || renderedCase(options.selection)))
+            suite.record({options.selection.empty() ? "G01" : options.selection,
+                          "fail","OpenGL scene available",e.what()});
     }
-    if (!report.empty()) {
+    if (!options.report.empty()) {
         try {
-            writeReport(report, result);
+            if (options.full) saveJson(options.report,suite);
+            else writeReport(options.report,result);
         } catch (const std::exception &e) {
             std::cerr << "Could not write report: " << e.what() << '\n';
             return 2;
         }
     }
-    return check && (!result.trial.done || result.trial.passed != 4);
+    return status;
 }

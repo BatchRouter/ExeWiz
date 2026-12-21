@@ -1,7 +1,15 @@
 #pragma once
 #include "model.hpp"
+#include "suite.hpp"
 #include <filesystem>
 #include <string>
+
+struct Options {
+    bool smoke = false, full = false;
+    std::uint32_t seed = 42;
+    std::string selection;
+    std::filesystem::path evidence, report;
+};
 
 struct Result {
     orbit::Trial trial;
@@ -11,5 +19,10 @@ struct Result {
 };
 
 std::string readAsset(const std::filesystem::path &asset);
-void run(const std::filesystem::path &assets, orbit::Tally tally, bool check, Result &result);
+bool renderedCase(std::string_view id);
+int suiteStatus(const orbit::Suite &suite);
+int run(const std::filesystem::path &assets, orbit::Tally tally, const Options &options,
+        orbit::Suite &suite, Result &result);
 void writeReport(const std::filesystem::path &path, const Result &result);
+void saveJson(const std::filesystem::path &path, const orbit::Suite &suite);
+std::filesystem::path exportResults(const orbit::Suite &suite);

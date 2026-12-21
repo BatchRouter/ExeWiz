@@ -1,4 +1,8 @@
 #include "graphics.hpp"
+#include "geometry.hpp"
+#include "dashboard.hpp"
+#include <sstream>
+#include <iomanip>
 #include <algorithm>
 #include <chrono>
 #include <stdexcept>
@@ -21,7 +25,7 @@ struct Window {
         InitWindow(1120,760,"Orbit Lab - C++");
         if (!IsWindowReady()) throw std::runtime_error("Cannot create OpenGL window");
         SetTargetFPS(60);
-        SetWindowMinSize(920,660);
+        SetWindowMinSize(1000,720);
     }
     ~Window() { CloseWindow(); }
 };
@@ -40,38 +44,16 @@ Texture2D loadPlanet(const std::filesystem::path &asset) {
 
 struct Scene {
     Texture2D planet;
-    Shader shader;
-    Model mesh;
-    int layout, motion, highlight;
-
+    Shape shape;
     explicit Scene(const std::filesystem::path &assets)
-        : planet(loadPlanet(assets/"planet.png")),
-          shader(LoadShaderFromMemory(readAsset(assets/"orbit.vs").c_str(), readAsset(assets/"orbit.fs").c_str())),
-          mesh(LoadModelFromMesh(GenMeshSphere(1,72,96))),
-          layout(GetShaderLocation(shader,"layoutBox")), motion(GetShaderLocation(shader,"motion")),
-          highlight(GetShaderLocation(shader,"highlight")) {}
-    ~Scene() {
-        UnloadModel(mesh);
-        UnloadShader(shader);
-        UnloadTexture(planet);
+        : planet(loadPlanet(assets/"planet.png")), shape(assets) {
+        if (!IsTextureValid(planet) || planet.width != 64 || planet.height != 64)
+            throw std::runtime_error("Invalid planet texture");
     }
-    bool ready() const {
-        return IsTextureValid(planet) && planet.width == 64 && planet.height == 64 && IsModelValid(mesh)
-            && IsShaderValid(shader) && shader.id != rlGetShaderIdDefault() && layout >= 0 && motion >= 0 && highlight >= 0;
-    }
+    ~Scene() { UnloadTexture(planet); }
+
     void draw(Motion pose, Rectangle bounds, Rectangle track) {
-        float w = GetScreenWidth(), h = GetScreenHeight();
-        float size = std::min(bounds.width,bounds.height)*0.55f;
-        Vector4 clip{(2*bounds.x+bounds.width)/w-1,1-(2*bounds.y+bounds.height)/h,size/w,size/h};
-        Vector2 phase{pose.angle,pose.morph};
-        SetShaderValue(shader, layout, &clip, SHADER_UNIFORM_VEC4);
-        SetShaderValue(shader, motion, &phase, SHADER_UNIFORM_VEC2);
-        const Vector3 color{0.39f,0.90f,1.0f};
-        SetShaderValue(shader, highlight, &color, SHADER_UNIFORM_VEC3);
-        mesh.materials[0].shader = shader;
-        BeginMode3D({{0,0,5},{0,0,0},{0,1,0},45,CAMERA_PERSPECTIVE});
-        DrawModel(mesh,{0,0,0},1,WHITE);
-        EndMode3D();
+        shape.draw(pose,bounds,GetScreenWidth(),GetScreenHeight());
         DrawTexture(planet,track.x+(track.width-64)*pose.x,track.y+(track.height-64)*pose.y,WHITE);
     }
 };
@@ -109,66 +91,106 @@ std::string glString(unsigned key) {
     const char *value = getString ? getString(key) : nullptr;
     return value ? value : "Unknown";
 }
+void recordFrames(orbit::Suite &suite, const Result &result, bool reference) {
+    const auto &t = result.trial;
+    std::ostringstream metrics, shape, image;
+    metrics << std::fixed << std::setprecision(2) << t.intervals.size() << " frames / "
+            << t.last-t.start << " s, " << t.fps << " FPS, median " << t.median
+            << " ms, p95 " << t.p95 << " ms";
+    shape << (reference ? "Cube and sphere matched, damaged seam rejected" : "Render reference failed")
+          << ", " << t.samples.size() << " live readbacks";
+    image << "64 x 64 PNG, " << t.samples.size() << " live readbacks";
+    if (t.samples.size() == 3)
+        image << ", positions " << (t.checks[3] ? "changed" : "unchanged");
+    suite.record({"G02",t.checks[2] ? "pass" : "fail",
+                  "Correct silhouette, normals and changing shape",shape.str()});
+    suite.record({"G03",t.checks[3] ? "pass" : "fail",
+                  "Decoded PNG changes position in the image panel",image.str()});
+    suite.record({"G04",t.checks[1] ? "pass" : "fail",
+                  "Valid intervals over at least six seconds",metrics.str()});
+    std::cout << "C++ native | " << result.renderer << " | " << metrics.str()
+              << " | " << t.passed << "/4 passed" << std::endl;
+}
 }
 
-void run(const std::filesystem::path &assets, orbit::Tally tally, bool check, Result &result) {
+int run(const std::filesystem::path &assets, orbit::Tally tally, const Options &options,
+        orbit::Suite &suite, Result &result) {
     using Clock = std::chrono::steady_clock;
     const auto setup = Clock::now();
     Window window;
     Scene scene(assets);
-    if (!scene.ready()) throw std::runtime_error("Orbit shader, mesh or image failed to load");
+    const bool reference = scene.shape.verify(options.evidence);
     result.renderer = glString(0x1F01);
     result.glVersion = glString(0x1F02);
     for (auto part : {"llvmpipe", "softpipe", "SwiftShader", "GDI Generic", "Software Rasterizer"})
         if (result.renderer.find(part) != std::string::npos) result.software = true;
     auto &trial = result.trial;
+    Dashboard dashboard;
     const auto ready = Clock::now();
     result.setupMs = std::chrono::duration<double, std::milli>(ready - setup).count();
+    const bool automatic = options.smoke || options.full;
+    bool started = false, cancelled = false;
     while (!WindowShouldClose()) {
         double now = std::chrono::duration<double>(Clock::now()-ready).count();
         float w=GetScreenWidth(), h=GetScreenHeight(), x=w-400;
-        Rectangle shape{32,92,x-52,h-194}, track{x+16,350,352,h-470};
+        const int panelY = std::clamp(int(h*.57f),410,620);
+        const Rectangle shape{28,84,x-48,panelY-100.f};
+        const Rectangle track{x+20,295,332,panelY-328.f};
+        const bool activeRun = trial.running || suite.running();
         BeginDrawing();
         ClearBackground(bg);
-        DrawText("Orbit Lab",32,26,40,text);
-        DrawText("C++   /   NATIVE",246,39,18,active);
-        bool clicked = button(w-226,24,194,trial.running ? "Measuring..." : "Run all tests",KEY_T,true);
-        if (!trial.running && (clicked || (check && !trial.done && now>0.3))) trial.begin(now);
-        DrawRectangleRounded(shape,0.05f,8,tile);
-        DrawRectangleRounded({x,92,368,180},0.12f,8,tile);
-        DrawRectangleRounded({x,292,368,h-394},0.09f,8,tile);
-        DrawText("TALLY",x+20,112,18,dim);
-        DrawText(TextFormat("%d / %d",tally.count,tally.limit),x+20,142,42,text);
-        if (button(x+20,205,102,"Add",KEY_RIGHT)) tally.change(1);
-        if (button(x+133,205,102,"Undo",KEY_LEFT)) tally.change(-1);
-        if (button(x+246,205,102,"Reset",KEY_R)) tally.change(0);
-        DrawText("MOTION",x+20,314,18,dim);
-        Motion pose = Motion::at(now);
+        DrawText("Orbit Lab",28,24,40,text);
+        DrawText("C++   /   NATIVE",246,37,18,active);
+        if (button(w-372,22,126,"Export",KEY_E)) dashboard.exportReport(suite,now);
+        const bool pressed = button(w-226,22,198,activeRun ? "Cancel" : "Run all tests",KEY_T,true);
+        if (activeRun && (pressed || IsKeyPressed(KEY_C))) {
+            suite.cancel();
+            trial = {};
+            cancelled = true;
+        } else if (!activeRun && (pressed || (automatic && !started && now>.3))) {
+            if (!options.smoke) suite.start(options.seed,options.selection);
+            suite.record({"G01","pass","Vertex and fragment shaders compile and link",
+                          result.renderer + " / " + result.glVersion});
+            trial.begin(now);
+            started = true;
+            cancelled = false;
+        }
+        DrawRectangleRounded(shape,.05f,8,tile);
+        DrawRectangleRounded({x,84,372,148},.12f,8,tile);
+        DrawRectangleRounded({x,248,372,panelY-264.f},.12f,8,tile);
+        DrawText("TALLY",x+20,105,18,dim);
+        DrawText(TextFormat("%d / %d",tally.count,tally.limit),x+118,99,36,text);
+        if (button(x+20,151,102,"Add",KEY_RIGHT)) tally.change(1);
+        if (button(x+135,151,102,"Undo",KEY_LEFT)) tally.change(-1);
+        if (button(x+250,151,102,"Reset",KEY_R)) tally.change(0);
+        DrawText("Right",x+48,203,15,dim);
+        DrawText("Left",x+170,203,15,dim);
+        DrawText("R",x+296,203,15,dim);
+        DrawText("MOTION",x+20,264,17,dim);
+        const Motion pose = Motion::at(now);
         scene.draw(pose,shape,track);
         if (trial.needsSample(now)) trial.samples.push_back(capture(shape,track));
         const bool measuring = trial.running;
         trial.update(now);
         if (measuring && trial.done) {
-            std::cout << "C++ native | " << result.renderer << " | " << trial.last-trial.start << " s | "
-                      << trial.intervals.size() << " frames | " << trial.fps << " FPS | median "
-                      << trial.median << " ms | p95 " << trial.p95 << " ms | " << trial.passed
-                      << "/4 passed" << std::endl;
+            if (!reference && trial.checks[2]) {
+                trial.checks[2] = false;
+                --trial.passed;
+            }
+            recordFrames(suite,result,reference);
         }
-        DrawText(TextFormat("MORPH   %.0f%%",pose.morph*100),52,114,18,active);
-        DrawText(TextFormat("%.1f s   /   %d FPS",now,GetFPS()),52,h-146,20,dim);
-        DrawText(TextFormat("OpenGL %s  %.54s",result.software ? "(software)" : "",result.renderer.c_str()),32,h-76,18,dim);
-        if (trial.done) {
-            const char *names[] = {"Model", "Timing", "Shape", "Image"};
-            for (int i = 0; i < 4; ++i)
-                DrawText(TextFormat("%s %s", names[i], trial.checks[i] ? "+" : "-"),
-                         x + i*93, h-76, 17, trial.checks[i] ? active : ORANGE);
-        }
-        DrawText(trial.done ? TextFormat("%.1f FPS   Median %.2f ms   p95 %.2f ms",trial.fps,trial.median,trial.p95)
-                            : "Right to add    Left to undo    R to reset    T to test",32,h-43,20,text);
-        DrawText(TextFormat("%d passed   %d failed   %d untested",trial.done ? trial.passed : 0,
-                            trial.done ? 4-trial.passed : 0,trial.done ? 0 : 4),x,h-43,20,
-                 trial.done && trial.passed != 4 ? ORANGE : active);
+        DrawText(TextFormat("MORPH   %.0f%%",pose.morph*100),48,104,17,active);
+        DrawText(TextFormat("%.1f s   /   %d FPS",now,GetFPS()),48,panelY-55,17,dim);
+        dashboard.draw(suite,panelY,result,now,cancelled);
         EndDrawing();
-        if (check && trial.done) break;
+        if (automatic && cancelled) return 4;
+        if (automatic && trial.done && !suite.running())
+            return options.smoke ? (trial.passed == 4 ? 0 : 1) : suiteStatus(suite);
+        if (automatic && now > 90) {
+            suite.cancel();
+            return 5;
+        }
     }
+    if (trial.running || suite.running()) suite.cancel();
+    return automatic ? 4 : 0;
 }

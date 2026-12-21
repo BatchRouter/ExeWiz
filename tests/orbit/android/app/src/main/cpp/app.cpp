@@ -1,4 +1,7 @@
 #include "graphics.hpp"
+#include "suite.hpp"
+#include <memory>
+#include <cstdlib>
 #include <android/asset_manager_jni.h>
 #include <android/log.h>
 #include <jni.h>
@@ -16,7 +19,9 @@ struct App {
     std::string renderer;
     double nextUpdate = 0, lastUpdate = 0, fps = 0;
     int frames = 0;
-    bool request = false;
+    bool request = false, cancelled = false;
+    std::unique_ptr<orbit::Suite> suite;
+    std::uint32_t seed = 42;
 };
 
 // Each GLSurfaceView renderer runs on its own thread. Android owns the EGL
@@ -30,9 +35,15 @@ void fail(JNIEnv *env, const std::exception &error) {
 
 extern "C" JNIEXPORT void JNICALL
 Java_org_orbitlab_android_MainActivity_initialize(JNIEnv *env, jclass, jobject manager,
-                                                  jint texture, jint saved, jboolean start) {
+                                                  jint texture, jint saved, jboolean start, jint seed, jstring cache) {
     try {
         app = App{};
+        app.suite = std::make_unique<orbit::Suite>();
+        app.seed = std::uint32_t(seed);
+        const char *path = env->GetStringUTFChars(cache, nullptr);
+        if (!path) return;
+        setenv("TMPDIR", path, 1);
+        env->ReleaseStringUTFChars(cache, path);
         auto *assets = AAssetManager_fromJava(env, manager);
         if (!assets) throw std::runtime_error("Asset manager unavailable");
         app.tally.limit = orbit::parseLimit(orbit::readAsset(assets, "limit.txt"));
@@ -57,7 +68,12 @@ Java_org_orbitlab_android_MainActivity_initialize(JNIEnv *env, jclass, jobject m
 extern "C" JNIEXPORT jint JNICALL
 Java_org_orbitlab_android_MainActivity_action(JNIEnv *, jclass, jint event) {
     if (event == 2) {
-        if (!app.trial.running) app.request = true;
+        if (app.trial.running || app.suite->running() || app.request) {
+            app.suite->cancel();
+            app.request = false;
+            app.trial = {};
+            app.cancelled = true;
+        } else app.request = true;
     } else app.tally.change(event);
     app.nextUpdate = 0;
     return app.tally.count;
@@ -70,6 +86,8 @@ Java_org_orbitlab_android_MainActivity_render(JNIEnv *env, jclass, jint width, j
         auto &test = app.trial;
         if (app.request && now >= 0.4) {
             app.request = false;
+            app.cancelled = false;
+            app.suite->start(app.seed);
             test.begin(now);
         }
         app.scene.draw(width, height, orbit::Motion::at(now), test, now);
@@ -77,6 +95,15 @@ Java_org_orbitlab_android_MainActivity_render(JNIEnv *env, jclass, jint width, j
         test.update(now);
         const bool finished = running && test.done;
         if (finished) {
+            app.suite->record({"G01", "pass", "Compile and link GLES programs", app.renderer});
+            app.suite->record({"G02", test.checks[2] ? "pass" : "fail",
+                "Three nonblank samples and changing shape", "GLES pixel readback from the shape panel"});
+            app.suite->record({"G03", test.checks[3] ? "pass" : "fail",
+                "Three nonblank samples and changing image", "GLES pixel readback from the image panel"});
+            app.suite->record({"G04", test.checks[1] ? "pass" : "fail",
+                "Measure a complete cycle", std::to_string(test.intervals.size()) + " intervals, " +
+                std::to_string(test.fps) + " fps, median " + std::to_string(test.median) +
+                " ms, p95 " + std::to_string(test.p95) + " ms"});
             __android_log_print(ANDROID_LOG_INFO, "OrbitLab",
                 "ORBIT_LAB_RESULT status=%s passed=%d failed=%d untested=0 frames=%zu fps=%.2f medianMs=%.2f p95Ms=%.2f elapsed=%.3f model=%d timing=%d shape=%d image=%d",
                 test.passed == 4 ? "PASS" : "FAIL", test.passed, 4-test.passed, test.intervals.size(),
@@ -91,17 +118,38 @@ Java_org_orbitlab_android_MainActivity_render(JNIEnv *env, jclass, jint width, j
             app.frames = 0;
         }
         app.nextUpdate = now + .15;
-        char metrics[192] = {};
+        char metrics[256] = {};
+        unsigned good = 0, failed = 0, blocked = 0;
+        for (const auto &row : app.suite->snapshot()) {
+            good += row.status == "pass";
+            failed += row.status == "fail";
+            blocked += row.status == "blocked";
+        }
+        const bool busy = test.running || app.suite->running();
         if (test.done) {
             std::snprintf(metrics, sizeof(metrics),
-                "%d passed   %d failed   0 untested\n%.1f FPS   Median %.2f ms   p95 %.2f ms",
-                test.passed, 4-test.passed, test.fps, test.median, test.p95);
+                "%u passed   %u failed   %u blocked   %u pending\n%.1f FPS   Median %.2f ms   p95 %.2f ms",
+                good, failed, blocked, 83-good-failed-blocked, test.fps, test.median, test.p95);
         } else {
-            std::snprintf(metrics, sizeof(metrics), "0 passed   0 failed   4 untested\n%s %.1f s    %.1f FPS",
-                test.running ? "Measuring" : "Elapsed", test.running ? now-test.start : now, app.fps);
+            std::snprintf(metrics, sizeof(metrics), "%u / 83 decided   %u failed\n%s %.1f s    %.1f FPS",
+                good+failed+blocked, failed, app.cancelled ? "Cancelled" : (busy ? "Measuring" : "Elapsed"),
+                test.running ? now-test.start : now, app.fps);
         }
         std::string display = std::to_string(app.tally.count) + " / " + std::to_string(app.tally.limit)
-            + "\n" + metrics + "\n" + app.renderer;
+            + "\n" + metrics + "\n" + app.renderer + "\n" +
+            (app.cancelled ? "cancelled" : busy ? "running" : test.done ? "done" : "idle");
         return env->NewStringUTF(display.c_str());
+    } catch (const std::exception &error) { fail(env, error); return nullptr; }
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_org_orbitlab_android_MainActivity_results(JNIEnv *env, jclass) {
+    if (!app.suite) return nullptr;
+    try {
+        const auto text = app.suite->json();
+        auto data = env->NewByteArray(jsize(text.size()));
+        if (data) env->SetByteArrayRegion(data, 0, jsize(text.size()),
+            reinterpret_cast<const jbyte *>(text.data()));
+        return data;
     } catch (const std::exception &error) { fail(env, error); return nullptr; }
 }

@@ -1,11 +1,10 @@
 #version 330 core
 in vec3 position;
-in vec3 direction;
-uniform vec2 motion;
+in vec3 normal;
 uniform vec3 highlight;
 out vec4 finalColor;
 void main() {
-    vec3 n = normalize(mix(normalize(cross(dFdx(position),dFdy(position))),direction,motion.y));
+    vec3 n = normalize(normal);
     vec3 key = normalize(vec3(-0.7,1.0,0.6));
     float specular = pow(max(dot(n,normalize(vec3(0,0,1)+key)),0.0),24.0);
     vec3 pigment = mix(vec3(0.28,0.17,0.65),highlight,0.52+position.y*0.35);

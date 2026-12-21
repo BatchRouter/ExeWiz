@@ -59,10 +59,11 @@ void Trial::update(double now) {
     intervals.push_back((now - last) * 1000);
     last = now;
     if (now - start < 6) return;
-    std::sort(intervals.begin(), intervals.end());
+    auto ordered = intervals;
+    std::sort(ordered.begin(), ordered.end());
     auto n = intervals.size();
-    median = intervals[(n - 1) / 2];
-    p95 = intervals[(95 * n - 1) / 100];
+    median = ordered[(n - 1) / 2];
+    p95 = ordered[(95 * n - 1) / 100];
     fps = n / (now - start);
     checks[0] = verifyModel();
     checks[1] = n > 1 && median > 0 && p95 >= median;

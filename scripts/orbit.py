@@ -4,6 +4,10 @@ This driver lives outside both applications. Its optional test mode targets only
 disposable virtual devices. No application signing credentials are needed.
 """
 import argparse
+from collections import Counter
+import platform
+
+from qualify_orbit import IDS, unique
 from hashlib import sha256
 import json
 import math
@@ -83,6 +87,26 @@ def check_trial(report):
             require(abs(float(report[key]) - samples[index]) < 0.1, f"Bad percentile {key}")
 
 
+def check_catalog(path, code=None):
+    data = json.loads(path.read_bytes(), object_pairs_hook=unique)
+    rows = data["cases"]
+    require(data["language"] == "C++" and data["schema"] == 1 and data["running"] is False
+            and data["seed"] == 42 and not data["selection"], "Wrong catalog session")
+    require([row["id"] for row in rows] == IDS, "Missing, duplicate or reordered cases")
+    for row in rows:
+        require(row["status"] in {"pass", "fail", "pending", "blocked", "cancelled"}
+                and row["expected"].strip() and row["observed"].strip(),
+                f"Invalid case record {row['id']}")
+    statuses = {row["id"]: row["status"] for row in rows}
+    counts = Counter(statuses.values())
+    print("C++ catalog", path.parent.name, dict(counts), flush=True)
+    require(not counts["fail"] and not counts["cancelled"],
+            f"Failing or cancelled rows in {path}")
+    if code is not None:
+        require(code == (0 if counts["pass"] == len(IDS) else 3), "Inconsistent suite exit")
+    return statuses
+
+
 def wait_for(read, seconds=100):
     end = time.monotonic() + seconds
     while time.monotonic() < end:
@@ -121,6 +145,15 @@ def android_test(apk, device, out):
         report = dict(pair.split("=", 1) for pair in result.split() if "=" in pair)
         require(report.get("status") == "PASS" and int(report["frames"]) > 1
                 and int(report["passed"]) == 4 and float(report["elapsed"]) >= 6, result)
+        def exported():
+            logs = output(*adb, "logcat", "-d", "--pid=" + pid, "-v", "raw", "OrbitLab:I", "*:S")
+            (out / "app.log").write_text(logs + "\n")
+            return "ORBIT_SUITE_EXPORTED" in logs
+        wait_for(exported, 25)
+        path = out / "catalog.json"
+        path.write_bytes(sp.check_output([*adb, "exec-out", "run-as", ANDROID,
+                                          "cat", "files/orbit-results.json"]))
+        check_catalog(path)
         report["checks"] = {k: report.pop(k) == "1" for k in ("model", "timing", "shape", "image")}
         return report
     finally:
@@ -163,6 +196,11 @@ def desktop_test(project, out):
             shutil.copyfile(os.environ["ORBIT_TEST_MESA"], relocated / "opengl32.dll")
         sp.run([relocated / executable, "--check", "--report", out / "report.json"],
                cwd=folder, stdin=sp.DEVNULL, check=True, timeout=120)
+        path = out / "catalog.json"
+        trial = sp.run([relocated / executable, "--suite", "full", "--seed", "42",
+                        "--report", path, "--evidence", out / "graphics"],
+                       cwd=folder, stdin=sp.DEVNULL, timeout=120)
+        check_catalog(path, trial.returncode)
     report = json.loads((out / "report.json").read_text())
     require(report["status"] == "PASS", "Desktop trial failed")
     return report
@@ -171,6 +209,9 @@ def desktop_test(project, out):
 def build(root, target, out, device):
     out.mkdir(parents=True, exist_ok=False)
     (out / "sources.json").write_text(json.dumps(fingerprint(root), indent=2) + "\n")
+    host = {"system": platform.system(), "machine": platform.machine(), "kernel": platform.release(),
+            "target": target, "device_type": "virtual" if device else "host"}
+    (out / "environment.json").write_text(json.dumps(host, indent=2) + "\n")
     project = root / target
     if target == "desktop":
         report = desktop_test(project, out)
@@ -196,8 +237,8 @@ def build(root, target, out, device):
                 sp.run(["xcrun", "lipo", binary, "-verify_arch", "arm64"], check=True)
                 info = output("xcrun", "vtool", "-arch", "arm64", "-show-build", binary)
                 (out / (sdk + ".txt")).write_text(info + "\n")
-                platform = "IOS" if sdk == "iphoneos" else "IOSSIMULATOR"
-                require(any(s.split() == ["platform", platform] for s in info.splitlines()),
+                marker = "IOS" if sdk == "iphoneos" else "IOSSIMULATOR"
+                require(any(s.split() == ["platform", marker] for s in info.splitlines()),
                         f"Unexpected Mach-O platform for {sdk}")
                 if sdk == "iphoneos":
                     shutil.copytree(app, out / "OrbitLab-unsigned.app")
@@ -259,6 +300,11 @@ def main():
                         for v in ("direct", "packaged")]
                 for k in ("passed", "failed", "untested"):
                     require(a[k] == b[k], f"Results differ for {k}")
+                if args.target != "ios":
+                    normal, rebuilt = [check_catalog(out / v / "catalog.json")
+                                       for v in ("direct", "packaged")]
+                    require(normal == rebuilt, f"Different case outcomes: "
+                            f"{[k for k in IDS if normal[k] != rebuilt[k]]}")
         (out / "sha256.txt").write_text(f"{digest}  {package.name}\n")
 
 
