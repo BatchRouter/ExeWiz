@@ -54,6 +54,7 @@ jobs:
           "$python_cmd" -B -m unittest discover -s scripts -p test_orbit_android_tls.py
           "$python_cmd" -B -m unittest discover -s scripts -p test_orbit_scaling.py
           "$python_cmd" -B -m unittest discover -s scripts -p test_orbit_children.py
+          "$python_cmd" -B -m unittest discover -s scripts -p test_orbit_terminal.py
           cargo build --locked --no-default-features --bin ewiz
       - name: Install Linux graphics development libraries
         if: runner.os == 'Linux' && matrix.target == 'desktop'
@@ -177,6 +178,15 @@ jobs:
             python -B scripts/orbit_install.py orbit-results --ewiz target/debug/ewiz.exe
           else
             python3 -B scripts/orbit_install.py orbit-results --ewiz target/debug/ewiz
+          fi
+      - name: Check native and EWZ terminal launches in private consoles
+        if: matrix.target == 'desktop' && runner.os != 'macOS'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            python -B scripts/orbit_terminal.py orbit-results --ewiz target/debug/ewiz.exe
+          else
+            python3 -B scripts/orbit_terminal.py orbit-results --ewiz target/debug/ewiz
           fi
       - name: Verify the tally, focus, cancellation and saved state in private displays
         if: runner.os == 'Linux' && matrix.target == 'desktop'

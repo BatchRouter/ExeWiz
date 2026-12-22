@@ -18,6 +18,7 @@ import orbit_extension
 import orbit_install
 import orbit_repro
 import orbit_scaling
+import orbit_terminal
 from orbit_build_checks import digest, native_target, verify_archive
 from orbit_interaction import has_focus, record, value_image
 from qualify_orbit import IDS, pinned, unique
@@ -209,7 +210,7 @@ def inspect_tls(folder, host, application):
     return dict(client=report["client"], server=report["backend"], checks=8, accepted=2, rejected=6)
 
 
-def compare(folder, host, sources, pin, interactions=False, installs=False, reproducible=False, tls=False, scaling=False, children=False):
+def compare(folder, host, sources, pin, interactions=False, installs=False, reproducible=False, tls=False, scaling=False, children=False, terminal=False):
     verify_archive(folder / "Orbit-cpp.ewz", sources, pin)
     sides = {side: inspect_side(folder / side, host, sources) for side in ("direct", "packaged")}
     normal, rebuilt = [side["cases"] for side in sides.values()]
@@ -236,6 +237,13 @@ def compare(folder, host, sources, pin, interactions=False, installs=False, repr
     if installs and host != "android":
         for name, result in sides.items():
             result["installation"] = orbit_install.verify(folder / (name + "-install"), folder / name, host, pin)
+    if terminal and host != "android":
+        for name, result in sides.items():
+            runner = read(folder / (name + "-install") / "results.json")["runner"]
+            require(isinstance(runner, str) and len(runner) == 64, "Wrong terminal runner identity")
+            result["terminal"] = orbit_terminal.verify(folder / name / "terminal",
+                read(folder / name / "native.json"), pin, runner)
+        require(runner == read(folder / "direct-install/results.json")["runner"], "Different terminal runners")
     if reproducible and host != "android":
         count = orbit_repro.verify(folder, pin)
         for result in sides.values():
@@ -293,6 +301,11 @@ def summarize(results, pin):
                   "Both builds on each desktop passed P01 and P02. The independent driver observed four "
                   "live counters together and verified six rejection cases per build, including incomplete "
                   "commands and embedded zero bytes. Mobile targets still need their own process evidence."]
+    if any("terminal" in sides["direct"] for sides in results.values()):
+        lines += ["", "## Desktop terminal contract", "",
+                  "Both native builds and their EWZ launches preserved relative Unicode paths, binary pipes, "
+                  "EOF, errors and exit codes. Private terminals verified Ctrl+C and refusal to transform "
+                  "binary data on interactive input or output. The application leaves P05 to its caller."]
     if any("scaling" in sides["direct"] for sides in results.values()):
         lines += ["", "## CPU workload", "",
                   "Median launch-to-exit time across eight runs per mode, after one warm-up. "
@@ -327,12 +340,13 @@ def main():
     parser.add_argument("--reproducible", action="store_true", help="Require byte-identical desktop builds")
     parser.add_argument("--tls", action="store_true", help="Require N07 and independent HTTPS results on every host")
     parser.add_argument("--scaling", action="store_true", help="Require repeated desktop CPU measurements")
+    parser.add_argument("--terminal", action="store_true", help="Replay native and EWZ terminal transcripts")
     parser.add_argument("--children", action="store_true", help="Require desktop child-process and pipe checks")
     args = parser.parse_args()
     sources = fingerprint(ROOT / "tests/orbit")
     pin = pinned()
     results = {host: compare(args.artifacts / ("orbit-" + host), host, sources, pin,
-                             args.interactions, args.installs, args.reproducible, args.tls, args.scaling, args.children)
+                             args.interactions, args.installs, args.reproducible, args.tls, args.scaling, args.children, args.terminal)
                for host in HOSTS}
     args.output.mkdir(parents=True, exist_ok=False)
     (args.output / "hosts.json").write_text(json.dumps(dict(package_sha256=pin, hosts=results), indent=2) + "\n")

@@ -116,3 +116,93 @@ fn reject_unclean_source_trees() {
         fs::remove_file(path).unwrap();
     }
 }
+
+#[test]
+fn installed_project_keeps_caller_directory_and_checks_both_pins() {
+    use sha2::{Digest, Sha256};
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let caller = root.join("caller 雪");
+    let source = root.join("source");
+    fs::create_dir(&caller).unwrap();
+    fs::create_dir(&source).unwrap();
+    let main = source.join("main.rs");
+    fs::write(
+        &main,
+        r#"fn main() {
+        let path = std::env::args_os().nth(1).unwrap();
+        std::fs::write(path, std::fs::read("input.txt").unwrap()).unwrap();
+        std::process::exit(7);
+    }"#,
+    )
+    .unwrap();
+    let app = root.join(format!("native app{}", std::env::consts::EXE_SUFFIX));
+    assert!(
+        Command::new("rustc")
+            .arg(&main)
+            .arg("-o")
+            .arg(&app)
+            .current_dir(root)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let package = root.join("source.ewz");
+    let tool = env!("CARGO_BIN_EXE_ewiz");
+    assert!(
+        Command::new(tool)
+            .args(["lab", "pack-project"])
+            .arg(source)
+            .arg(&package)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    fs::write(caller.join("input.txt"), "preserve me").unwrap();
+    let digest = |path| hex::encode(Sha256::digest(fs::read(path).unwrap()));
+    let hash = digest(&package);
+    let pin = digest(&app);
+    let output = caller.join("résultat 雪.bin");
+    let recipe = root.join("local.json");
+    let run = |package_hash: &str, data: serde_json::Value| {
+        fs::write(&recipe, data.to_string()).unwrap();
+        Command::new(tool)
+            .current_dir(&caller)
+            .args(["lab", "run-project"])
+            .arg(&package)
+            .arg("--recipe")
+            .arg(&recipe)
+            .args(["--sha256", package_hash, "--", "résultat 雪.bin"])
+            .output()
+            .unwrap()
+    };
+    let valid = serde_json::json!({"build":[], "run":[app], "installed_sha256":pin});
+    let wrong = "0".repeat(64);
+    for (expected, recipe, message) in [
+        (&wrong, valid.clone(), "project digest"),
+        (
+            &hash,
+            serde_json::json!({"build":[], "run":[app], "installed_sha256":wrong}),
+            "reviewed build",
+        ),
+        (
+            &hash,
+            serde_json::json!({"build":[], "run":["./tool"], "installed_sha256":pin}),
+            "absolute executable",
+        ),
+        (
+            &hash,
+            serde_json::json!({"build":[["missing-tool"]], "run":[app], "installed_sha256":pin}),
+            "no build steps",
+        ),
+    ] {
+        let denied = run(expected, recipe);
+        assert!(!denied.status.success() && denied.stdout.is_empty() && !output.exists());
+        assert!(String::from_utf8_lossy(&denied.stderr).contains(message));
+    }
+    let result = run(&hash, valid);
+    assert_eq!(result.status.code(), Some(7));
+    assert!(result.stdout.is_empty() && result.stderr.is_empty());
+    assert_eq!(fs::read(output).unwrap(), b"preserve me");
+}

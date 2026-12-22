@@ -13,6 +13,8 @@ type Files = BTreeMap<String, Vec<u8>>;
 struct Recipe {
     build: Vec<Vec<String>>,
     run: Vec<String>,
+    // Only the operator's separate recipe can select an existing executable.
+    installed_sha256: Option<String>,
 }
 
 fn read_limited(file: impl Read, budget: usize) -> Result<Vec<u8>> {
@@ -158,6 +160,30 @@ pub(super) fn run(
             argv.first().is_some_and(|s| !s.trim().is_empty()),
             "Expected a command in the local recipe"
         );
+    }
+    if let Some(pin) = commands.installed_sha256 {
+        let path = Path::new(&commands.run[0]);
+        ensure!(
+            commands.build.is_empty() && path.is_absolute(),
+            "Installed applications require an absolute executable and no build steps"
+        );
+        let mut hash = Sha256::new();
+        std::io::copy(&mut package::open_regular(path)?, &mut hash)?;
+        ensure!(
+            hex::encode(hash.finalize()) == pin,
+            "Installed executable differs from the reviewed build"
+        );
+        // Assets live beside the installed executable. Keep the caller's working
+        // directory and streams, and leave no extracted sources on interruption.
+        let mut app = Command::new(path);
+        app.args(&commands.run[1..]).args(args);
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            return Err(app.exec()).context("Launch the installed application");
+        }
+        #[cfg(not(unix))]
+        return app.status().context("Launch the installed application");
     }
     let dir = tempfile::Builder::new().prefix("project test ").tempdir()?;
     for (name, data) in files {

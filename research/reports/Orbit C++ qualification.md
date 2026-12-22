@@ -56,6 +56,20 @@ A separate software-rendered trial used the same executable with reversed normal
 
 The external P05 check verified binary input, exact output, EOF, invalid records, error messages, interrupt handling and refusal to write binary data to a terminal on Linux. The in-app P05 row stays pending because a process cannot independently observe its own caller. Keep the two records separate. The [hosted job](https://github.com/BatchRouter/ExeWiz/actions/runs/50908805408) uses the same package digest.
 
+### P05 with an installed executable
+
+A source recipe normally builds and runs inside a temporary project tree. Relative paths refer to that tree and files there disappear on exit. For a previously built application that finds its assets beside its executable, the operator can supply a separate local recipe with an empty `build` array, an absolute executable in `run` and the executable's SHA-256 in `installed_sha256`. Keep the recipe and installation in a trusted directory. Validate the build against the package separately. A digest alone cannot establish that relationship or protect a writable installation from races.
+
+The runner checks the source package and the installed executable before launch. It preserves the caller's working directory and standard streams without extracting another copy of the project. On Unix the app replaces the runner process. On Windows the runner waits for its child and propagates the exit code. This option leaves the default build recipe unchanged.
+
+Run the [terminal driver](../../scripts/orbit_terminal.py) after both desktop builds and the installer trials. Supply the same runner to both drivers.
+
+```sh
+python3 -B scripts/orbit_terminal.py orbit-results --ewiz /absolute/path/to/ewiz
+```
+
+Compare plain and EWZ launches of both binaries. Require a relative Unicode input path, exact output in the caller's directory, a surviving report inside an existing subdirectory, CRLF and LF counters, complete binary records, four malformed records, EOF and exact stdout, stderr and status. A real terminal connected to either binary stream must cause a refusal. Linux sends Ctrl+C through a private foreground pseudo-terminal. Windows creates a private console and checks [its attached processes](https://learn.microsoft.com/en-us/windows/console/getconsoleprocesslist) before generating [Ctrl+C](https://learn.microsoft.com/en-us/windows/console/generateconsolectrlevent). Require the test processes to exit. The controller records P05 separately from the application's pending row.
+
 ### P01 and P02 desktop processes
 
 The separate [desktop counter commands](../../tests/orbit/desktop/README.md#exercise-the-process-interface) run in the native executable. Check both cases through Run all tests, a single-case launch and the full unattended run. P01 must reject an unknown action after a valid increment, return 2, emit no bytes and preserve the private tally. P02 requires four live counters before sending any updates. Read replies in reverse order, compare exact bytes and require all twelve processes to exit normally. The 15-second deadline covers the entire group of twelve. Run the same case with one scheduler worker to confirm that the concurrent processes inside a test still overlap. Keep the two rows open on mobile until the platform has independent evidence.
@@ -246,10 +260,10 @@ To compare a hosted run, use a checkout with the same project sources and packag
 
 ```sh
 gh run download "$RUN_ID" --dir "tests/build/C++/downloads/$RUN_ID"
-python3 -B scripts/compare_orbit_hosts.py --interactions --installs --reproducible --tls --scaling --children "tests/build/C++/downloads/$RUN_ID" "tests/build/C++/comparisons/$RUN_ID"
+python3 -B scripts/compare_orbit_hosts.py --interactions --installs --reproducible --tls --scaling --children --terminal "tests/build/C++/downloads/$RUN_ID" "tests/build/C++/comparisons/$RUN_ID"
 ```
 
-Use `--children` to require P01 and P02 and replay each desktop counter transcript. Omit it for earlier runs.
+Use `--children` to require P01 and P02 and replay each desktop counter transcript. Omit it for earlier runs. Use `--terminal` to replay P05 against the runner identity recorded during installation. Older runs without these transcripts require omitting this flag.
 
 Use `--scaling` to replay the 36 reports per desktop host and verify the saved summaries. Omit it for earlier runs.
 

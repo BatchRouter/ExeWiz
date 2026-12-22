@@ -271,6 +271,7 @@ EXAMPLES["scripts/verify_orbit_library_faults.py"] = ("orbit-library-faults", "D
 EXAMPLES["scripts/verify_orbit_menu.py"] = ("orbit-menu", "Test Linux menu launches and retained settings")
 EXAMPLES["scripts/orbit_msvc.cmake"] = ("orbit-msvc", "Reproducible MSVC comparison settings")
 EXAMPLES["scripts/orbit_repro.py"] = ("orbit-repro", "Compare all native desktop application bytes")
+EXAMPLES["scripts/orbit_terminal.py"] = ("orbit-terminal", "Replay native and EWZ terminal launches")
 EXAMPLES["scripts/orbit_install.py"] = ("orbit-install", "Rehearse signed desktop updates and recovery")
 EXAMPLES["scripts/orbit_extension.py"] = ("orbit-extension", "Verify C and C++ calls across a shared library")
 EXAMPLES["scripts/orbit_database.py"] = ("orbit-database", "Reproduce an interrupted database write")
