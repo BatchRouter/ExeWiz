@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
-from orbit import IDS, check_apk, check_catalog, check_graphics, check_image_formats, check_parallel, check_report, check_trial
+from orbit import IDS, compare_android_libraries, check_apk, check_catalog, check_graphics, check_image_formats, check_parallel, check_report, check_trial
 
 
 class OrbitTests(unittest.TestCase):
@@ -21,6 +21,32 @@ class OrbitTests(unittest.TestCase):
         for token in actual.split(", "):
             with self.subTest(token=token), self.assertRaises(ValueError):
                 check_image_formats([dict(row, observed=actual.replace(token, "?"))])
+
+    def test_compare_raw_android_libraries(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for side in ("direct", "packaged"):
+                (root / side).mkdir()
+
+            def create(side, change=None):
+                with ZipFile(root / side / "OrbitLab-debug.apk", "w") as archive:
+                    archive.writestr("signature", side)
+                    for abi in ("arm64-v8a", "x86_64"):
+                        for name in ("orbit", "orbit_extension"):
+                            path = f"lib/{abi}/lib{name}.so"
+                            archive.writestr(path, b"changed" if change == path else b"same")
+
+            create("direct")
+            create("packaged")
+            compare_android_libraries(root)
+            for abi in ("arm64-v8a", "x86_64"):
+                for name in ("orbit", "orbit_extension"):
+                    path = f"lib/{abi}/lib{name}.so"
+                    create("packaged", path)
+                    with self.assertRaisesRegex(ValueError, "libraries differ"):
+                        compare_android_libraries(root)
+                    evidence = json.loads((root / "native-libraries.json").read_bytes())
+                    self.assertEqual(evidence["different"], [path])
 
     def test_require_both_native_machine_types(self):
         with TemporaryDirectory() as root:

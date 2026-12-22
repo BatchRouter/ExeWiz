@@ -70,6 +70,28 @@ def check_apk(path):
                         f"Expected a 64-bit {abi} shared object in {name}")
 
 
+def android_libraries(path):
+    """Fingerprint actual unmodified ELF bytes, independent of APK signing and ZIP metadata."""
+    expected = {f"lib/{abi}/lib{name}.so" for abi in ("arm64-v8a", "x86_64")
+                for name in ("orbit", "orbit_extension")}
+    with ZipFile(path) as apk:
+        names = [name for name in apk.namelist() if name.endswith(".so")]
+        require(len(names) == len(set(names)) and expected <= set(names), "Missing or duplicate APK libraries")
+        return {name: sha256(apk.read(name)).hexdigest() for name in sorted(names)}
+
+
+def android_library_record(out):
+    normal, rebuilt = [android_libraries(out / name / "OrbitLab-debug.apk") for name in ("direct", "packaged")]
+    changed = sorted(name for name in normal.keys() | rebuilt.keys() if normal.get(name) != rebuilt.get(name))
+    return dict(direct=normal, packaged=rebuilt, different=changed)
+
+
+def compare_android_libraries(out):
+    evidence = android_library_record(out)
+    (out / "native-libraries.json").write_text(json.dumps(evidence, indent=2) + "\n")
+    require(not evidence["different"], f"Android native libraries differ: {evidence['different']}")
+
+
 def check_report(report):
     for key in ("fps", "medianMs", "p95Ms"):
         value = float(report[key])
@@ -401,7 +423,9 @@ def build(root, target, out, device):
         tasks = [":app:assembleDebug"]
         if device:
             tasks.append(":app:assembleDebugAndroidTest")
-        sp.run(["gradle", "--no-daemon", *tasks], cwd=project, check=True)
+        tools = Path(__file__).resolve().parent
+        sp.run(["gradle", "--no-daemon", "--init-script", tools / "orbit_android.gradle",
+                f"-PorbitCmakeProfile={tools / 'orbit_android.cmake'}", *tasks], cwd=project, check=True)
         apk = out / "OrbitLab-debug.apk"
         shutil.copyfile(project / "app/build/outputs/apk/debug/app-debug.apk", apk)
         check_apk(apk)
@@ -494,6 +518,8 @@ def main():
                 require(json.loads((out / variant / "sources.json").read_text()) == before,
                         "Source inventory changed")
             require(fingerprint(SOURCE) == before, "Build modified the original projects")
+            if args.target == "android":
+                compare_android_libraries(out)
             if args.device or args.target == "desktop":
                 a, b = [json.loads((out / v / "report.json").read_text())
                         for v in ("direct", "packaged")]

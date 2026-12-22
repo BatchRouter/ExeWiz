@@ -215,6 +215,12 @@ python3 -B scripts/verify_orbit_library_faults.py tests/orbit orbit-results/dire
 python3 -B scripts/verify_orbit_library_faults.py tests/orbit orbit-results/packaged/app orbit-results/faults-packaged
 ```
 
+## Android native library comparison
+
+The [Android Gradle profile](../../scripts/orbit_android.gradle) applies the same [CMake settings](../../scripts/orbit_android.cmake) to both comparison builds. Clang maps the temporary checkout prefix to a relative path in debug information and file macros. The application keeps its assertions and its own ordinary Gradle project. [Run 50968196737](https://github.com/BatchRouter/ExeWiz/actions/runs/50968196737) exposed different absolute `stb_image.h` paths in both architectures. Identical pixel results could not establish identical native bytes.
+
+Use `--android-libraries` to replay the comparison for runs with `native-libraries.json`. Read the library bytes from each APK. Require both the app and its extension for ARM64 and x86-64, reject duplicate entries, compare every native library and verify the recorded hashes. Keep APK signing and device execution as separate requirements. Android on ARM64 remains open until the native library is loaded and tested on a phone.
+
 ## Reproducing the desktop application files
 
 After both ordinary and EWZ builds finish, run the [file comparison](../../scripts/orbit_repro.py). It first checks the project against the reviewed digest. It hashes each application file, including the native extension and assets. It writes both inventories and any differing names to `reproducibility.json`. A changed byte, extra file or missing payload must fail the comparison. Signing and managed installation produce separate artifacts.

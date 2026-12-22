@@ -11,6 +11,8 @@ on:
       - scripts/compare_orbit_hosts.py
       - scripts/orbit*.py
       - scripts/orbit_msvc.cmake
+      - scripts/orbit_android.cmake
+      - scripts/orbit_android.gradle
       - scripts/orbit_tls_windows.txt
       - scripts/test_orbit*.py
       - scripts/qualify_orbit.py

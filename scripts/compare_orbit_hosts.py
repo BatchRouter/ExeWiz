@@ -10,7 +10,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-from orbit import ROOT, check_apk, check_catalog, check_image_formats, check_parallel, check_rendered_catalog, check_graphics, fingerprint, require
+from orbit import ROOT, android_library_record, check_apk, check_catalog, check_image_formats, check_parallel, check_rendered_catalog, check_graphics, fingerprint, require
 from orbit_database import verify_recovery
 import orbit_android_tls
 import orbit_children
@@ -210,7 +210,7 @@ def inspect_tls(folder, host, application):
     return dict(client=report["client"], server=report["backend"], checks=8, accepted=2, rejected=6)
 
 
-def compare(folder, host, sources, pin, interactions=False, installs=False, reproducible=False, tls=False, scaling=False, children=False, terminal=False, images=False):
+def compare(folder, host, sources, pin, interactions=False, installs=False, reproducible=False, tls=False, scaling=False, children=False, terminal=False, images=False, android_libraries=False):
     verify_archive(folder / "Orbit-cpp.ewz", sources, pin)
     sides = {side: inspect_side(folder / side, host, sources) for side in ("direct", "packaged")}
     normal, rebuilt = [side["cases"] for side in sides.values()]
@@ -248,6 +248,12 @@ def compare(folder, host, sources, pin, interactions=False, installs=False, repr
             result["terminal"] = orbit_terminal.verify(folder / name / "terminal",
                 read(folder / name / "native.json"), pin, runner)
         require(runner == read(folder / "direct-install/results.json")["runner"], "Different terminal runners")
+    if android_libraries and host == "android":
+        evidence = android_library_record(folder)
+        require(not evidence["different"] and evidence == read(folder / "native-libraries.json"),
+                "Android library digests differ or do not match the two APKs")
+        for name, result in sides.items():
+            result["android_libraries"] = evidence[name]
     if reproducible and host != "android":
         count = orbit_repro.verify(folder, pin)
         for result in sides.values():
@@ -300,6 +306,10 @@ def summarize(results, pin):
                 serial = f"{scheduling['serial']['elapsed_us']/1000:.2f}" if "serial" in scheduling else "Not run"
                 lines.append(f"| {host} | {side} | {auto['logical_cpus']} | {auto['workers']} | "
                              f"{auto['peak_tasks']} | {auto['batches']} | {auto['elapsed_us']/1000:.2f} | {serial} |")
+    if "android_libraries" in results.get("android", {}).get("direct", {}):
+        lines += ["", "## Android native libraries", "",
+                  "The ARM64 and x86-64 native libraries matched byte for byte between both debug APKs. "
+                  "Only the emulator architecture ran. APK signatures and ZIP metadata are outside this comparison."]
     if any("image_formats" in sides["direct"] for sides in results.values()):
         lines += ["", "## Image formats", "",
                   "Both builds and both schedules matched six pixel signatures, sRGB intent, "
@@ -348,6 +358,7 @@ def main():
     parser.add_argument("--reproducible", action="store_true", help="Require byte-identical desktop builds")
     parser.add_argument("--tls", action="store_true", help="Require N07 and independent HTTPS results on every host")
     parser.add_argument("--scaling", action="store_true", help="Require repeated desktop CPU measurements")
+    parser.add_argument("--android-libraries", action="store_true", help="Compare native bytes inside both APKs")
     parser.add_argument("--images", action="store_true", help="Verify G09 pixels, metadata and rejection counts")
     parser.add_argument("--terminal", action="store_true", help="Replay native and EWZ terminal transcripts")
     parser.add_argument("--children", action="store_true", help="Require desktop child-process and pipe checks")
@@ -355,7 +366,7 @@ def main():
     sources = fingerprint(ROOT / "tests/orbit")
     pin = pinned()
     results = {host: compare(args.artifacts / ("orbit-" + host), host, sources, pin,
-                             args.interactions, args.installs, args.reproducible, args.tls, args.scaling, args.children, args.terminal, args.images)
+                             args.interactions, args.installs, args.reproducible, args.tls, args.scaling, args.children, args.terminal, args.images, args.android_libraries)
                for host in HOSTS}
     args.output.mkdir(parents=True, exist_ok=False)
     (args.output / "hosts.json").write_text(json.dumps(dict(package_sha256=pin, hosts=results), indent=2) + "\n")
