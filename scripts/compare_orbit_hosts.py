@@ -13,6 +13,7 @@ from pathlib import Path
 from orbit import ROOT, check_apk, check_catalog, check_parallel, check_rendered_catalog, check_graphics, fingerprint, require
 from orbit_database import verify_recovery
 import orbit_android_tls
+import orbit_children
 import orbit_extension
 import orbit_install
 import orbit_repro
@@ -208,11 +209,15 @@ def inspect_tls(folder, host, application):
     return dict(client=report["client"], server=report["backend"], checks=8, accepted=2, rejected=6)
 
 
-def compare(folder, host, sources, pin, interactions=False, installs=False, reproducible=False, tls=False, scaling=False):
+def compare(folder, host, sources, pin, interactions=False, installs=False, reproducible=False, tls=False, scaling=False, children=False):
     verify_archive(folder / "Orbit-cpp.ewz", sources, pin)
     sides = {side: inspect_side(folder / side, host, sources) for side in ("direct", "packaged")}
     normal, rebuilt = [side["cases"] for side in sides.values()]
     require(normal == rebuilt, f"{host} mismatches {[i for i in IDS if normal[i] != rebuilt[i]]}")
+    if children and host != "android":
+        require(normal["P01"] == normal["P02"] == "pass", "Missing native desktop child results")
+        for name, result in sides.items():
+            result["children"] = orbit_children.verify(folder / name / "children.json", result["binary_sha256"])
     if scaling and host != "android":
         binaries = {name: read(folder / name / "native.json") for name in sides}
         cpus = sides["direct"]["schedule"]["auto"]["logical_cpus"]
@@ -283,6 +288,11 @@ def summarize(results, pin):
                 serial = f"{scheduling['serial']['elapsed_us']/1000:.2f}" if "serial" in scheduling else "Not run"
                 lines.append(f"| {host} | {side} | {auto['logical_cpus']} | {auto['workers']} | "
                              f"{auto['peak_tasks']} | {auto['batches']} | {auto['elapsed_us']/1000:.2f} | {serial} |")
+    if any("children" in sides["direct"] for sides in results.values()):
+        lines += ["", "## Desktop process checks", "",
+                  "Both builds on each desktop passed P01 and P02. The independent driver observed four "
+                  "live counters together and verified six rejection cases per build, including incomplete "
+                  "commands and embedded zero bytes. Mobile targets still need their own process evidence."]
     if any("scaling" in sides["direct"] for sides in results.values()):
         lines += ["", "## CPU workload", "",
                   "Median launch-to-exit time across eight runs per mode, after one warm-up. "
@@ -317,11 +327,12 @@ def main():
     parser.add_argument("--reproducible", action="store_true", help="Require byte-identical desktop builds")
     parser.add_argument("--tls", action="store_true", help="Require N07 and independent HTTPS results on every host")
     parser.add_argument("--scaling", action="store_true", help="Require repeated desktop CPU measurements")
+    parser.add_argument("--children", action="store_true", help="Require desktop child-process and pipe checks")
     args = parser.parse_args()
     sources = fingerprint(ROOT / "tests/orbit")
     pin = pinned()
     results = {host: compare(args.artifacts / ("orbit-" + host), host, sources, pin,
-                             args.interactions, args.installs, args.reproducible, args.tls, args.scaling)
+                             args.interactions, args.installs, args.reproducible, args.tls, args.scaling, args.children)
                for host in HOSTS}
     args.output.mkdir(parents=True, exist_ok=False)
     (args.output / "hosts.json").write_text(json.dumps(dict(package_sha256=pin, hosts=results), indent=2) + "\n")

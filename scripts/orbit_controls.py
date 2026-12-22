@@ -126,7 +126,7 @@ def validate_selection(doc, case, code):
     require(row.get("id") == case and all(isinstance(row.get(k), str) and row[k].strip()
                                           for k in ("name", "expected", "observed")), "Missing case evidence")
     status = row.get("status")
-    allowed = {"pass"} if case in MEDIA + ("S05",) else {"pending", "blocked", "pass"}
+    allowed = {"pass"} if case in MEDIA + ("S05", "P01", "P02") else {"pending", "blocked", "pass"}
     require(status in allowed and code == (0 if status == "pass" else 3),
             f"Unexpected {case} status {status!r}, exit {code}")
     return status

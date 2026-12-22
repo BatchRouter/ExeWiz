@@ -12,6 +12,7 @@ from qualify_orbit import IDS, unique
 from orbit_build_checks import inspect_native
 from orbit_database import observe
 import orbit_android_tls
+import orbit_children
 import orbit_extension
 import orbit_transport
 from hashlib import sha256
@@ -341,6 +342,7 @@ def desktop_test(project, out):
         if os.name == "nt" and os.environ.get("ORBIT_TEST_MESA"):
             shutil.copyfile(os.environ["ORBIT_TEST_MESA"], relocated / "opengl32.dll")
         orbit_extension.exercise(project, build, relocated, executable, out / "extension")
+        orbit_children.exercise(relocated / executable, out / "children.json")
         sp.run([relocated / executable, "--check", "--report", out / "report.json"],
                cwd=folder, stdin=sp.DEVNULL, check=True, timeout=120)
         path = out / "catalog.json"
@@ -348,7 +350,8 @@ def desktop_test(project, out):
                         "--report", path, "--evidence", out / "graphics"],
                        cwd=folder, stdin=sp.DEVNULL, timeout=120)
         automatic = check_catalog(path, trial.returncode)
-        require(automatic.get("N07") == "pass", "Missing native desktop TLS checks")
+        for case in ("N07", "P01", "P02"):
+            require(automatic.get(case) == "pass", f"Missing desktop {case} check")
         check_rendered_catalog(path)
         check_parallel(path)
         serial = out / "serial.json"

@@ -1,4 +1,5 @@
 #include "graphics.hpp"
+#include "children.hpp"
 #include "diagnostics.hpp"
 #include "network.hpp"
 #include "logic.hpp"
@@ -112,11 +113,34 @@ int transformStream() {
     return std::cout ? 0 : 2;
 }
 
+bool applyAction(orbit::Tally& tally, std::string_view event) {
+    if (event == "add") tally.change(1);
+    else if (event == "undo") tally.change(-1);
+    else if (event == "reset") tally.change(0);
+    else return false;
+    return true;
+}
+
+// The first line tells a client that this counter is ready. Each complete
+// command gets one response. EOF between commands ends the session.
+int streamCounts(orbit::Tally tally) {
+    char line[8];
+    while (std::cout << tally.count << '\n' << std::flush) {
+        if (!std::cin.getline(line, sizeof(line)))
+            return std::cin.eof() && !std::cin.bad() && !std::cin.gcount() ? 0 : 2;
+        if (std::cin.eof()) return 2;
+        std::string_view event(line, static_cast<std::size_t>(std::cin.gcount() - 1));
+        if (!event.empty() && event.back() == '\r') event.remove_suffix(1);
+        if (!applyAction(tally, event)) return 2;
+    }
+    return 2;
+}
+
 int usage() {
     std::cerr << "Usage: orbit [--watch | --check | --suite full [--case ID] [--seed N]]"
                  " [--jobs 1..8] [--report FILE] [--evidence DIR]\n"
                  "       orbit --transform INPUT OUTPUT | --transform-stdio | --probe-loopback PORT\n"
-                 "       orbit --count INITIAL add|undo|reset [...]\n";
+                 "       orbit --count INITIAL add|undo|reset [...] | --count INITIAL --stream\n";
     return 2;
 }
 
@@ -144,23 +168,24 @@ int main(int argc, char **argv) {
 #endif
     Options options;
     Result result;
-    orbit::Suite suite;
+    orbit::Suite suite(orbit::checkChildren);
     int status = 0;
     try {
         if (argc >= 2 && fs::path(argv[1]) == "--count") {
             unsigned initial = 0;
             if (argc < 4 || !number(argv[2],initial) || initial > 999) return 2;
             orbit::Tally tally{999, static_cast<int>(initial)};
-            for (int i = 3; i < argc; ++i) {
-                const auto event = fs::path(argv[i]).u8string();
-                if (event == "add") tally.change(1);
-                else if (event == "undo") tally.change(-1);
-                else if (event == "reset") tally.change(0);
-                else return 2;
-            }
 #ifdef _WIN32
             if (_setmode(_fileno(stdout),_O_BINARY) == -1) return 2;
 #endif
+            if (argc == 4 && fs::path(argv[3]) == "--stream") {
+#ifdef _WIN32
+                if (_setmode(_fileno(stdin),_O_BINARY) == -1) return 2;
+#endif
+                return streamCounts(tally);
+            }
+            for (int i = 3; i < argc; ++i)
+                if (!applyAction(tally, fs::path(argv[i]).u8string())) return 2;
             std::cout << tally.count << '\n' << std::flush;
             return std::cout ? 0 : 2;
         }

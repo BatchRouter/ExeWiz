@@ -56,6 +56,14 @@ A separate software-rendered trial used the same executable with reversed normal
 
 The external P05 check verified binary input, exact output, EOF, invalid records, error messages, interrupt handling and refusal to write binary data to a terminal on Linux. The in-app P05 row stays pending because a process cannot independently observe its own caller. Keep the two records separate. The [hosted job](https://github.com/BatchRouter/ExeWiz/actions/runs/50908805408) uses the same package digest.
 
+### P01 and P02 desktop processes
+
+The separate [desktop counter commands](../../tests/orbit/desktop/README.md#exercise-the-process-interface) run in the native executable. Check both cases through Run all tests, a single-case launch and the full unattended run. P01 must reject an unknown action after a valid increment, return 2, emit no bytes and preserve the private tally. P02 requires four live counters before sending any updates. Read replies in reverse order, compare exact bytes and require all twelve processes to exit normally. The 15-second deadline covers the entire group of twelve. Run the same case with one scheduler worker to confirm that the concurrent processes inside a test still overlap. Keep the two rows open on mobile until the platform has independent evidence.
+
+The desktop CTest target `orbit_children_test` invokes a faulty counter executable. It emits data on an invalid command, sends a wrong value in a concurrent batch and stalls one reader during cancellation. Require all three faults to be detected. On POSIX, the final nonblocking wait must find no remaining children. Windows uses [an explicit handle list](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute) with [CreateProcessW](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw). Linux uses [posix_spawn](https://man7.org/linux/man-pages/man3/posix_spawn.3.html) with local socket pairs.
+
+Keep `children.json` for each desktop build. The independent Python client holds four counters open, reads the starting counts before any requests, verifies distinct live process IDs, and sends a second set of commands including CRLF. Six invalid requests cover the ordinary command, a bad streamed action after a valid one, missing LF, embedded zero, excessive length and an empty command. Check exit, stdout, stderr, profile bytes and the executable digest. The driver also records an independent set of twelve one-shot counts on Linux.
+
 ### N07 native HTTPS verification
 
 Desktop and Android use [Mbed TLS 3.6.8](https://github.com/Mbed-TLS/mbedtls/releases/tag/mbedtls-3.6.8). Check the upstream maintenance window before release. The C++ worker generates a local trust anchor, an unrelated authority and short-lived in-memory keys. It connects to loopback with verification required. The server certificate has a DNS SAN and an IP SAN. Its common name deliberately matches the wrong DNS name. Each valid session must deliver the expected HTTP bytes. A generic handshake error or timeout fails the test, even when rejection is expected.
@@ -238,8 +246,10 @@ To compare a hosted run, use a checkout with the same project sources and packag
 
 ```sh
 gh run download "$RUN_ID" --dir "tests/build/C++/downloads/$RUN_ID"
-python3 -B scripts/compare_orbit_hosts.py --interactions --installs --reproducible --tls --scaling "tests/build/C++/downloads/$RUN_ID" "tests/build/C++/comparisons/$RUN_ID"
+python3 -B scripts/compare_orbit_hosts.py --interactions --installs --reproducible --tls --scaling --children "tests/build/C++/downloads/$RUN_ID" "tests/build/C++/comparisons/$RUN_ID"
 ```
+
+Use `--children` to require P01 and P02 and replay each desktop counter transcript. Omit it for earlier runs.
 
 Use `--scaling` to replay the 36 reports per desktop host and verify the saved summaries. Omit it for earlier runs.
 

@@ -76,7 +76,7 @@ std::string_view title(std::string_view id) {
     return {};
 }
 
-Suite::Suite() : rows_(initial("")) {}
+Suite::Suite(ChildCheck children) : children_(children), rows_(initial("")) {}
 
 Suite::~Suite() {
     cancel();
@@ -148,7 +148,9 @@ void Suite::dispatch(unsigned workers, bool load) {
             const auto &item = catalog[index - count];
             if ((!selection_.empty() && selection_ != item.id) || std::string_view(item.id) == "P08") continue;
             try {
-                auto result = local(item.id, seed_);
+                const std::string_view id = item.id;
+                auto result = children_ && (id == "P01" || id == "P02")
+                    ? children_(id, seed_, stop_) : local(id, seed_);
                 if (result.id != item.id) throw std::runtime_error("Mismatched check ID");
                 record(std::move(result));
             } catch (...) {

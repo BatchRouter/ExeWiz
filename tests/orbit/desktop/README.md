@@ -91,6 +91,7 @@ CTest runs the two image cases without a display. Configure with `-DORBIT_GRAPHI
 
 ```sh
 ./build/orbit --count 998 add add undo
+printf 'add\nundo\nreset\n' | ./build/orbit --count 41 --stream
 ./build/orbit --transform fixture.bin result.bin
 ./build/orbit --probe-loopback 49152
 ```
@@ -98,6 +99,10 @@ CTest runs the two image cases without a display. Configure with `-DORBIT_GRAPHI
 Use `orbit --transform-stdio < input.bin > output.bin` to filter exactly one 2,000-byte record. Close the input to signal the end of the record. A missing or extra byte, wrong header or interactive terminal returns 2 with a diagnostic on stderr and no binary output. Shell redirection can overwrite an existing destination, so use a new file.
 
 The counter accepts an initial integer from 0 to 999 and one or more actions from `add`, `undo` and `reset`. It prints the final value followed by LF. The transform consumes the 2,000-byte media fixture specified in `core/logic.hpp` and creates a new file. The probe expects a local HTTP/1.0 fixture on the specified loopback port and writes its eight-byte body to standard output. Invalid input returns 2.
+
+With `--stream`, the counter writes its initial value, then one value per complete command. The example prints 41, 42, 41 and 0 on separate lines. Each reply is flushed immediately. Input accepts LF and CRLF. Close stdin between commands to exit normally. An unknown, oversized or unterminated command returns 2 without a reply for that command. Earlier replies remain valid.
+
+**Run all tests** includes two desktop process checks. P01 launches the same executable with an invalid action after a valid one and checks exit 2, empty output and a preserved private save. P02 starts three groups of four counters. Each child must reply before the first command goes out. The parent interleaves updates and reads the responses in reverse order. All 48 replies and all 12 exits must match. Both checks use disposable profiles. Cancellation, unexpected output or a 15-second deadline closes the channels and reaps outstanding children. To run either check without a window, use `--suite full --case P02 --report counts.json` or substitute `P01` and a fresh path.
 
 ## Database recovery
 
