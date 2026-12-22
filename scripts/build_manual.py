@@ -270,6 +270,7 @@ EXAMPLES["scripts/orbit_scaling.py"] = ("orbit-scaling", "Measure C++ CPU worklo
 EXAMPLES["scripts/verify_orbit_topology.py"] = ("orbit-topology", "Compare physical cores and sibling threads")
 EXAMPLES["scripts/verify_orbit_workers.py"] = ("orbit-workers", "Verify C++ worker limits on Linux")
 EXAMPLES["scripts/verify_orbit_presses.py"] = ("orbit-presses", "Check clicks between frames")
+EXAMPLES["scripts/verify_tally_capacity.py"] = ("orbit-capacity", "Recover tally saves on a full Linux volume")
 EXAMPLES["scripts/verify_tally_recovery.py"] = ("orbit-recovery", "Interrupt and recover a tally save")
 EXAMPLES["scripts/verify_orbit_library_faults.py"] = ("orbit-library-faults", "Detect faulty native libraries on Linux")
 EXAMPLES["scripts/verify_orbit_menu.py"] = ("orbit-menu", "Test Linux menu launches and retained settings")

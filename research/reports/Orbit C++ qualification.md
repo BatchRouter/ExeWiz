@@ -198,6 +198,19 @@ Run the [recovery test](../../scripts/verify_tally_recovery.py) with `python3 sc
 
 After restarting, the driver limits just the test process to three bytes per file and requests another change. Require a real SIGXFSZ exit, the expected three-byte prefix of the interrupted backup, and unchanged committed files. Reopen, check the tally and clean staging slot, retry the change and reopen once more. Keep the eight screenshots, checksums and observed signal. The file-size limit does not exercise a filesystem quota, directory synchronization or power loss. A synthetic legacy record still needs comparison with a historical installation.
 
+### Exhausting a private filesystem
+
+Run the [capacity test](../../scripts/verify_tally_capacity.py) against each local build on Linux. It requires the same desktop tools, util-linux and permission to create private user and mount namespaces. Run as an ordinary user. The test mounts a 512 KiB tmpfs with 48 inodes inside a private mount namespace. A second user namespace restores the caller’s numeric user and group IDs before Xvfb and the app start. The test checks the mount type, limits and effective capabilities before filling the volume. A host that disallows these namespaces still needs a capacity test on another machine.
+
+```sh
+python3 -B scripts/verify_tally_capacity.py /absolute/path/to/orbit new-capacity-results
+python3 -B scripts/verify_tally_capacity.py /absolute/path/to/orbit new-capacity-results --verify
+```
+
+Force three real failures. First, leave no free pages for the backup. Next, leave exactly one page so a new backup succeeds and the main save cannot flush. Finally, exhaust inodes while data space remains. In each trial require the kernel to return `ENOSPC`, the window to show the unsaved value 2 and the last committed tally to remain 1. Release space and restart. Verify the app loads 1, saves 2 on retry and reopens at 2. Compare the screenshots with the reference glyphs and check the raw save and backup records, including checksums. Replay reads the evidence and hashes the executable without launching it.
+
+A full tmpfs tests allocation failure. Per-user quota errors, persistent directory synchronization and power loss need separate evidence.
+
 ## B09 and B10 native library evidence
 
 Run the [extension checks](../../scripts/orbit_extension.py) through the ordinary and packaged comparison driver. Use the same source tree for both. The C library and its callers compile in separate translation units. The C control calls C first, then C++ calls C and C calls C++. Require a 24-byte record with offsets 0, 8 and 16, an exact four-float return and all 20 mixed arguments in their original positions. The two sums alone cannot detect an argument permutation. Verify that swapping two integer arguments is detected.
