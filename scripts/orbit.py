@@ -173,7 +173,7 @@ def check_image_formats(rows):
     return expected
 
 
-def check_rendered_catalog(path, *, windows=None, images=False):
+def check_rendered_catalog(path, *, windows=None, images=False, android=False):
     doc = json.loads(path.read_bytes(), object_pairs_hook=unique)
     if images:
         check_image_formats(doc["cases"])
@@ -183,6 +183,8 @@ def check_rendered_catalog(path, *, windows=None, images=False):
     require(states.get("S10") == "pass", "Missing SQLite and archive results")
     if windows is None:
         windows = platform.system() == "Windows"
+    if not android:
+        orbit_children.check_filesystem(doc["cases"])
     orbit_transport.check_http(doc["cases"])
     orbit_transport.check_streaming(doc["cases"], windows)
     orbit_extension.check_exports(doc, windows)
@@ -330,7 +332,7 @@ def android_test(apk, device, out):
             states = check_catalog(path)
             require(states.get("N07") == "pass", "Missing native Android TLS checks")
             check_parallel(path, serial=serial)
-            graphics = check_rendered_catalog(path, windows=False, images=True)
+            graphics = check_rendered_catalog(path, windows=False, images=True, android=True)
             require(all(int(report[key]) == graphics[key] for key in ("passed", "failed", "untested", "frames"))
                     and all(abs(float(report[key]) - graphics[key]) <= .0051
                             for key in ("elapsed", "fps", "medianMs", "p95Ms"))

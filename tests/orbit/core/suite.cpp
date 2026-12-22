@@ -150,7 +150,7 @@ void Suite::dispatch(unsigned workers, bool load) {
             if ((!selection_.empty() && selection_ != item.id) || std::string_view(item.id) == "P08") continue;
             try {
                 const std::string_view id = item.id;
-                auto result = children_ && (id == "P01" || id == "P02")
+                auto result = children_ && (id == "P01" || id == "P02" || id == "S06")
                     ? children_(id, seed_, stop_) : local(id, seed_);
                 if (result.id != item.id) throw std::runtime_error("Mismatched check ID");
                 record(std::move(result));

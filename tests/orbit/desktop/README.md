@@ -112,6 +112,12 @@ With `--stream`, the counter writes its initial value, then one value per comple
 
 **Run all tests** includes two desktop process checks. P01 launches the same executable with an invalid action after a valid one and checks exit 2, empty output and a preserved private save. P02 starts three groups of four counters. Each child must reply before the first command goes out. The parent interleaves updates and reads the responses in reverse order. All 48 replies and all 12 exits must match. Both checks use disposable profiles. Cancellation, unexpected output or a 15-second deadline closes the channels and reaps outstanding children. To run either check without a window, use `--suite full --case P02 --report counts.json` or substitute `P01` and a fresh path.
 
+## Filesystem behavior
+
+Run `./build/orbit --suite full --case S06 --report files.json` to test a private directory on the temporary filesystem. Orbit checks six reserved names through safe slot names, compares upper and lower case and tries two Unicode spellings of the same name. Both distinct files and a collision are valid when the directory entries, file identities and bytes agree. The test also checks metadata after a rename, paths longer than 260 characters, hard links, refused symlink writes and replacement while a reader holds the original file open.
+
+Two child processes try the same file in sequence. The first must encounter a lock and the second must acquire it after release. To probe a regular file yourself, use `./build/orbit --try-lock FILE`. It opens the file read-only, tries an exclusive lock without waiting and closes the file. Exit 0 means success, 3 means contention and 1 means a file or locking error. Windows locks the first byte. POSIX desktops use a whole-file advisory lock. S06 remains blocked when link support or a process launcher is missing.
+
 ## Database recovery
 
 Run `./build/orbit --suite full --case S10 --report storage.json` for the database and archive trial. It uses two private connections and leaves the interactive tally alone. A second writer must get `SQLITE_BUSY`. A reader must see the old record until commit. The trial rolls back schema and content together, retries from the other connection, closes both and checks the stored bytes after reopening.

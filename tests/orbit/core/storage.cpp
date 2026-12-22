@@ -260,17 +260,16 @@ bool rejected(Action action) {
     return false;
 }
 
-// Link an existing file into the second name exclusively. Both a collision
-// and distinct names are valid if enumeration, identity and content agree.
+// Collision policy belongs to the mounted filesystem. Never truncate the
+// first spelling or assume that a filesystem supports hard links.
 std::string probeNames(const fs::path &root, const fs::path &a, const fs::path &b) {
     Scratch pair(root);
     const auto first = pair.dir / a;
     const auto second = pair.dir / b;
-    const auto source = root / "source";
     writeBytes(first, {1});
     std::error_code ec;
-    fs::create_hard_link(source, second, ec);
-    if (ec && ec != std::errc::file_exists) return "unavailable";
+    fs::copy_file(root / "source", second, fs::copy_options::none, ec);
+    require(!ec || ec == std::errc::file_exists, "Exclusive filename copy failed");
     const auto count = std::distance(fs::directory_iterator(pair.dir), fs::directory_iterator{});
     require(readBytes(first) == Bytes{1} && fs::equivalent(first, second) == bool(ec) &&
             count == (ec ? 1 : 2) && readBytes(second) == Bytes{std::uint8_t(ec ? 1 : 2)},
@@ -278,20 +277,58 @@ std::string probeNames(const fs::path &root, const fs::path &a, const fs::path &
     return ec ? "collision" : "distinct";
 }
 
-std::string filesystemTrial(const Scratch &test, const Bytes &bytes) {
+void hiddenFile(const fs::path &dir) {
+    const auto hidden = dir / ".hidden", moved = dir / ".moved";
+    writeBytes(hidden, {9});
+#ifdef _WIN32
+    require(SetFileAttributesW(hidden.c_str(), FILE_ATTRIBUTE_HIDDEN), "Cannot hide file");
+#else
+    require(::chmod(hidden.c_str(), 0600) == 0, "Cannot set private permissions");
+#endif
+    const auto stamp = fs::last_write_time(hidden);
+    fs::rename(hidden, moved);
+    require(!fs::exists(hidden) && fs::last_write_time(moved) == stamp && readBytes(moved) == Bytes{9},
+            "Hidden file metadata changed on rename");
+#ifdef _WIN32
+    const auto attrs = GetFileAttributesW(moved.c_str());
+    require(attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_HIDDEN), "Lost hidden attribute");
+    require(SetFileAttributesW(moved.c_str(), FILE_ATTRIBUTE_NORMAL), "Cannot unhide file");
+    const auto visible = GetFileAttributesW(moved.c_str());
+    require(visible != INVALID_FILE_ATTRIBUTES && !(visible & FILE_ATTRIBUTE_HIDDEN), "File still hidden");
+#else
+    struct stat info{};
+    require(moved.filename().native().front() == '.' && !::stat(moved.c_str(), &info) &&
+            (info.st_mode & 0777) == 0600, "Dotfile permissions changed");
+#endif
+}
+
+void longFile(const fs::path &dir) {
+    Scratch tree(dir);
+#ifdef _WIN32
+    // Keep cleanup in the same extended-length namespace as creation.
+    const auto path = fs::absolute(tree.dir).lexically_normal().native();
+    if (path.compare(0, 4, L"\\\\?\\") != 0)
+        tree.dir = path.compare(0, 2, L"\\\\") == 0 ? L"\\\\?\\UNC\\" + path.substr(2) : L"\\\\?\\" + path;
+#endif
+    const auto deep = tree.dir / std::string(120, 'a') / std::string(120, 'b') / "end";
+    require(deep.native().size() > 260 && fs::create_directories(deep.parent_path()), "Long path creation failed");
+    writeBytes(deep, {3});
+    require(readBytes(deep) == Bytes{3} && fs::remove_all(tree.dir) == 4, "Long path round trip failed");
+}
+
+void filesystemTrial(Check &c, const Scratch &test, const Bytes &bytes, const LockTrial &locks) {
     const auto slot = test.slot("con");
-    writeBytes(slot, bytes);
-    require(fs::file_size(slot) == bytes.size() && test.slot("nul").filename() == "slot-nul.sav",
-            "Reserved slot mapping or file size failed");
+    for (auto name : {"con", "nul", "prn", "aux", "com1", "lpt1"}) {
+        const auto mapped = test.slot(name);
+        require(mapped.filename() == "slot-" + std::string(name) + ".sav", "Unsafe reserved name");
+        writeBytes(mapped, bytes);
+        require(fs::file_size(mapped) == bytes.size() && readBytes(mapped) == bytes, "Reserved slot mismatch");
+    }
     writeBytes(test.dir / "source", {2});
     const auto cases = probeNames(test.dir, "A", "a");
     const auto forms = probeNames(test.dir, fs::u8path(u8"\u00e9"), fs::u8path(u8"e\u0301"));
-    const auto hidden = test.dir / ".hidden";
-    writeBytes(hidden, {9});
-    const auto stamp = fs::last_write_time(hidden);
-    fs::rename(hidden, test.dir / ".moved");
-    require(fs::last_write_time(test.dir / ".moved") == stamp && readBytes(test.dir / ".moved") == Bytes{9},
-            "Dotfile metadata changed on rename");
+    hiddenFile(test.dir);
+    longFile(test.dir);
 
     std::error_code ec;
     const auto hard = test.dir / "linked";
@@ -308,14 +345,6 @@ std::string filesystemTrial(const Scratch &test, const Bytes &bytes) {
         require(refused && transformFile(slot, alias) == 2 && readBytes(slot) == bytes,
                 "Linked save escaped its slot");
     }
-    const auto deep = test.dir / std::string(120, 'a') / std::string(120, 'b') / "end";
-    fs::create_directories(deep.parent_path(), ec);
-    const bool longPath = !ec;
-    if (longPath) {
-        writeBytes(deep, {3});
-        require(readBytes(deep) == Bytes{3}, "Long path did not round-trip");
-    }
-
     std::ifstream handle(slot, std::ios::binary);
     require(bool(handle), "Could not hold file open");
     const auto next = test.dir / "next";
@@ -334,10 +363,15 @@ std::string filesystemTrial(const Scratch &test, const Bytes &bytes) {
     }
     require(readBytes(slot) == Bytes{3} && (!hardLinks || readBytes(hard) == bytes),
             "Replacement lost old identity or new data");
-    return "Case " + cases + ", Unicode " + forms + ", dotfile time preserved, open replacement " +
-           (ec ? "retried" : "accepted") + ", hard link " + (hardLinks ? "verified" : "unavailable") +
-           ", symlink " + (symlinks ? "refused" : "unavailable") + ", long path " +
-           (longPath ? "verified" : "unavailable") + ". Needs second-process locks and native hidden flags.";
+    if (locks) {
+        locks(slot);
+        require(readBytes(slot) == Bytes{3}, "Lock probe modified the file");
+    }
+    c.observed = "Case " + cases + ", Unicode " + forms + ", 6 reserved slots, hidden metadata, long path, " +
+        "open replacement " + (ec ? "retried" : "accepted") + ", hard link " + (hardLinks ? "verified" : "unavailable") +
+        ", symlink " + (symlinks ? "refused" : "unavailable") + ", child lock " +
+        (locks ? "denied then acquired" : "unavailable");
+    if (hardLinks && symlinks && locks) c.status = "pass";
 }
 
 std::string durabilityTrial(const fs::path &dir) {
@@ -520,7 +554,7 @@ std::string archiveTrial(const fs::path &dir, const Bytes &bytes) {
 }
 }
 
-Check checkStorage(std::string_view id, std::uint32_t seed) {
+Check checkStorage(std::string_view id, std::uint32_t seed, const LockTrial &locks) {
     Check c{std::string(id), "pending", "Preserve exact data", "Needs a separate filesystem fixture"};
     if (id < "S01" || id > "S10") return c;
     try {
@@ -575,7 +609,7 @@ Check checkStorage(std::string_view id, std::uint32_t seed) {
             c.status = "blocked";
             if (id == "S06") {
                 c.expected = "Verify naming, links, metadata and open-file behavior";
-                c.observed = filesystemTrial(test, bytes);
+                filesystemTrial(c, test, bytes, locks);
             } else if (id == "S07") {
                 c.expected = "Preserve the last committed save through failures and restarts";
                 c.observed = durabilityTrial(test.dir);

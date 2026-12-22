@@ -15,6 +15,8 @@
 #include <fcntl.h>
 #include <spawn.h>
 #include <sys/socket.h>
+#include <sys/file.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #ifdef __APPLE__
@@ -65,7 +67,7 @@ struct Child {
         }
     }
 
-    void start(const fs::path& home, unsigned initial, bool stream) {
+    void start(const fs::path& home, unsigned initial, bool stream, const fs::path& lock = {}) {
         Handle reader, writer;
         SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
         require(CreatePipe(&reader.value, &input.value, &security, 4096) &&
@@ -79,6 +81,7 @@ struct Child {
         exe.resize(n);
         auto command = L"\"" + exe + L"\" --count " + std::to_wstring(initial) +
                        (stream ? L" --stream" : L" add unknown");
+        if (!lock.empty()) command = L"\"" + exe + L"\" --try-lock \"" + lock.wstring() + L"\"";
         std::wstring environment = L"LOCALAPPDATA=" + home.wstring() + L'\0';
         if (const auto* system = _wgetenv(L"SystemRoot"))
             environment += std::wstring(L"SystemRoot=") + system + L'\0';
@@ -95,7 +98,7 @@ struct Child {
         info.lpAttributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(storage.data());
         require(InitializeProcThreadAttributeList(info.lpAttributeList, 1, 0, &bytes),
                 "Cannot initialize handle list");
-        // P01 and P02 may launch simultaneously. Only these two handles can
+        // Several checks may launch simultaneously. Only these two handles can
         // cross the process boundary, so each client receives its own EOF.
         HANDLE handles[] = {reader.value, writer.value};
         PROCESS_INFORMATION launched{};
@@ -161,7 +164,7 @@ struct Child {
         }
     }
 
-    void start(const fs::path& home, unsigned initial, bool stream) {
+    void start(const fs::path& home, unsigned initial, bool stream, const fs::path& lock = {}) {
 #ifdef __APPLE__
         std::uint32_t length = 0;
         _NSGetExecutablePath(nullptr, &length);
@@ -173,8 +176,10 @@ struct Child {
 #endif
         std::array<std::string, 5> args{exe, "--count", std::to_string(initial),
                                        stream ? "--stream" : "add", "unknown"};
+        if (!lock.empty()) args = {exe, "--try-lock", lock.string()};
         char* argv[] = {args[0].data(), args[1].data(), args[2].data(), args[3].data(),
                         stream ? nullptr : args[4].data(), nullptr};
+        if (!lock.empty()) argv[3] = nullptr;
         auto user = "HOME=" + home.string(), data = "XDG_DATA_HOME=" + home.string();
         char* env[] = {user.data(), data.data(), nullptr};
         int pair[2];
@@ -256,6 +261,58 @@ struct Child {
 };
 #endif
 
+// Opening an existing file must succeed on both attempts. Only a native
+// lock conflict counts as contention. Closing the handle releases the lock.
+struct FileLock {
+#ifdef _WIN32
+    Handle file;
+    bool acquire(const fs::path &path) {
+        file.value = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+            nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        if (file.value == INVALID_HANDLE_VALUE) {
+            file.value = nullptr;
+            throw std::runtime_error("Cannot open lock target");
+        }
+        BY_HANDLE_FILE_INFORMATION info{};
+        require(GetFileType(file.value) == FILE_TYPE_DISK && GetFileInformationByHandle(file.value, &info) &&
+                !(info.dwFileAttributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY)),
+                "Invalid lock target");
+        OVERLAPPED range{};
+        if (LockFileEx(file.value, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &range))
+            return true;
+        require(GetLastError() == ERROR_LOCK_VIOLATION, "Cannot lock first byte");
+        return false;
+    }
+#else
+    Descriptor file{-1};
+    bool acquire(const fs::path &path) {
+        file.value = open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+        struct stat info{};
+        require(file.value >= 0 && !fstat(file.value, &info) && S_ISREG(info.st_mode), "Invalid lock target");
+        if (flock(file.value, LOCK_EX | LOCK_NB) == 0) return true;
+        require(errno == EWOULDBLOCK, "Cannot lock file");
+        return false;
+    }
+#endif
+};
+
+constexpr int busy = 3;
+
+void verifyLock(const fs::path &path, const Deadline &deadline) {
+    auto probe = [&](int expected) {
+        deadline.check();
+        Child child;
+        child.start(path.parent_path(), 0, false, fs::absolute(path));
+        child.finish(deadline, expected);
+    };
+    {
+        FileLock owner;
+        require(owner.acquire(path), "Initial file lock refused");
+        probe(busy);
+    }
+    probe(0);
+}
+
 void expectCount(Child& child, const Deadline& deadline, unsigned expected, unsigned index) {
     for (char c : std::to_string(expected) + "\n") {
         int byte = child.next(deadline);
@@ -293,7 +350,13 @@ void counters(const fs::path& home, const Deadline& deadline, std::uint32_t seed
 }
 }
 
+int tryFileLock(const fs::path &path) {
+    return FileLock{}.acquire(path) ? 0 : busy;
+}
+
 Check checkChildren(std::string_view id, std::uint32_t seed, const std::atomic<bool>& stop) {
+    if (id == "S06")
+        return checkStorage(id, seed, [&](const fs::path &path) { verifyLock(path, Deadline{stop}); });
     const bool invalid = id == "P01";
     Check result{std::string(id), "fail", invalid ? "Exit 2, empty output and unchanged saved tally"
         : "12 independent counts, four live at once, 48 exact lines and clean exits", ""};

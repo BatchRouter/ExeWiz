@@ -88,8 +88,8 @@ def inspect_side(folder, host, sources):
     statuses = check_catalog(path)
     require(check_catalog(baseline) == statuses, "Serial and parallel results differ")
     schedule = dict(auto=check_parallel(path), serial=check_parallel(baseline, serial=True))
-    graphics = check_rendered_catalog(path, windows=host.startswith("windows"))
-    check_rendered_catalog(baseline, windows=host.startswith("windows"))
+    graphics = check_rendered_catalog(path, windows=host.startswith("windows"), android=host == "android")
+    check_rendered_catalog(baseline, windows=host.startswith("windows"), android=host == "android")
     if host == "android":
         require(all(report.get(k) == v for k, v in graphics.items()), "Android trial and export differ")
     return dict(binary_sha256=digest(file), environment=environment, frames=int(report["frames"]),

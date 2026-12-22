@@ -1,6 +1,7 @@
 #pragma once
 #include "check.hpp"
 #include <filesystem>
+#include <functional>
 
 namespace orbit {
 int transformFile(const std::filesystem::path &input, const std::filesystem::path &output);
@@ -18,5 +19,7 @@ void saveTally(const std::filesystem::path &directory, int count);
 int loadTally(const std::filesystem::path &directory);
 int restoreTally(const std::filesystem::path &directory);
 
-Check checkStorage(std::string_view id, std::uint32_t seed);
+// Platforms without a process launcher still run the filesystem probes.
+using LockTrial = std::function<void(const std::filesystem::path &)>;
+Check checkStorage(std::string_view id, std::uint32_t seed, const LockTrial &locks = {});
 }

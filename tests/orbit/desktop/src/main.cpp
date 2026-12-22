@@ -139,7 +139,7 @@ int streamCounts(orbit::Tally tally) {
 int usage() {
     std::cerr << "Usage: orbit [--watch | --check | --suite full [--case ID] [--seed N]]"
                  " [--jobs 1..8] [--report FILE] [--evidence DIR]\n"
-                 "       orbit --transform INPUT OUTPUT | --transform-stdio | --probe-loopback PORT\n"
+                 "       orbit --try-lock FILE | --transform INPUT OUTPUT | --transform-stdio | --probe-loopback PORT\n"
                  "       orbit --count INITIAL add|undo|reset [...] | --count INITIAL --stream\n";
     return 2;
 }
@@ -171,6 +171,7 @@ int main(int argc, char **argv) {
     orbit::Suite suite(orbit::checkChildren);
     int status = 0;
     try {
+        if (argc == 3 && fs::path(argv[1]) == "--try-lock") return orbit::tryFileLock(argv[2]);
         if (argc >= 2 && fs::path(argv[1]) == "--count") {
             unsigned initial = 0;
             if (argc < 4 || !number(argv[2],initial) || initial > 999) return 2;

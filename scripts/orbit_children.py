@@ -1,8 +1,9 @@
-"""Drive the ordinary desktop counter through pipes and audit the recorded exchanges."""
+"""Check desktop file locking and drive the ordinary counter through pipes."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 import json
 import os
+import re
 from pathlib import Path
 import subprocess as sp
 import sys
@@ -33,6 +34,34 @@ def exchange(argv, data, stdout, stderr, code):
     return dict(argv=argv, input_hex=data.hex(), stdout_hex=stdout.hex(), stderr_hex=stderr.hex(), exit=code)
 
 
+def check_filesystem(rows):
+    results = [row for row in rows if row["id"] == "S06"]
+    require(len(results) == 1 and results[0]["status"] == "pass" and re.fullmatch(
+        r"Case (collision|distinct), Unicode (collision|distinct), 6 reserved slots, hidden metadata, "
+        r"long path, open replacement (accepted|retried), hard link verified, symlink refused, "
+        r"child lock denied then acquired", results[0]["observed"]), "Incomplete desktop filesystem trial")
+
+
+def probe_lock(binary, save):
+    def attempt(target):
+        result = sp.run([binary, "--try-lock", target], stdin=sp.DEVNULL, capture_output=True, timeout=10)
+        require(not result.stdout and (target != save or not result.stderr), "Unexpected lock output")
+        return result.returncode
+
+    # Use the host runtime to hold the same range as Orbit. A probe that
+    # mistakes a missing path for contention must also fail verification.
+    missing = save.with_name("absent.sav")
+    with save.open("r+b") as owner:
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(owner.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        held = attempt(save)
+    return dict(held=held, released=attempt(save), missing=attempt(missing))
+
+
 def verify(path, binary_sha256):
     from orbit_interaction import record
     report = json.loads(path.read_bytes(), object_pairs_hook=unique)
@@ -41,6 +70,8 @@ def verify(path, binary_sha256):
     require(report["invalid"] == [exchange(args, data, out, b"", 2) for args, data, out in INVALID],
             "Unexpected response to invalid action")
     require(len(report["sessions"]) == len(COUNTERS), "Missing concurrent sessions")
+    require(report.get("lock") == dict(held=3, released=0, missing=1)
+            and all(type(value) is int for value in report["lock"].values()), "Incorrect file lock outcomes")
     pids = set()
     for row, (initial, data, out) in zip(report["sessions"], COUNTERS):
         pid = row["pid"]
@@ -49,7 +80,7 @@ def verify(path, binary_sha256):
         require(type(row["exit"]) is int and row == dict(pid=pid, ready=f"{initial}\n",
                 **exchange(["--count", str(initial), "--stream"], data, out, b"", 0)),
                 "Incorrect counter stream, early exit or mixed replies")
-    return dict(invalid=len(INVALID), simultaneous=len(pids))
+    return dict(invalid=len(INVALID), simultaneous=len(pids), lock=report["lock"])
 
 
 def stop(child):
@@ -69,6 +100,7 @@ def exercise(binary, path):
         save.write_bytes(record(37))
         env = dict(os.environ, HOME=temp, XDG_DATA_HOME=temp, USERPROFILE=temp, LOCALAPPDATA=temp)
         report = dict(binary_sha256=digest(binary), before=save.read_bytes().hex(), invalid=[], sessions=[])
+        report["lock"] = probe_lock(binary, save)
         for args, data, _ in INVALID:
             child = sp.run([binary, *args], input=data, capture_output=True, timeout=10, cwd=home, env=env)
             report["invalid"].append(exchange(args, data, child.stdout, child.stderr, child.returncode))
