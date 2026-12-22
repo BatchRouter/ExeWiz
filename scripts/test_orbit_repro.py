@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
+from orbit import stage_project
 from orbit_build_checks import digest, write_json
 from orbit_repro import compare, verify
 
@@ -70,3 +71,15 @@ class ReproTests(unittest.TestCase):
     def test_wrong_package(self):
         with self.assertRaisesRegex(ValueError, "reviewed digest"):
             verify(self.root, "0" * 64)
+
+    def test_staging_rejects_stale_objects_and_uses_extracted_source(self):
+        stage = self.root / "private build"
+        stage.mkdir()
+        (stage / "old.obj").write_bytes(b"old")
+        with self.assertRaises(FileExistsError):
+            stage_project(self.app, stage)
+        self.assertEqual((stage / "old.obj").read_bytes(), b"old")
+        fresh = self.root / "fresh"
+        stage_project(self.app, fresh)
+        self.assertEqual((fresh / "orbit.exe").read_bytes(), (self.app / "orbit.exe").read_bytes())
+        self.assertFalse((fresh / "old.obj").exists())

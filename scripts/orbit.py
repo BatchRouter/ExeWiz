@@ -45,6 +45,13 @@ def fingerprint(root):
             for p in sorted(root.rglob("*")) if p.is_file()}
 
 
+def stage_project(source, destination):
+    """Populate an absent directory, never merging with an earlier build."""
+    shutil.copytree(source, destination, symlinks=True)
+    require(not any(p.is_symlink() for p in destination.rglob("*")), "Unexpected source link")
+    require(fingerprint(destination) == fingerprint(source), "Staged sources changed")
+
+
 def check_apk(path):
     """Check actual ELF machine headers in both slices, independently of their names."""
     with ZipFile(path) as apk:
@@ -294,8 +301,8 @@ def desktop_test(project, out):
     if os.name == "nt":
         profile = Path(__file__).with_name("orbit_msvc.cmake").resolve()
         configure.append(f"-DCMAKE_PROJECT_OrbitLab_INCLUDE:FILEPATH={profile.as_posix()}")
-    sp.run(configure, check=True)
-    sp.run(["cmake", "--build", build, "--config", "Release", "--parallel", "3"], check=True)
+    sp.run(configure, cwd=project, check=True)
+    sp.run(["cmake", "--build", build, "--config", "Release", "--parallel", "3"], cwd=project, check=True)
     if (build / "orbit-toolchain.txt").is_file():
         shutil.copyfile(build / "orbit-toolchain.txt", out / "toolchain.txt")
         for stem in ("orbit", "orbit_extension"):
@@ -403,12 +410,17 @@ def main():
     parser.add_argument("--package", type=Path, help="Build a reviewed package instead of comparing")
     parser.add_argument("--sha256", help="Expected digest from a trusted source")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--stage-at", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     out = args.out.resolve()
     if args.device and args.target == "desktop":
         parser.error("--device is for Android and iOS only")
     if args.worker:
-        build(Path.cwd(), args.target, out, args.device)
+        root = Path.cwd()
+        if args.stage_at:
+            stage_project(root, args.stage_at)
+            root = args.stage_at
+        build(root, args.target, out, args.device)
         return
     if bool(args.package) != bool(args.sha256):
         parser.error("--package and --sha256 must be used together")
@@ -421,14 +433,18 @@ def main():
             # A normal build in an unrelated directory must succeed before packing.
             before = fingerprint(SOURCE)
             clean = Path(tmp) / "normal source"
-            shutil.copytree(SOURCE, clean, symlinks=True)
-            require(not any(p.is_symlink() for p in clean.rglob("*")), "Unexpected source link")
+            stage_project(SOURCE, clean)
             build(clean, args.target, out / "direct", args.device)
             package = out / "Orbit-cpp.ewz"
             sp.run([args.ewiz, "lab", "pack-project", SOURCE, package], check=True)
             digest = sha256(package.read_bytes()).hexdigest()
         worker = [sys.executable, str(Path(__file__).resolve()), args.target,
                   str(out / "packaged"), "--worker"]
+        if not args.package and args.target == "desktop" and os.name == "nt":
+            # MSVC uses absolute paths in unnamed namespace identities. Reuse
+            # only the spelling of this private path, never its contents.
+            shutil.rmtree(clean)
+            worker.extend(["--stage-at", str(clean)])
         if args.device:
             worker.extend(["--device", args.device])
         recipe = Path(tmp) / "build.json"
