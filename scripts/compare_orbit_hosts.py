@@ -16,6 +16,7 @@ import orbit_android_tls
 import orbit_extension
 import orbit_install
 import orbit_repro
+import orbit_scaling
 from orbit_build_checks import digest, native_target, verify_archive
 from orbit_interaction import has_focus, record, value_image
 from qualify_orbit import IDS, pinned, unique
@@ -207,11 +208,19 @@ def inspect_tls(folder, host, application):
     return dict(client=report["client"], server=report["backend"], checks=8, accepted=2, rejected=6)
 
 
-def compare(folder, host, sources, pin, interactions=False, installs=False, reproducible=False, tls=False):
+def compare(folder, host, sources, pin, interactions=False, installs=False, reproducible=False, tls=False, scaling=False):
     verify_archive(folder / "Orbit-cpp.ewz", sources, pin)
     sides = {side: inspect_side(folder / side, host, sources) for side in ("direct", "packaged")}
     normal, rebuilt = [side["cases"] for side in sides.values()]
     require(normal == rebuilt, f"{host} mismatches {[i for i in IDS if normal[i] != rebuilt[i]]}")
+    if scaling and host != "android":
+        binaries = {name: read(folder / name / "native.json") for name in sides}
+        cpus = sides["direct"]["schedule"]["auto"]["logical_cpus"]
+        require(sides["packaged"]["schedule"]["auto"]["logical_cpus"] == cpus, "Different CPU limits")
+        summary = orbit_scaling.verify(folder / "scaling", binaries, cpus)
+        require(summary == read(folder / "scaling/summary.json"), "CPU measurements and summary differ")
+        for name, result in sides.items():
+            result["scaling"] = summary[name]
     if tls:
         require(normal["N07"] == "pass", f"{host} native HTTPS check did not pass")
         for name, result in sides.items():
@@ -274,6 +283,19 @@ def summarize(results, pin):
                 serial = f"{scheduling['serial']['elapsed_us']/1000:.2f}" if "serial" in scheduling else "Not run"
                 lines.append(f"| {host} | {side} | {auto['logical_cpus']} | {auto['workers']} | "
                              f"{auto['peak_tasks']} | {auto['batches']} | {auto['elapsed_us']/1000:.2f} | {serial} |")
+    if any("scaling" in sides["direct"] for sides in results.values()):
+        lines += ["", "## CPU workload", "",
+                  "Median launch-to-exit time across eight runs per mode, after one warm-up. "
+                  "CPU/wall divides total process CPU time by total elapsed time. "
+                  "Timer resolution and host load affect short runs.", "",
+                  "| Host | Build | Workers | Serial ms | Auto ms | Serial CPU/wall | Auto CPU/wall |",
+                  "| --- | --- | ---: | ---: | ---: | ---: | ---: |"]
+        for host, sides in results.items():
+            for side, result in sides.items():
+                if scaling := result.get("scaling"):
+                    serial, auto = scaling["serial"], scaling["auto"]
+                    lines.append(f"| {host} | {side} | {auto['workers']} | {serial['median_ms']} | "
+                                 f"{auto['median_ms']} | {serial['cpu_per_wall']} | {auto['cpu_per_wall']} |")
     lines += ["", "## External input checks", "",
               "Each entry covers both builds. Physical device input still requires review.", ""]
     for host, sides in results.items():
@@ -294,11 +316,12 @@ def main():
     parser.add_argument("--installs", action="store_true", help="Require desktop installation and rollback evidence")
     parser.add_argument("--reproducible", action="store_true", help="Require byte-identical desktop builds")
     parser.add_argument("--tls", action="store_true", help="Require N07 and independent HTTPS results on every host")
+    parser.add_argument("--scaling", action="store_true", help="Require repeated desktop CPU measurements")
     args = parser.parse_args()
     sources = fingerprint(ROOT / "tests/orbit")
     pin = pinned()
     results = {host: compare(args.artifacts / ("orbit-" + host), host, sources, pin,
-                             args.interactions, args.installs, args.reproducible, args.tls)
+                             args.interactions, args.installs, args.reproducible, args.tls, args.scaling)
                for host in HOSTS}
     args.output.mkdir(parents=True, exist_ok=False)
     (args.output / "hosts.json").write_text(json.dumps(dict(package_sha256=pin, hosts=results), indent=2) + "\n")

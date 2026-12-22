@@ -51,6 +51,8 @@ jobs:
           python_cmd=python3
           if [ "$RUNNER_OS" = Windows ]; then python_cmd=python; fi
           "$python_cmd" -B -m unittest discover -s scripts -p test_orbit.py
+          "$python_cmd" -B -m unittest discover -s scripts -p test_orbit_android_tls.py
+          "$python_cmd" -B -m unittest discover -s scripts -p test_orbit_scaling.py
           cargo build --locked --no-default-features --bin ewiz
       - name: Install Linux graphics development libraries
         if: runner.os == 'Linux' && matrix.target == 'desktop'
@@ -190,6 +192,13 @@ jobs:
           for side in direct packaged; do
             python -B scripts/orbit_windows_interaction.py "orbit-results/$side/app/orbit.exe" "orbit-results/$side-interaction"
           done
+      - name: Measure serial and automatic CPU workloads in both builds
+        if: matrix.target == 'desktop' && runner.os != 'macOS'
+        shell: bash
+        run: |
+          python_cmd=python3
+          if [ "$RUNNER_OS" = Windows ]; then python_cmd=python; fi
+          "$python_cmd" -B scripts/orbit_scaling.py orbit-results
       - name: Check CPU affinity and worker limits
         if: runner.os == 'Linux' && matrix.target == 'desktop'
         run: |

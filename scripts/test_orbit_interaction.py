@@ -85,11 +85,13 @@ class InteractionTests(unittest.TestCase):
                     return sp.CompletedProcess(cmd, 0, stdout=log.encode())
                 png = b"\x89PNG\r\n\x1a\n" + bytes(6000) if screenshot else b""
                 with patch("orbit.sp.run", side_effect=run) as call, \
-                     patch("orbit.sp.check_output", return_value=png):
+                     patch("orbit.sp.check_output", return_value=png), patch("orbit.orbit_android_tls.run") as tls:
                     if valid:
                         android_interactions(["adb"], Path(tmp))
+                        tls.assert_called_once_with(["adb"], Path(tmp))
                         self.assertTrue((Path(tmp) / "reopen.png").is_file())
                     else:
                         with self.assertRaises(ValueError):
                             android_interactions(["adb"], Path(tmp))
+                        tls.assert_not_called()
                     self.assertEqual(call.call_args.args[0], ["adb", "uninstall", ANDROID + ".test"])

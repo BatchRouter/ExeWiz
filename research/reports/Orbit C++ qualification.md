@@ -89,6 +89,12 @@ python3 -B scripts/verify_orbit_workers.py orbit-results/packaged/app/orbit orbi
 
 The driver requests each worker count from one through eight and checks the actual limit against the CPUs available to the process. It also restricts the child to the last available CPU, then to the first and last CPUs together when possible. These trials use the smallest and largest unsigned 32-bit seeds. Invalid and repeated worker options must return usage error 2 without creating a report. A successful workload still returns 3 while P08 needs independent evidence. The timing includes launch overhead. Use repeated paired measurements for performance comparisons.
 
+### Repeated desktop CPU trials
+
+On a trusted local Linux or Windows build, run `python3 -B scripts/orbit_scaling.py orbit-results`. Each round runs the ordinary and EWZ executables with seed 42, first with one worker and then with automatic scheduling or vice versa. The order alternates across rounds. Retain the warm-up but exclude it from the eight measured rounds. For each of the four combinations, report median launch-to-exit time and divide total child CPU time by total elapsed time. The driver reads user and kernel time from [GetProcessTimes](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getprocesstimes) on Windows and [child resource use](https://docs.python.org/3/library/resource.html#resource.RUSAGE_CHILDREN) on Linux. It launches one child at a time.
+
+A ratio well above one across repeated trials indicates execution on multiple logical CPUs. Compare elapsed times separately to measure the benefit. Host contention and coarse CPU accounting can distort short trials. Keep slower results, including trials where several workers were active but the process used less than one CPU on average. These measurements cover P08 alone. They do not predict frame rate, performance on another machine or a release pass.
+
 ## Definition of a full pass
 
 - [ ] Keep one reviewed source revision and one source EWZ per language. Freeze the runner revision, compiler and SDK versions, flags, dependency hashes, fixtures, random seeds, tolerances and performance budgets before measuring. A changed input starts a new candidate.
@@ -232,8 +238,10 @@ To compare a hosted run, use a checkout with the same project sources and packag
 
 ```sh
 gh run download "$RUN_ID" --dir "tests/build/C++/downloads/$RUN_ID"
-python3 -B scripts/compare_orbit_hosts.py --interactions --installs --reproducible --tls "tests/build/C++/downloads/$RUN_ID" "tests/build/C++/comparisons/$RUN_ID"
+python3 -B scripts/compare_orbit_hosts.py --interactions --installs --reproducible --tls --scaling "tests/build/C++/downloads/$RUN_ID" "tests/build/C++/comparisons/$RUN_ID"
 ```
+
+Use `--scaling` to replay the 36 reports per desktop host and verify the saved summaries. Omit it for earlier runs.
 
 Use `--tls` to require N07 in every catalog and all eight independent peer outcomes on each desktop and emulator build. Earlier Android runs only exercised the in-app server. The Windows workflow creates a separate Python environment using hash-pinned wheels from [cryptography](https://pypi.org/project/cryptography/51.0.1/), [cffi](https://pypi.org/project/cffi/2.1.1/) and [pycparser](https://pypi.org/project/pycparser/3.12/). Retain the native test client separately from the six delivered application files. The verifier checks the client and app digests, machine type, identities, error codes, exit status and request counts. The earlier [Windows run](https://github.com/BatchRouter/ExeWiz/actions/runs/50947717143) passed the in-app case but lacked the Python server dependency. Omit `--tls` when replaying those older results.
 
