@@ -2,9 +2,9 @@
 
 python3 scripts/orbit_transport.py /path/to/orbit_transport_test [--output report.json]
 
-The executable exercises C++ clients against Python peers. The TLS control uses
-Python at both ends and cannot qualify the C++ client. It needs the optional
-cryptography package for disposable certificates. No machine trust is changed.
+The executable exercises C++ clients against Python peers. The TLS comparison
+also uses a separate Python reference client. Both use temporary certificates
+from the optional cryptography package. No machine trust is changed.
 Exit 1 indicates an unexpected result, 3 indicates incomplete coverage and 0
 indicates full coverage. JSON separates the control outcomes from catalog status.
 """
@@ -200,8 +200,8 @@ def drive(client, case, corrupt, compressed=False):
                 process.kill()
 
 
-def tls_controls():
-    """An isolated reference client and server, with no change to system trust."""
+def tls_controls(native=None):
+    """Use identical temporary server credentials for the reference and native clients."""
     try:
         from cryptography import x509
         from cryptography.hazmat.primitives import hashes, serialization as serial
@@ -211,6 +211,7 @@ def tls_controls():
         return {"status": "blocked", "reason": "Optional cryptography module unavailable"}
 
     now = datetime.now(timezone.utc)
+    dns_name = "ewz.test" if native else "orbit.test"
 
     def issue(common_name, issuer=None, expired=False):
         key = ec.generate_private_key(ec.SECP256R1())
@@ -223,7 +224,7 @@ def tls_controls():
                    .not_valid_after(now + timedelta(days=-1 if expired else 1))
                    .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True))
         if not ca:
-            names = [x509.DNSName("orbit.test"), x509.IPAddress(ip_address(LOCAL))]
+            names = [x509.DNSName(dns_name), x509.IPAddress(ip_address(LOCAL))]
             builder = builder.add_extension(x509.SubjectAlternativeName(names), critical=False)
         return key, builder.sign(signer, hashes.SHA256())
 
@@ -231,13 +232,13 @@ def tls_controls():
     client = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     client.load_verify_locations(cadata=ca[1].public_bytes(serial.Encoding.PEM).decode("ascii"))
     require(client.check_hostname and client.verify_mode == ssl.CERT_REQUIRED, "TLS verification disabled")
-    valid = issue("orbit.test", ca)
-    expired = issue("orbit.test", ca, expired=True)
-    unknown = issue("orbit.test", issue("Untrusted CA"))
-    outcomes = []
+    valid = issue("wrong.test", ca)
+    expired = issue("wrong.test", ca, expired=True)
+    unknown = issue("wrong.test", issue("Untrusted CA"))
+    outcomes, observed = [], []
     with tempfile.TemporaryDirectory(prefix="orbit-tls-") as root, ThreadPoolExecutor(max_workers=1) as pool:
         cert_file = Path(root) / "server.pem"
-        for name, wrong in (("orbit.test", "wrong.test"), (LOCAL, "127.0.0.2")):
+        for name, wrong in ((dns_name, "wrong.test"), (LOCAL, "127.0.0.2")):
             for label, identity, leaf, expected in (
                 ("intended", name, valid, {0}), ("expired", name, expired, {10}),
                 ("unknown CA", name, unknown, {20, 21}), ("mismatch", wrong, valid, {62, 64}),
@@ -264,7 +265,26 @@ def tls_controls():
                     require(code in expected and requests == int(code == 0),
                             f"TLS {name}, {label}: verify code {code}, {requests} requests")
                     outcomes.append({"identity": name, "case": label, "verify_code": code, "requests": requests})
-    return {"status": "pass", "backend": ssl.OPENSSL_VERSION, "checks": outcomes}
+                if native is None:
+                    continue
+                with listener() as peer:
+                    served = pool.submit(serve_tls, peer, server)
+                    proc = subprocess.run([native, "N07", str(peer.getsockname()[1]), identity],
+                                          input=ca[1].public_bytes(serial.Encoding.DER),
+                                          capture_output=True, timeout=8)
+                    requests = served.result(timeout=6)
+                    verdict = {"intended": "verified", "unknown CA": "untrusted"}.get(label, label)
+                    require(proc.returncode == int(code != 0) and not proc.stderr
+                            and proc.stdout.splitlines() == [verdict.encode("ascii")]
+                            and requests == int(code == 0),
+                            f"Native TLS {identity} {label}: exit {proc.returncode}, "
+                            f"{proc.stdout!r} {proc.stderr!r}, {requests} requests")
+                    observed.append(dict(identity=identity, case=label, verdict=verdict,
+                                         requests=requests, exit=proc.returncode))
+    result = {"status": "pass", "backend": ssl.OPENSSL_VERSION, "checks": outcomes}
+    if native is not None:
+        result["native_checks"] = observed
+    return result
 
 
 def serve_tls(peer, context):
@@ -303,7 +323,10 @@ def run(client):
             row["peer_control"] = "pass"
         except (ValueError, OSError, subprocess.SubprocessError) as error:
             row.update(peer_control="fail", error=str(error))
-    reference = tls_controls()
+    reference = tls_controls(client)
+    rows["N07"]["peer_control"] = reference["status"]
+    if "native_checks" in reference:
+        rows["N07"]["checks"] = reference.pop("native_checks")
     return {"native": rows, "python_tls_reference_only": reference}
 
 
@@ -316,7 +339,7 @@ def main():
         report = run(args.client.resolve(strict=True))
         rows = report["native"].values()
         code = 1 if any(row.get("peer_control") == "fail" for row in rows) else (
-            3 if any(row["status"] == "blocked" for row in rows) else 0)
+            3 if any("blocked" in (row["status"], row.get("peer_control")) for row in rows) else 0)
     except (OSError, ValueError, subprocess.SubprocessError, TimeoutError) as error:
         report, code = {"error": str(error)}, 1
     text = json.dumps(report, indent=2) + "\n"

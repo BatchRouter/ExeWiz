@@ -1,4 +1,5 @@
 #include "transport.hpp"
+#include "tls.hpp"
 #include "loopback.hpp"
 #include <thread>
 #ifdef ORBIT_ZLIB
@@ -384,7 +385,13 @@ Check checkTransportPeer(std::string_view id, std::uint32_t seed, std::uint16_t 
             result.status = "pass";
         } else if (id == "N07") {
             result.expected = "Local TLS trust, expiration, name and IP checks";
+#ifdef ORBIT_TLS
+            checkHttps();
+            result.status = "pass";
+            result.observed = "HTTPS verified for DNS and IP. Expired, untrusted and mismatched peers rejected for both";
+#else
             result.observed = "No TLS provider configured in this C++ build. Separate TLS peer evidence required";
+#endif
         } else if (id == "N08") {
             result.expected = "Bounded retries, cancellation and idempotence during transport faults";
             retryChecks(end, port);

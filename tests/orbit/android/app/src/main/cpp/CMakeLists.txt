@@ -12,6 +12,8 @@ target_compile_options(orbit PRIVATE -Wall -Wextra -ffp-contract=off)
 target_link_options(orbit PRIVATE "-Wl,-z,max-page-size=16384")
 target_compile_definitions(orbit PRIVATE ORBIT_ZLIB)
 target_link_libraries(orbit PRIVATE android log GLESv3 z orbit_database orbit_probe)
+include("${CORE}/tls.cmake")
+orbit_add_tls(orbit)
 
 # Preserve straight RGBA including hidden RGB at alpha zero for the PNG test.
 include(FetchContent)

@@ -46,7 +46,7 @@ The [next comparison](https://github.com/BatchRouter/ExeWiz/actions/runs/5090767
 | Hosted Windows x64 and ARM64, each | 30 | 13 | 40 | N09 also lacked compression support and N10 lacked Windows IPC coverage. |
 | Android x86-64 emulator | 30 | 9 | 44 | The four new desktop graphics checks had no Android implementation. |
 
-A partial result can include useful measurements. For example, the C++ HTTP client rejected bad input from a controlled peer. The separate Python TLS fixture checked both valid and invalid certificates, but N07 stays blocked until the C++ client itself proves its trust decisions. Use [the transport controls](../../scripts/orbit_transport.py) with the built `orbit_transport_test` executable to reproduce the peer tests.
+A partial result can include useful measurements. For example, the C++ HTTP client rejected bad input from a controlled peer. That run used Python at both ends of the TLS connection, so its native N07 result remains blocked. Use [the transport controls](../../scripts/orbit_transport.py) with the built `orbit_transport_test` executable to reproduce the peer tests.
 
 ### Visible replay and failure detection
 
@@ -55,6 +55,14 @@ Revision `a8225f627eb18b5dea18ddef733c5f15b4259470` added `--watch`. It runs the
 A separate software-rendered trial used the same executable with reversed normals in the fragment shader. G02 and G07 failed. Watch mode highlighted G02 and exported the failing results. Restoring the original shader restored the correct silhouette and lighting checks. Only the physical GPU trial could pass G07.
 
 The external P05 check verified binary input, exact output, EOF, invalid records, error messages, interrupt handling and refusal to write binary data to a terminal on Linux. The in-app P05 row stays pending because a process cannot independently observe its own caller. Keep the two records separate. The [hosted job](https://github.com/BatchRouter/ExeWiz/actions/runs/50908805408) uses the same package digest.
+
+### N07 native HTTPS verification
+
+Desktop and Android use [Mbed TLS 3.6.8](https://github.com/Mbed-TLS/mbedtls/releases/tag/mbedtls-3.6.8). Check the upstream maintenance window before release. The C++ worker generates a local trust anchor, an unrelated authority and short-lived in-memory keys. It connects to loopback with verification required. The server certificate has a DNS SAN and an IP SAN. Its common name deliberately matches the wrong DNS name. Each valid session must deliver the expected HTTP bytes. A generic handshake error or timeout fails the test, even when rejection is expected.
+
+Repeat against a Python server using `python3 -B scripts/orbit_transport.py build/orbit_transport_test --output checks.json` with the cryptography package installed. Use a fresh output path. The Python and C++ clients each test ewz.test and 127.0.0.1 against the same temporary certificates. Check for two accepted requests and zero HTTP requests across the six rejected sessions per client. The process receives only the public CA certificate on standard input. The Python server deletes the temporary key file immediately after loading it. No DNS, system trust changes or public services are needed during the test.
+
+The desktop comparison saves independent results in `tls.json`. Set `ORBIT_REQUIRE_TLS_PEER=1` to fail when the Python certificate generator is missing. Keep a missing peer result visible even if the native case passes. An emulator running the local C++ server does not establish independent peer coverage on a phone.
 
 ### Uncapped desktop rendering
 

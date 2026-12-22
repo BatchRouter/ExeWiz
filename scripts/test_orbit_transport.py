@@ -27,6 +27,23 @@ class TransportControls(unittest.TestCase):
             self.assertEqual([row["requests"] for row in cases], [1, 0, 0, 0])
             self.assertEqual([row["verify_code"] == 0 for row in cases], [True, False, False, False])
 
+    @unittest.skipUnless(os.getenv("ORBIT_TRANSPORT_TEST"), "Set ORBIT_TRANSPORT_TEST to include native peers")
+    def test_reject_incorrect_certificate_reason(self):
+        client = Path(os.environ["ORBIT_TRANSPORT_TEST"]).resolve(strict=True)
+        run_native = subprocess.run
+
+        def misreport(*args, **kwargs):
+            result = run_native(*args, **kwargs)
+            if result.stdout.strip() == b"expired":
+                result.stdout = b"untrusted\n"
+            return result
+
+        with patch.object(probes.subprocess, "run", side_effect=misreport):
+            with self.assertRaisesRegex(ValueError, "Native TLS ewz.test expired"):
+                result = probes.tls_controls(client)
+                if result["status"] == "blocked":
+                    self.skipTest(result["reason"])
+
     def test_incomplete_or_inconsistent_results(self):
         rows = [f"{case} blocked unavailable" for case in probes.CASES]
         for output, code in [(rows[:2], 3), (rows + rows, 3), (rows, 0)]:
@@ -56,8 +73,15 @@ class TransportControls(unittest.TestCase):
             report = json.loads(output.read_text(encoding="utf-8"))
             self.assertEqual(report, json.loads(proc.stdout))
         native = report["native"]
-        self.assertEqual(native["N07"]["status"], "blocked")
-        self.assertNotIn("peer_control", native["N07"])
+        self.assertEqual(native["N07"]["status"], "pass")
+        if report["python_tls_reference_only"]["status"] == "pass":
+            self.assertEqual(native["N07"]["peer_control"], "pass")
+            checks = native["N07"]["checks"]
+            self.assertEqual([row["verdict"] for row in checks],
+                             ["verified", "expired", "untrusted", "mismatch"] * 2)
+            self.assertEqual([row["requests"] for row in checks], [1, 0, 0, 0] * 2)
+        else:
+            self.assertEqual(native["N07"]["peer_control"], "blocked")
         for case in ("N06", "N08", "N09", "N10", "N11"):
             self.assertEqual(native[case]["peer_control"], "pass")
             self.assertTrue(native[case]["rejected_control"].startswith(case + " fail "))

@@ -55,7 +55,7 @@ jobs:
         if: runner.os == 'Linux' && matrix.target == 'desktop'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev libgl1-mesa-dri xvfb xauth xdotool python3-pil
+          sudo apt-get install -y --no-install-recommends libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev libgl1-mesa-dri xvfb xauth xdotool python3-pil python3-cryptography
       - name: Prepare software OpenGL for this Windows test only
         if: runner.os == 'Windows'
         shell: pwsh
@@ -141,7 +141,7 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
-            LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x920x24 -noreset -nolisten tcp' python3 -B scripts/orbit.py desktop orbit-results --ewiz "$PWD/target/debug/ewiz"
+            ORBIT_REQUIRE_TLS_PEER=1 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x920x24 -noreset -nolisten tcp' /usr/bin/python3 -B scripts/orbit.py desktop orbit-results --ewiz "$PWD/target/debug/ewiz"
           elif [ "$RUNNER_OS" = Windows ]; then
             python -B scripts/orbit.py desktop orbit-results --ewiz target/debug/ewiz.exe
           else

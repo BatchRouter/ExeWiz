@@ -12,6 +12,7 @@ from qualify_orbit import IDS, unique
 from orbit_build_checks import inspect_native
 from orbit_database import observe
 import orbit_extension
+import orbit_transport
 from hashlib import sha256
 import json
 import math
@@ -259,6 +260,7 @@ def android_test(apk, device, out):
             path.write_bytes(sp.check_output([*adb, "exec-out", "run-as", ANDROID,
                                               "cat", "files/orbit-results.json"], timeout=25))
             states = check_catalog(path)
+            require(states.get("N07") == "pass", "Missing native Android TLS checks")
             check_parallel(path, serial=serial)
             graphics = check_rendered_catalog(path, windows=False)
             require(all(int(report[key]) == graphics[key] for key in ("passed", "failed", "untested", "frames"))
@@ -309,6 +311,11 @@ def desktop_test(project, out):
             for path in build.rglob(stem + ".map"):
                 shutil.copyfile(path, out / path.name)
     sp.run(["ctest", "--test-dir", build, "-C", "Release", "--output-on-failure"], check=True)
+    peer = build / ("orbit_transport_test.exe" if os.name == "nt" else "orbit_transport_test")
+    tls = orbit_transport.tls_controls(peer)
+    (out / "tls.json").write_text(json.dumps(tls, indent=2) + "\n")
+    if os.environ.get("ORBIT_REQUIRE_TLS_PEER") == "1":
+        require(tls["status"] == "pass", "Missing independent TLS peer")
     observe(build / ("orbit_database_test.exe" if os.name == "nt" else "orbit_database_test"),
             out / "database")
     executable = "orbit.exe" if os.name == "nt" else "orbit"
@@ -334,6 +341,7 @@ def desktop_test(project, out):
                         "--report", path, "--evidence", out / "graphics"],
                        cwd=folder, stdin=sp.DEVNULL, timeout=120)
         automatic = check_catalog(path, trial.returncode)
+        require(automatic.get("N07") == "pass", "Missing native desktop TLS checks")
         check_rendered_catalog(path)
         check_parallel(path)
         serial = out / "serial.json"

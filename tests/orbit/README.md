@@ -18,3 +18,7 @@ Run the portable model tests from this directory with a C++17 compiler.
 c++ -std=c++17 -Wall -Wextra core/model.cpp core/test.cpp -o orbit-test
 ./orbit-test
 ```
+
+## Local HTTPS
+
+Desktop and Android build [Mbed TLS 3.6.8](https://github.com/Mbed-TLS/mbedtls/releases/tag/mbedtls-3.6.8) from its hash-checked release archive. The N07 check creates temporary certificate authorities and server keys in memory. It connects only to IPv4 loopback, with the intended DNS name or IP literal set on the TLS client. Both valid peers must return the expected HTTP response. Expired leaves, unknown roots and mismatched names must each produce the specific verification error for both identities. The system trust store stays unchanged. These fixed time fixtures require a device clock between 2021 and 2049.
