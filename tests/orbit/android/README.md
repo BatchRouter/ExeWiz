@@ -70,3 +70,9 @@ The native build also compiles SQLite 3.55.0 from the archive pinned in `core/sq
 ## Native library checks
 
 The APK includes `liborbit.so` and `liborbit_extension.so` for each configured architecture. B09 loads the C extension from the app's native library namespace, calls between C and C++ and checks a retained callback on a joined worker. B10 tests exception cleanup, retry, generated templates, dynamic types and asynchronous ownership. Both run in the full catalog. Check the exported rows on the device ABI you actually ran.
+
+## Independent HTTPS tests
+
+The debug variant provides a JNI entry point for the instrumentation APK. Its `https` phase calls the same C++ TLS client as the catalog. The controller supplies an ephemeral loopback port, the name or IP to verify and a public test CA certificate. It never supplies a private key. The host server records whether an HTTP request arrived after the handshake. The response includes the ABI compiled into the loaded native library.
+
+Use a disposable emulator for these checks. Each trial uses its own temporary ADB reverse mapping. The instrumentation leaves the activity closed during the exchange. No launch intent, device trust changes or public listener are required. The release variant excludes the JNI entry point and Java wrapper.

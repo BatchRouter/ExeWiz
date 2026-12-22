@@ -11,6 +11,7 @@ import re
 from qualify_orbit import IDS, unique
 from orbit_build_checks import inspect_native
 from orbit_database import observe
+import orbit_android_tls
 import orbit_extension
 import orbit_transport
 from hashlib import sha256
@@ -220,6 +221,7 @@ def android_interactions(adb, out):
             require(png.startswith(b"\x89PNG\r\n\x1a\n") and len(png) > 5000,
                     "Missing interaction screenshot")
             (out / (phase + ".png")).write_bytes(png)
+        orbit_android_tls.run(adb, out)
     finally:
         sp.run([*adb, "uninstall", test], check=True, timeout=60)
 

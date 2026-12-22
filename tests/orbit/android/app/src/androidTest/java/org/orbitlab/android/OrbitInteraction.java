@@ -18,15 +18,17 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.function.BooleanSupplier;
 
-// Installed only in the separate instrumentation APK. Drive the same views and
-// native renderer a person uses, without calling application methods directly.
+// The controls and reopen phases drive actual views. The HTTPS phase calls
+// the debug-only JNI entry point in the installed app without starting its UI.
 public final class OrbitInteraction extends Instrumentation {
     private String phase;
+    private Bundle arguments;
     private Activity activity;
     private final ArrayList<String> steps = new ArrayList<>();
 
     @Override public void onCreate(Bundle args) {
         super.onCreate(args);
+        arguments = args;
         phase = args.getString("phase", "");
         start();
     }
@@ -117,6 +119,19 @@ public final class OrbitInteraction extends Instrumentation {
         Bundle result = new Bundle();
         int code = Activity.RESULT_CANCELED;
         try {
+            if ("https".equals(phase)) {
+                int port = Integer.parseInt(arguments.getString("port", ""));
+                String name = arguments.getString("identity", "");
+                byte[] authority = android.util.Base64.decode(arguments.getString("authority", ""),
+                        android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP);
+                String verdict = HttpsProbe.exchange(port, name, authority);
+                if (verdict == null) throw new AssertionError("Invalid probe input");
+                result.putString("identity", name);
+                result.putInt("port", port);
+                result.putString("https", verdict);
+                code = Activity.RESULT_OK;
+                return;
+            }
             Intent intent = new Intent(getTargetContext(), MainActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             activity = startActivitySync(intent);

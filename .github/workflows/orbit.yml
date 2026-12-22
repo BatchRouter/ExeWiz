@@ -153,7 +153,13 @@ jobs:
       - name: Compare ordinary and packaged mobile builds
         if: matrix.target != 'desktop'
         run: |
-          python3 -B scripts/orbit.py ${{ matrix.target }} orbit-results --ewiz "$PWD/target/debug/ewiz" --device "$DEVICE"
+          interpreter=python3
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends python3-cryptography
+            interpreter=/usr/bin/python3
+          fi
+          "$interpreter" -B scripts/orbit.py ${{ matrix.target }} orbit-results --ewiz "$PWD/target/debug/ewiz" --device "$DEVICE"
       - name: Check identical package bytes on every host
         shell: bash
         run: |

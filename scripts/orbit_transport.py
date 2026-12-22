@@ -268,19 +268,27 @@ def tls_controls(native=None):
                 if native is None:
                     continue
                 with listener() as peer:
+                    if callable(native):
+                        peer.settimeout(45)  # Android may cold-start instrumentation.
                     served = pool.submit(serve_tls, peer, server)
-                    proc = subprocess.run([native, "N07", str(peer.getsockname()[1]), identity],
-                                          input=ca[1].public_bytes(serial.Encoding.DER),
-                                          capture_output=True, timeout=8)
-                    requests = served.result(timeout=6)
+                    port = peer.getsockname()[1]
+                    authority = ca[1].public_bytes(serial.Encoding.DER)
                     verdict = {"intended": "verified", "unknown CA": "untrusted"}.get(label, label)
-                    require(proc.returncode == int(code != 0) and not proc.stderr
-                            and proc.stdout.splitlines() == [verdict.encode("ascii")]
-                            and requests == int(code == 0),
-                            f"Native TLS {identity} {label}: exit {proc.returncode}, "
-                            f"{proc.stdout!r} {proc.stderr!r}, {requests} requests")
-                    observed.append(dict(identity=identity, case=label, verdict=verdict,
-                                         requests=requests, exit=proc.returncode))
+                    if callable(native):
+                        row = native(len(observed), port, identity, authority)
+                        require(row["verdict"] == verdict and row["identity"] == identity,
+                                f"Wrong mobile TLS verdict for {identity} {label}: {row}")
+                    else:
+                        proc = subprocess.run([native, "N07", str(port), identity], input=authority,
+                                              capture_output=True, timeout=8)
+                        require(proc.returncode == int(code != 0) and not proc.stderr
+                                and proc.stdout.splitlines() == [verdict.encode("ascii")],
+                                f"Native TLS {identity} {label}: exit {proc.returncode}, "
+                                f"{proc.stdout!r} {proc.stderr!r}")
+                        row = dict(identity=identity, verdict=verdict, exit=proc.returncode)
+                    requests = served.result(timeout=6)
+                    require(requests == int(code == 0), f"Unexpected request count for {identity} {label}")
+                    observed.append(dict(row, case=label, requests=requests))
     result = {"status": "pass", "backend": ssl.OPENSSL_VERSION, "checks": outcomes}
     if native is not None:
         result["native_checks"] = observed

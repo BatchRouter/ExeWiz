@@ -12,6 +12,7 @@ from pathlib import Path
 
 from orbit import ROOT, check_apk, check_catalog, check_parallel, check_rendered_catalog, check_graphics, fingerprint, require
 from orbit_database import verify_recovery
+import orbit_android_tls
 import orbit_extension
 import orbit_install
 import orbit_repro
@@ -181,10 +182,13 @@ def inspect_tls(folder, host, application):
     report = read(folder / "tls.json")
     require(report.get("status") == "pass" and report.get("application_sha256") == application,
             "Missing TLS controls or wrong application")
-    client = folder / ("orbit_transport_test.exe" if host.startswith("windows") else "orbit_transport_test")
-    require(native_target(client.read_bytes()) == host and
-            report["client"] == dict(name=client.name, target=host, sha256=digest(client)),
-            "Incorrect TLS client")
+    if host == "android":
+        orbit_android_tls.verify(folder, report)
+    else:
+        client = folder / ("orbit_transport_test.exe" if host.startswith("windows") else "orbit_transport_test")
+        require(native_target(client.read_bytes()) == host and
+                report["client"] == dict(name=client.name, target=host, sha256=digest(client)),
+                "Incorrect TLS client")
     reference, native = report["checks"], report["native_checks"]
     require(len(reference) == len(native) == 8, "Incomplete TLS matrix")
     for index, (ref, cpp) in enumerate(zip(reference, native)):
@@ -196,7 +200,7 @@ def inspect_tls(folder, host, application):
         require(ref["identity"] == intended and cpp["identity"] == (wrong if mode == 3 else intended)
                 and ref["case"] == cpp["case"] == label and cpp["verdict"] == expected
                 and type(ref["verify_code"]) is int and ref["verify_code"] in codes
-                and type(cpp["exit"]) is int and cpp["exit"] == int(mode != 0)
+                and (host == "android" or (type(cpp["exit"]) is int and cpp["exit"] == int(mode != 0)))
                 and type(ref["requests"]) is int and type(cpp["requests"]) is int
                 and ref["requests"] == cpp["requests"] == int(mode == 0),
                 f"Wrong TLS outcome for {intended} {label}")
@@ -210,9 +214,8 @@ def compare(folder, host, sources, pin, interactions=False, installs=False, repr
     require(normal == rebuilt, f"{host} mismatches {[i for i in IDS if normal[i] != rebuilt[i]]}")
     if tls:
         require(normal["N07"] == "pass", f"{host} native HTTPS check did not pass")
-        if host != "android":
-            for name, result in sides.items():
-                result["tls"] = inspect_tls(folder / name, host, result["binary_sha256"])
+        for name, result in sides.items():
+            result["tls"] = inspect_tls(folder / name, host, result["binary_sha256"])
     if interactions:
         for name, result in sides.items():
             result["input"] = inspect_input(folder, host, name, result["binary_sha256"])
@@ -239,9 +242,9 @@ def summarize(results, pin):
         lines.append("| " + " | ".join([label, *values]) + " |")
     if any("tls" in s["direct"] for s in results.values()):
         lines += ["", "## HTTPS trust", "",
-                  "Each desktop client made two valid requests. Expired, untrusted and mismatched certificates "
+                  "Each desktop and emulator client made two valid requests. Expired, untrusted and mismatched certificates "
                   "for DNS and IP produced six rejections with no HTTP requests. Both builds used an independent "
-                  "server. Android ran the in-app loopback test only."]
+                  "server. Android ran the installed debug library through instrumentation."]
     if any("identical_files" in s["direct"] for s in results.values()):
         lines += ["", "## Desktop reproducibility", "",
                   "The comparison covers every application file before signing. It includes headers and timestamps.", ""]
@@ -290,7 +293,7 @@ def main():
     parser.add_argument("--interactions", action="store_true", help="Require external input evidence on all five hosts")
     parser.add_argument("--installs", action="store_true", help="Require desktop installation and rollback evidence")
     parser.add_argument("--reproducible", action="store_true", help="Require byte-identical desktop builds")
-    parser.add_argument("--tls", action="store_true", help="Require N07 and independent desktop HTTPS results")
+    parser.add_argument("--tls", action="store_true", help="Require N07 and independent HTTPS results on every host")
     args = parser.parse_args()
     sources = fingerprint(ROOT / "tests/orbit")
     pin = pinned()
