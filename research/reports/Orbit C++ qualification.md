@@ -132,14 +132,14 @@ A Linux VM or Windows cloud runner can verify native CPU behavior. Mark the grap
 
 ## Offline build after provisioning
 
-The [offline driver](../../scripts/verify_orbit_offline.py) uses a clean export of the current commit. It requires Linux, Python 3.12 or later, util-linux user and network namespaces, an installed C++17 toolchain and the normal desktop development packages. Supply the original archives named in the desktop and SQLite CMake files. The driver checks their SHA-256 values before extraction. It refuses to build if the network namespace did not change or an interface besides loopback is visible.
+The [offline driver](../../scripts/verify_orbit_offline.py) uses a clean export of the current commit. It requires Linux, Python 3.12 or later, util-linux user and network namespaces, an installed C++17 toolchain and the normal desktop development packages. Supply the original raylib, SQLite and Mbed TLS archives pinned by `desktop/CMakeLists.txt`, `core/sqlite.cmake` and `core/tls.cmake`. The driver checks all three SHA-256 values before opening any archive. It refuses to build if the network namespace did not change or an interface besides loopback is visible.
 
 ```sh
 python3 -B scripts/verify_orbit_offline.py --ewiz "$EWIZ" \
-  --raylib "$RAYLIB_ARCHIVE" --sqlite "$SQLITE_ARCHIVE" --output "$NEW_OUTPUT"
+  --raylib "$RAYLIB_ARCHIVE" --sqlite "$SQLITE_ARCHIVE" --mbedtls "$MBEDTLS_ARCHIVE" --output "$NEW_OUTPUT"
 ```
 
-Check `inputs.json`, `source.json`, `offline.log` and `comparison.json`. Both CMake builds start with empty build trees and FetchContent downloads disabled. Each must produce a host-native executable, pass the storage unit test, return 42 for the tally control and report the same successful S10 result. This test assumes an installed compiler. Clean-machine bootstrap, graphical behavior, other targets and first-time provisioning require separate evidence.
+Check `inputs.json`, `source.json`, `offline.log` and `comparison.json`. Both CMake builds start with empty build trees and FetchContent downloads disabled. Each must produce a host-native executable, pass the storage and faulty-child tests, return 42 for the tally control and report matching S10 results. Require B09, B10, P01 and P02 to pass along with the independent streaming counter checks. Keep the results of the disconnected build separate from live TLS handshake evidence. This test assumes an installed compiler. Clean-machine bootstrap, graphical behavior, other targets and first-time provisioning require separate evidence.
 
 ## S07 and S08 desktop recovery
 

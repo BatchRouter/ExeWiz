@@ -1,13 +1,13 @@
 """Rebuild Orbit Lab on Linux without network interfaces beyond loopback.
 
-Use a trusted checkout, an installed compiler and CMake, the two original
+Use a trusted checkout, an installed compiler and CMake, the three original
 dependency archives, a reviewed EWZ CLI and a new output directory. Example:
 
 python3 scripts/verify_orbit_offline.py --ewiz /path/to/ewiz --raylib raylib.tar.gz \
-    --sqlite sqlite-amalgamation.zip --output /tmp/offline-run
+    --sqlite sqlite-amalgamation.zip --mbedtls mbedtls.tar.bz2 --output /tmp/offline-run
 
 The ordinary source export runs first. The same recipe runs in a newly
-extracted source package. Only offline, headless storage and tally checks run.
+extracted source package. Only headless checks that need no IP connectivity run.
 """
 import argparse
 import json
@@ -23,6 +23,7 @@ import tempfile
 import time
 from zipfile import ZipFile
 
+import orbit_children
 from orbit_build_checks import (digest, export_head, fingerprint, inspect_native, require,
                                 verify_archive, write_json)
 
@@ -49,17 +50,22 @@ def isolated(args, out, old_namespace):
         inventory = fingerprint(source)
         info = dict(revision=revision, package_sha256=pin, namespace=namespace, interfaces=interfaces,
                     raylib=verify_dependency(source / "desktop/CMakeLists.txt", args.raylib),
-                    sqlite=verify_dependency(source / "core/sqlite.cmake", args.sqlite))
+                    sqlite=verify_dependency(source / "core/sqlite.cmake", args.sqlite),
+                    mbedtls=verify_dependency(source / "core/tls.cmake", args.mbedtls))
         write_json(out / "inputs.json", info)
         with tarfile.open(args.raylib) as raylib:
             raylib.extractall(root / "raylib", filter="data")
         with ZipFile(args.sqlite) as sqlite:
             sqlite.extractall(root / "sqlite")
+        with tarfile.open(args.mbedtls) as mbedtls:
+            mbedtls.extractall(root / "mbedtls", filter="data")
+        tls, = (root / "mbedtls").iterdir()
         ray, = (root / "raylib").iterdir()
         db, = (root / "sqlite").iterdir()
-        require((ray / "CMakeLists.txt").is_file() and (db / "sqlite3.c").is_file(), "Missing sources")
-        dependencies = (fingerprint(ray), fingerprint(db))
-        worker = [sys.executable, "-B", str(Path(__file__).resolve()), "--worker", str(ray), str(db)]
+        require((ray / "CMakeLists.txt").is_file() and (db / "sqlite3.c").is_file()
+                and (tls / "library/ssl_tls.c").is_file(), "Missing sources")
+        dependencies = (fingerprint(ray), fingerprint(db), fingerprint(tls))
+        worker = [sys.executable, "-B", str(Path(__file__).resolve()), "--worker", str(ray), str(db), str(tls)]
         write_json(out / "source.json", inventory)
         sp.run([*worker, out / "direct"], cwd=source, check=True, timeout=1800)
         ewz = out / "Orbit-cpp.ewz"
@@ -68,7 +74,7 @@ def isolated(args, out, old_namespace):
         recipe = out / "recipe.json"
         write_json(recipe, {"build": [], "run": [*worker, str(out / "packaged")]})
         run(args.ewiz, "lab", "run-project", ewz, "--sha256", pin, "--recipe", recipe)
-        require(dependencies == (fingerprint(ray), fingerprint(db)), "Dependency sources changed")
+        require(dependencies == (fingerprint(ray), fingerprint(db), fingerprint(tls)), "Dependency sources changed")
         direct, packaged = [json.loads((out / side / "result.json").read_text())
                             for side in ("direct", "packaged")]
         require(direct["storage"] == packaged["storage"], "Storage check results differ")
@@ -78,21 +84,27 @@ def isolated(args, out, old_namespace):
         write_json(out / "comparison.json", info)
 
 
-def build(ray, db, out):
+def build(ray, db, tls, out):
+    # Mbed TLS runs Python during configuration. Keep its source tree immutable.
+    os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
     out.mkdir()
     start = time.monotonic()
     sources = json.loads((out.parent / "source.json").read_text())
     require(fingerprint(Path.cwd()) == sources, "Wrong source tree")
     with tempfile.TemporaryDirectory(prefix="New CMake tree ") as folder:
         run("cmake", "-S", "desktop", "-B", folder, "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
-            "-DFETCHCONTENT_SOURCE_DIR_RAYLIB=" + str(ray), "-DFETCHCONTENT_SOURCE_DIR_ORBIT_SQLITE=" + str(db))
-        run("cmake", "--build", folder, "--target", "orbit", "orbit_storage_test", "--parallel", "1")
-        run("ctest", "--test-dir", folder, "-R", "^orbit_storage_test$", "--no-tests=error", "--output-on-failure")
+            "-DFETCHCONTENT_SOURCE_DIR_RAYLIB=" + str(ray), "-DFETCHCONTENT_SOURCE_DIR_ORBIT_SQLITE=" + str(db),
+            "-DFETCHCONTENT_SOURCE_DIR_ORBIT_MBEDTLS=" + str(tls))
+        run("cmake", "--build", folder, "--target", "orbit", "orbit_storage_test", "orbit_children_test", "--parallel", "2")
+        run("ctest", "--test-dir", folder, "-R", "^orbit_(storage|children)_test$", "--no-tests=error", "--output-on-failure")
         app = out / "orbit"
         shutil.copy2(Path(folder) / "orbit", app)
         shutil.copy2(Path(folder) / "liborbit_extension.so", out)
-        for case in ("B09", "B10"):
+        for case in ("B09", "B10", "P01", "P02"):
             run(app, "--suite", "full", "--case", case, "--report", out / (case + ".json"))
+            row, = json.loads((out / (case + ".json")).read_bytes())["cases"]
+            require(row["id"] == case and row["status"] == "pass", f"Missing {case} result")
+        orbit_children.exercise(app, out / "children.json")
         shutil.copytree(Path(folder) / "assets", out / "assets")
         native = inspect_native(app)
         require(sp.check_output([app, "--count", "41", "add"], timeout=10) == b"42\n", "Tally mismatch")
@@ -105,7 +117,7 @@ def build(ray, db, out):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("ewiz", "raylib", "sqlite", "output"):
+    for name in ("ewiz", "raylib", "sqlite", "mbedtls", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--namespace", help=argparse.SUPPRESS)
     args = parser.parse_args()

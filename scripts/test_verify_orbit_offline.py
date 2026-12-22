@@ -31,3 +31,30 @@ class OfflineTests(unittest.TestCase):
                     patch.object(driver.socket, "if_nameindex", return_value=interfaces), \
                     self.assertRaisesRegex(ValueError, "isolated network"):
                 driver.isolated(None, None, "old")
+
+    def test_refuse_changed_tls_archive_before_extracting_any_dependency(self):
+        from argparse import Namespace
+
+        def export(source):
+            for file, payload in (("desktop/CMakeLists.txt", b"graphics"),
+                                  ("core/sqlite.cmake", b"database"), ("core/tls.cmake", b"tls")):
+                path = source / file
+                path.parent.mkdir(exist_ok=True, parents=True)
+                path.write_text(f"URL_HASH SHA256={sha256(payload).hexdigest()}\n")
+            return "revision", "digest"
+
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            args = Namespace(raylib=folder / "ray", sqlite=folder / "db", mbedtls=folder / "tls")
+            args.raylib.write_bytes(b"graphics")
+            args.sqlite.write_bytes(b"database")
+            args.mbedtls.write_bytes(b"tls changed")
+            with patch.object(driver, "export_head", side_effect=export), \
+                    patch.object(driver.os, "readlink", return_value="separate"), \
+                    patch.object(driver.socket, "if_nameindex", return_value=[(1, "lo")]), \
+                    patch.object(driver.tarfile, "open") as extract, patch.object(driver.sp, "run") as process:
+                with self.assertRaisesRegex(ValueError, "Unexpected dependency archive for tls.cmake"):
+                    driver.isolated(args, folder, "original")
+                extract.assert_not_called()
+                process.assert_not_called()
+                self.assertFalse((folder / "inputs.json").exists())
