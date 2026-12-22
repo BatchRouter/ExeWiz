@@ -25,7 +25,7 @@ from zipfile import ZipFile
 
 import orbit_children
 from orbit_build_checks import (digest, export_head, fingerprint, inspect_native, require,
-                                verify_archive, write_json)
+                                reviewed_sources, verify_archive, write_json)
 
 
 def verify_dependency(cmake, archive):
@@ -47,7 +47,7 @@ def isolated(args, out, old_namespace):
         root = Path(folder)
         source = root / "ordinary source"
         revision, pin = export_head(source)
-        inventory = fingerprint(source)
+        inventory = reviewed_sources(source, pin, out)
         info = dict(revision=revision, package_sha256=pin, namespace=namespace, interfaces=interfaces,
                     raylib=verify_dependency(source / "desktop/CMakeLists.txt", args.raylib),
                     sqlite=verify_dependency(source / "core/sqlite.cmake", args.sqlite),

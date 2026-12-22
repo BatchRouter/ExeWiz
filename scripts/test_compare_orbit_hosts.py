@@ -1,4 +1,5 @@
 """Reject mismatched reports even when the totals happen to agree."""
+import json
 import unittest
 from copy import deepcopy
 from pathlib import Path
@@ -20,6 +21,24 @@ class ComparisonTests(unittest.TestCase):
                 dict(cases=self.rows), dict(cases=switched)]):
             with self.assertRaisesRegex(ValueError, "N09.*N10"):
                 hosts.compare(hosts.ROOT, "linux-x64", {}, "pin")
+
+    def test_require_both_pre_build_records_to_match_the_archive(self):
+        proof = dict(package_sha256="pin", manifest_sha256="manifest", files=2, bytes=450)
+        with TemporaryDirectory() as work, patch.object(hosts, "verify_archive", return_value=proof), \
+                patch.object(hosts, "inspect_side", side_effect=lambda *args: dict(cases=self.rows)):
+            root = Path(work)
+            for name in ("direct", "packaged"):
+                (root / name).mkdir()
+                (root / name / "preflight.json").write_text(json.dumps(proof))
+            for name in ("direct", "packaged"):
+                record = root / name / "preflight.json"
+                for field in proof:
+                    record.write_text(json.dumps(dict(proof, **{field: "changed"})))
+                    with self.subTest(name=name, field=field), self.assertRaisesRegex(ValueError, "identity"):
+                        hosts.compare(root, "linux-x64", {}, "pin", preflight=True)
+                record.write_text(json.dumps(proof))
+            sides = hosts.compare(root, "linux-x64", {}, "pin", preflight=True)
+            self.assertEqual(sides["packaged"]["preflight"], proof)
 
     def test_show_missing_checks_and_separate_host_counts(self):
         other = dict(self.rows, N09="blocked")

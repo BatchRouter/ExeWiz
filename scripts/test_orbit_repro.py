@@ -1,16 +1,100 @@
 """Check the inventory against a real source archive layout and small synthetic executables."""
 import json
+import os
 from pathlib import Path
 import struct
 import shutil
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
+import orbit
 from orbit import build_workspace, stage_project
 from orbit_windows_rebuild import compare_jobs
 from orbit_build_checks import digest, write_json
 from orbit_repro import compare, verify
+
+
+class SourcePreflightTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.source = self.root / "source tree"
+        stage_project(orbit.SOURCE, self.source)
+        self.pin = orbit.pinned()
+
+    def test_exact_staged_tree_before_toolchain(self):
+        out = self.root / "direct"
+
+        def stop(project, folder):
+            self.assertEqual((project, folder), (self.source / "desktop", out))
+            sources = json.loads((out / "sources.json").read_bytes())
+            proof = json.loads((out / "preflight.json").read_bytes())
+            self.assertEqual(sources, orbit.fingerprint(orbit.SOURCE))
+            self.assertEqual(proof["package_sha256"], self.pin)
+            self.assertEqual(proof["files"], len(sources))
+            raise RuntimeError("reached the ordinary toolchain")
+
+        with patch.object(orbit, "desktop_test", stop), self.assertRaisesRegex(RuntimeError, "ordinary toolchain"):
+            orbit.build(self.source, "desktop", out, None, self.pin)
+
+    def test_mismatch_stops_every_target_before_configuration(self):
+        original = self.source / "README.md"
+        original.write_bytes(original.read_bytes().replace(b"\n", b"\r\n"))
+        with patch.object(orbit.sp, "run") as child, patch.object(orbit, "desktop_test") as desktop:
+            for target in ("desktop", "android", "ios"):
+                out = self.root / target
+                with self.subTest(target=target), self.assertRaisesRegex(ValueError, "reviewed digest"):
+                    orbit.build(self.source, target, out, None, self.pin)
+                self.assertFalse((out / "preflight.json").exists())
+            desktop.assert_not_called()
+            child.assert_not_called()
+
+    def test_path_case_extra_input_and_wrong_pin(self):
+        readme = self.source / "README.md"
+        readme.rename(self.source / "stage.txt")
+        (self.source / "stage.txt").rename(self.source / "readme.md")
+        with self.assertRaisesRegex(ValueError, "reviewed digest"):
+            orbit.reviewed_sources(self.source, self.pin)
+        (self.source / "readme.md").rename(self.source / "stage.txt")
+        (self.source / "stage.txt").rename(readme)
+        with self.assertRaisesRegex(ValueError, "reviewed digest"):
+            orbit.reviewed_sources(self.source, "0" * 64)
+        (self.source / "new.txt").write_bytes(b"")
+        with self.assertRaisesRegex(ValueError, "reviewed digest"):
+            orbit.reviewed_sources(self.source, self.pin)
+
+    @unittest.skipIf(os.name == "nt", "Creating links may require Windows developer mode")
+    def test_link_to_identical_source_is_rejected(self):
+        readme = self.source / "README.md"
+        readme.unlink()
+        readme.symlink_to(orbit.SOURCE / "README.md")
+        with self.assertRaisesRegex(ValueError, "ordinary source files"):
+            orbit.reviewed_sources(self.source, self.pin)
+
+    def test_edited_checkout_never_reaches_build_or_packer(self):
+        (self.source / "core/model.cpp").unlink()
+        with patch.object(orbit, "SOURCE", self.source), patch.object(orbit, "build") as build, \
+                patch.object(orbit.sp, "run") as child, patch("sys.argv", ["orbit.py", "desktop", str(self.root / "out")]):
+            with self.assertRaisesRegex(ValueError, "reviewed digest"):
+                orbit.main()
+            build.assert_not_called()
+            child.assert_not_called()
+
+    def test_packer_cannot_choose_its_own_pin(self):
+        def substitute(argv, check):
+            self.assertEqual(argv[1:3], ["lab", "pack-project"])
+            argv[-1].write_bytes(b"substitute")
+
+        with patch.object(orbit, "SOURCE", self.source), patch.object(orbit, "build") as build, \
+                patch.object(orbit.sp, "run", side_effect=substitute) as child, \
+                patch("sys.argv", ["orbit.py", "desktop", str(self.root / "out")]):
+            with self.assertRaisesRegex(ValueError, "Package differs from reviewed digest"):
+                orbit.main()
+            build.assert_called_once()
+            child.assert_called_once()
 
 
 class ReproTests(unittest.TestCase):

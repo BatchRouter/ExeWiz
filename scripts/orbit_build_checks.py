@@ -25,13 +25,14 @@ from pathlib import Path
 import platform
 import shutil
 import signal
+import stat
 import struct
 import subprocess as sp
 import sys
 import tempfile
 import time
 import warnings
-from zipfile import BadZipFile, ZipFile, ZIP_STORED, ZIP_DEFLATED
+from zipfile import BadZipFile, ZipFile, ZipInfo, ZIP_STORED, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = str(Path(__file__).resolve())
@@ -74,6 +75,59 @@ def fingerprint(folder):
     return files
 
 
+def source_identity(root):
+    """Independently predict the canonical project digest before running any build scripts."""
+    budget = 16 * 1024**2
+    files = {}
+    archive = io.BytesIO()
+
+    def add(name, data):
+        # Stored ZIP 1.0, Unix regular file, epoch timestamp, no host-dependent defaults.
+        member = ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+        member.create_version = member.extract_version = 10
+        member.create_system = 3
+        member.external_attr = 0o100644 << 16
+        with package.open(member, "w") as stream:
+            stream.write(data)
+
+    def visit(path):
+        info = path.lstat()
+        require(not getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT,
+                "Unexpected reparse point in source tree")
+        if stat.S_ISDIR(info.st_mode):
+            for child in path.iterdir():
+                yield from visit(child)
+        else:
+            require(stat.S_ISREG(info.st_mode), "Expected ordinary source files")
+            yield path.relative_to(root).as_posix()
+
+    with ZipFile(archive, "w") as package:
+        for name in sorted(visit(root)):
+            require(len(files) < 1024, "Too many project files")
+            with (root / name).open("rb") as stream:
+                data = stream.read(budget + 1)
+            budget -= len(data)
+            require(budget >= 0, "Project size limit exceeded")
+            files[name] = sha256(data).hexdigest()
+            add("project/" + name, data)
+        require(files, "Empty source export")
+        manifest = json.dumps({"files": files, "format": "ewz-project-lab-1"},
+                              ensure_ascii=False, separators=(",", ":")).encode()
+        add("manifest.json", manifest)
+    require(archive.tell() <= 16 * 1024**2, "Project archive exceeds 16 MiB")
+    return files, dict(package_sha256=sha256(archive.getbuffer()).hexdigest(), bytes=archive.tell(),
+                       files=len(files), manifest_sha256=sha256(manifest).hexdigest())
+
+
+def reviewed_sources(root, pin, evidence=None):
+    files, proof = source_identity(root)
+    require(proof["package_sha256"] == pin,
+            f"Source tree differs from reviewed digest: expected {pin}, got {proof['package_sha256']}")
+    if evidence is not None:
+        write_json(evidence / "preflight.json", proof)
+    return files
+
+
 def export_head(destination):
     def git(*args):
         return sp.check_output(["git", *args], cwd=ROOT, timeout=60)
@@ -94,10 +148,12 @@ def verify_archive(path, sources, pin):
         for entry in archive.infolist():
             require(entry.compress_type == ZIP_STORED and entry.file_size <= 16 * 1024**2,
                     "Unexpected compressed or oversized member")
-        manifest = json.loads(archive.read("manifest.json"))
-        require(manifest == {"format": "ewz-project-lab-1", "files": sources}, "Wrong project manifest")
+        raw = archive.read("manifest.json")
+        require(json.loads(raw) == {"format": "ewz-project-lab-1", "files": sources}, "Wrong project manifest")
         for name, expected in sources.items():
             require(sha256(archive.read("project/" + name)).hexdigest() == expected, f"Changed member {name}")
+        return dict(package_sha256=pin, bytes=path.stat().st_size, files=len(sources),
+                    manifest_sha256=sha256(raw).hexdigest())
 
 
 def host_target():
@@ -419,7 +475,7 @@ def exercise(run, source, pin, report, native):
             cases[case]["status"] = "pass"
 
     run.case = "B01"
-    original = fingerprint(source)
+    original = reviewed_sources(source, pin, run.out)
     write_json(run.out / "source.json", original)
     app = run.pack(source, "Orbit-cpp", pin)
     report["package_sha256"] = digest(app)

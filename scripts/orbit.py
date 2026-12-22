@@ -9,8 +9,8 @@ from contextlib import contextmanager
 import platform
 import re
 
-from qualify_orbit import IDS, unique
-from orbit_build_checks import inspect_native
+from qualify_orbit import IDS, pinned, unique
+from orbit_build_checks import fingerprint, inspect_native, reviewed_sources, verify_archive, write_json
 from orbit_database import observe
 import orbit_android_tls
 import orbit_children
@@ -42,11 +42,6 @@ def require(condition, message):
 
 def output(*args):
     return sp.check_output(args, text=True).strip()
-
-
-def fingerprint(root):
-    return {p.relative_to(root).as_posix(): sha256(p.read_bytes()).hexdigest()
-            for p in sorted(root.rglob("*")) if p.is_file()}
 
 
 @contextmanager
@@ -437,9 +432,10 @@ def desktop_test(project, out):
     return report
 
 
-def build(root, target, out, device):
+def build(root, target, out, device, pin):
     out.mkdir(parents=True, exist_ok=False)
-    (out / "sources.json").write_text(json.dumps(fingerprint(root), indent=2) + "\n")
+    sources = reviewed_sources(root, pin, out)
+    write_json(out / "sources.json", sources)
     host = {"system": platform.system(), "machine": platform.machine(), "kernel": platform.release(),
             "target": target, "device_type": "virtual" if device else "host"}
     (out / "environment.json").write_text(json.dumps(host, indent=2) + "\n")
@@ -505,11 +501,12 @@ def main():
     if args.device and args.target == "desktop":
         parser.error("--device is for Android and iOS only")
     if args.worker:
+        require(args.sha256 and not args.package, "Expected the reviewed source digest for the build worker")
         root = Path.cwd()
         if args.stage_at:
             stage_project(root, args.stage_at)
             root = args.stage_at
-        build(root, args.target, out, args.device)
+        build(root, args.target, out, args.device, args.sha256)
         return
     if bool(args.package) != bool(args.sha256):
         parser.error("--package and --sha256 must be used together")
@@ -521,15 +518,16 @@ def main():
             package, digest = args.package.resolve(), args.sha256
         else:
             # A normal build in an unrelated directory must succeed before packing.
-            before = fingerprint(SOURCE)
+            digest = pinned()
+            before = reviewed_sources(SOURCE, digest)
             clean = tmp / "normal source"
             stage_project(SOURCE, clean)
-            build(clean, args.target, out / "direct", args.device)
+            build(clean, args.target, out / "direct", args.device, digest)
             package = out / "Orbit-cpp.ewz"
             sp.run([args.ewiz, "lab", "pack-project", SOURCE, package], check=True)
-            digest = sha256(package.read_bytes()).hexdigest()
+            verify_archive(package, before, digest)
         worker = [sys.executable, str(Path(__file__).resolve()), args.target,
-                  str(out / "packaged"), "--worker"]
+                  str(out / "packaged"), "--worker", "--sha256", digest]
         if fixed:
             # MSVC uses absolute paths in unnamed namespace identities. Reuse
             # only the spelling of this private path, never its contents.

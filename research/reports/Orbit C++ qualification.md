@@ -223,6 +223,10 @@ Use `--android-libraries` to replay the comparison for runs with `native-librari
 
 ## Reproducing the desktop application files
 
+Before CMake, Gradle or Xcode can run, the [source check](../../scripts/orbit_build_checks.py) reads the staged files, constructs their canonical manifest and predicts the complete EWZ digest in memory using Python’s ZIP writer. The ordinary build still runs before the ExeWiz packer. The driver uses the reviewed digest from `tests/orbit.sha256` for both builds. A package-only build uses the explicit trusted digest. Every build checks the private tree again after staging, including the independent Windows builds. A mismatch stops the build before configuration.
+
+Each build saves `preflight.json` with the file count, package length, package digest and manifest digest. Use `--preflight` with the [host comparison](../../scripts/compare_orbit_hosts.py) to compare both records with the downloaded archive. A match establishes input identity at the time of this check. It cannot authenticate the reviewer or isolate a compiler from later filesystem changes.
+
 After both ordinary and EWZ builds finish, run the [file comparison](../../scripts/orbit_repro.py). It first checks the project against the reviewed digest. It hashes each application file, including the native extension and assets. It writes both inventories and any differing names to `reproducibility.json`. A changed byte, extra file or missing payload must fail the comparison. Signing and managed installation produce separate artifacts.
 
 ```sh

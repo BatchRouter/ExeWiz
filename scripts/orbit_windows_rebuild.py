@@ -5,7 +5,7 @@ import re
 import subprocess as sp
 
 from orbit import SOURCE, build_workspace, compile_desktop, stage_project
-from orbit_build_checks import fingerprint, host_target, native_target, require, write_json
+from orbit_build_checks import fingerprint, host_target, native_target, require, reviewed_sources, write_json
 from orbit_repro import read, verify
 from qualify_orbit import pinned
 
@@ -16,14 +16,15 @@ def rebuild(out):
     require(host_target() in HOSTS, "A native Windows host is required")
     require(not out.is_relative_to(SOURCE), "Keep output outside Orbit sources")
     out.mkdir(parents=True)
-    sources = fingerprint(SOURCE)
+    pin = pinned()
+    sources = reviewed_sources(SOURCE, pin)
     for name, dirname in (("repeat", "normal source"), ("moved", "other project")):
         folder = out / name
         folder.mkdir()
         with build_workspace(out, stable=True) as work:
             root = work / dirname
             stage_project(SOURCE, root)
-            write_json(folder / "sources.json", fingerprint(root))
+            write_json(folder / "sources.json", reviewed_sources(root, pin, folder))
             _, app, exe = compile_desktop(root / "desktop", folder)
             trial = sp.run([app / exe, "--count", "41", "add"], cwd=folder, capture_output=True, timeout=30)
             require(trial.returncode == 0 and trial.stdout in (b"42\n", b"42\r\n") and not trial.stderr,

@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from orbit_build_checks import source_identity
 import verify_orbit_offline as driver
 
 
@@ -41,7 +42,8 @@ class OfflineTests(unittest.TestCase):
                 path = source / file
                 path.parent.mkdir(exist_ok=True, parents=True)
                 path.write_text(f"URL_HASH SHA256={sha256(payload).hexdigest()}\n")
-            return "revision", "digest"
+            _, proof = source_identity(source)
+            return "revision", proof["package_sha256"]
 
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)

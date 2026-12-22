@@ -263,6 +263,7 @@ PAGES["tests/orbit/android/README.md"] = ("android-app", "Orbit Lab for Android"
 EXAMPLES[".github/workflows/orbit.yml"] = ("mobile-workflow", "C++ comparison workflow")
 EXAMPLES["scripts/qualify_orbit.py"] = ("orbit-audit", "Audit C++ evidence")
 EXAMPLES["scripts/orbit.py"] = ("mobile-driver", "C++ comparison driver")
+EXAMPLES["scripts/orbit_build_checks.py"] = ("orbit-build-checks", "Check reviewed sources and compiler failures")
 EXAMPLES["scripts/verify_orbit_offline.py"] = ("orbit-offline", "Offline C++ builds on Linux")
 EXAMPLES["scripts/diagnostics/image_threads.cpp"] = ("orbit-image-threads", "Check image decoding on concurrent C++ threads")
 EXAMPLES["scripts/orbit_scaling.py"] = ("orbit-scaling", "Measure C++ CPU workloads")

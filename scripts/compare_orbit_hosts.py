@@ -210,11 +210,16 @@ def inspect_tls(folder, host, application):
     return dict(client=report["client"], server=report["backend"], checks=8, accepted=2, rejected=6)
 
 
-def compare(folder, host, sources, pin, interactions=False, installs=False, reproducible=False, tls=False, scaling=False, children=False, terminal=False, images=False, android_libraries=False):
-    verify_archive(folder / "Orbit-cpp.ewz", sources, pin)
+def compare(folder, host, sources, pin, interactions=False, installs=False, reproducible=False, tls=False, scaling=False, children=False, terminal=False, images=False, android_libraries=False, preflight=False):
+    identity = verify_archive(folder / "Orbit-cpp.ewz", sources, pin)
     sides = {side: inspect_side(folder / side, host, sources) for side in ("direct", "packaged")}
     normal, rebuilt = [side["cases"] for side in sides.values()]
     require(normal == rebuilt, f"{host} mismatches {[i for i in IDS if normal[i] != rebuilt[i]]}")
+    if preflight:
+        for name, result in sides.items():
+            require(read(folder / name / "preflight.json") == identity,
+                    f"Pre-build identity differs from archive on {host} {name}")
+            result["preflight"] = identity
     if images:
         for name, result in sides.items():
             for mode in ("serial", "catalog"):
@@ -272,6 +277,11 @@ def summarize(results, pin):
         label = "Android emulator" if host == "android" else host
         values = [str(counts[k]) for k in ("pass", "blocked", "pending", "fail", "cancelled")]
         lines.append("| " + " | ".join([label, *values]) + " |")
+    if results and all("preflight" in s["direct"] for s in results.values()):
+        proof = next(iter(results.values()))["direct"]["preflight"]
+        lines += ["", "## Source identity", "",
+                  f"Both pre-build checks on each host matched {proof['files']} source files, "
+                  f"the manifest and the complete {proof['bytes']:,}-byte EWZ."]
     if any("tls" in s["direct"] for s in results.values()):
         lines += ["", "## HTTPS trust", "",
                   "Each desktop and emulator client made two valid requests. Expired, untrusted and mismatched certificates "
@@ -358,6 +368,7 @@ def main():
     parser.add_argument("--reproducible", action="store_true", help="Require byte-identical desktop builds")
     parser.add_argument("--tls", action="store_true", help="Require N07 and independent HTTPS results on every host")
     parser.add_argument("--scaling", action="store_true", help="Require repeated desktop CPU measurements")
+    parser.add_argument("--preflight", action="store_true", help="Require source identity from before each build")
     parser.add_argument("--android-libraries", action="store_true", help="Compare native bytes inside both APKs")
     parser.add_argument("--images", action="store_true", help="Verify G09 pixels, metadata and rejection counts")
     parser.add_argument("--terminal", action="store_true", help="Replay native and EWZ terminal transcripts")
@@ -366,7 +377,7 @@ def main():
     sources = fingerprint(ROOT / "tests/orbit")
     pin = pinned()
     results = {host: compare(args.artifacts / ("orbit-" + host), host, sources, pin,
-                             args.interactions, args.installs, args.reproducible, args.tls, args.scaling, args.children, args.terminal, args.images, args.android_libraries)
+                             args.interactions, args.installs, args.reproducible, args.tls, args.scaling, args.children, args.terminal, args.images, args.android_libraries, args.preflight)
                for host in HOSTS}
     args.output.mkdir(parents=True, exist_ok=False)
     (args.output / "hosts.json").write_text(json.dumps(dict(package_sha256=pin, hosts=results), indent=2) + "\n")
