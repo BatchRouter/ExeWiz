@@ -166,6 +166,16 @@ python3 -B scripts/verify_orbit_topology.py orbit-results orbit-topology
 
 The test reads the process affinity mask and the package and core IDs that Linux reports. It compares one logical CPU, two siblings on one core, two separate cores and the full mask. Missing combinations appear under `unavailable`. Check for virtualization before treating this as physical hardware evidence. The test rotates the order, alternates the builds, discards one warm-up per combination and keeps 12 trials per build and mask. Review the saved commands, CPU and wall times, load averages and peak tasks. Machine load and power policy can reverse the order of the medians. A peak task count proves overlap in the application, while sustained process CPU time above elapsed wall time gives evidence of parallel CPU execution.
 
+### Parallel terminal sessions on Linux
+
+Run the [terminal worker check](../../scripts/verify_orbit_tui_workers.py) against both trusted applications. Give each trial its own terminal, profile and output directory. Apply the affinity mask only to the child process. The driver runs up to four sessions at a time and records their overlap separately from the worker count inside Orbit.
+
+```sh
+python3 -B scripts/verify_orbit_tui_workers.py orbit-results/direct/app/orbit orbit-results/packaged/app/orbit orbit-results/tui-workers
+```
+
+Append `--verify` to replay the saved reports without launching either application. The session must survive cancellation, complete a new run, export all 83 rows and restore the terminal after an abrupt exit. Compare each result across available CPU masks and builds. P03 must sleep at least 20,000 microseconds. N04 must time out in 50 to 1,999 milliseconds and receive the next byte. Check P08 against the mask, completed batch count and both queue totals. Compare the remaining output exactly. Overlap between sessions measures concurrent test activity. Use the separate CPU and wall times below to judge CPU utilization.
+
 ### Repeated desktop CPU trials
 
 Use the [CPU driver](../../scripts/orbit_scaling.py) with the [high-resolution performance counter](https://docs.python.org/3.12/library/time.html#time.perf_counter_ns). In [run 50966468105](https://github.com/BatchRouter/ExeWiz/actions/runs/50966468105), Windows x64 reported only seven distinct outer durations over 36 trials. The driver measured 16 ms around 24.137 ms of application work. Keep the failed measurement. Record the clock implementation and resolution on fresh runs and reject any outer interval shorter than the work it contains. The process CPU counter has its own resolution, so compare totals over multiple trials.

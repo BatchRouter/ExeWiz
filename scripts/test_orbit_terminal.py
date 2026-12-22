@@ -1,8 +1,10 @@
 """The terminal verifier consumes local files. It never runs programs from the evidence."""
+from contextlib import nullcontext
 from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import Mock
 
 import orbit_terminal as terminal
 import orbit_tui as tui
@@ -63,6 +65,29 @@ class TerminalTests(unittest.TestCase):
                     replay(doc)
 
 
+    def test_console_reads_characters_and_attributes_in_one_rectangle(self):
+        console = object.__new__(tui.Console)
+        console.active = lambda: nullcontext(123)
+        console.info = lambda handle: [80, 25, 0, 0, 7, 4, 3, 11, 4, 80, 25]
+        console.kernel = Mock()
+
+        def read(handle, cells, size, origin, region):
+            self.assertEqual((handle, size, origin, list(region)), (123, 8 | (2 << 16), 0, [4, 3, 11, 4]))
+            for i, char in enumerate("  B01   > B02   "):
+                cells[i] = ord(char) | ((7 if i < 8 else 11) << 16)
+            return True
+
+        console.kernel.ReadConsoleOutputW.side_effect = read
+        self.assertEqual(console.screen(), (["  B01", "> B02"], [1]))
+        self.assertEqual(len(console.kernel.mock_calls), 1)
+
+        def clipped(handle, cells, size, origin, region):
+            region[2] -= 1
+            return True
+
+        console.kernel.ReadConsoleOutputW.side_effect = clipped
+        self.assertRaisesRegex(ValueError, "Incomplete private console frame", console.screen)
+
     def test_screen_replay_requires_navigation_and_restoration(self):
         titles = ["B01", "B02", "B01", "R10", "R10", "R09", "R09", "B01", "B01", "B01", "B01"]
         names = {case: item[1] for case, item in tui.catalog().items()}
@@ -86,6 +111,9 @@ class TerminalTests(unittest.TestCase):
         sample = dict(normal=normal, crash=crash, export=report,
                       redirect=("".join(line+"\r\n" for line in lines)).encode().hex())
         self.assertEqual(tui.verify(sample, True)["restored"], 2)
+        torn = deepcopy(sample)
+        torn["normal"]["frames"][1]["lines"][2] = "> B01  pending"
+        self.assertRaisesRegex(ValueError, "Navigation failed at normal frame 1", tui.verify, torn, True)
         for bad in [dict(sample, redirect=""), dict(sample, crash=dict(crash, after="a"*64)),
                     dict(sample, normal=dict(normal, exit=False)), dict(sample, crash=dict(crash, exit=0)),
                     dict(sample, normal=dict(normal, frames=frames[:-1])),

@@ -20,6 +20,7 @@ import orbit_repro
 import orbit_scaling
 import orbit_terminal
 import orbit_tui
+import verify_orbit_tui_workers
 import orbit_transport
 from orbit_build_checks import digest, native_target, verify_archive
 from orbit_interaction import has_focus, record, value_image
@@ -289,6 +290,11 @@ def compare(folder, host, sources, pin, interactions=False, installs=False, repr
                 read(folder / name / "native.json"), pin, runner)
         require(sides["direct"]["tui"] == sides["packaged"]["tui"], "Desktop TUI summaries differ")
         require(runner == read(folder / "direct-install/results.json")["runner"], "Different terminal runners")
+        if host.startswith("linux-"):
+            apps = {name: folder / name / "app/orbit" for name in sides}
+            sessions = verify_orbit_tui_workers.replay(folder / "tui-workers", apps)
+            for result in sides.values():
+                result["tui_workers"] = sessions
     if android_libraries and host == "android":
         evidence = android_library_record(folder)
         require(not evidence["different"] and evidence == read(folder / "native-libraries.json"),
@@ -377,6 +383,13 @@ def summarize(results, pin):
                   "binary data on interactive input or output. The terminal UI handled keyboard navigation, "
                   "resize, cancellation and export. The controller checked restoration after normal and forced "
                   "exit. The application leaves P05 and P06 to its caller."]
+    for host, sides in results.items():
+        trial = sides["direct"].get("tui_workers")
+        if trial:
+            groups = ", ".join(trial["masks"])
+            lines += ["", f"On {host}, {trial['sessions']} sessions agreed across {trial['cases']} cases "
+                      f"under the available CPU masks ({groups}). Up to {trial['peak_sessions']} terminal trials "
+                      "overlapped. Session overlap alone cannot establish CPU utilization."]
     if any("scaling" in sides["direct"] for sides in results.values()):
         lines += ["", "## CPU workload", "",
                   "Median launch-to-exit time across eight runs per mode, after one warm-up. "

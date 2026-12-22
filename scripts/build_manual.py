@@ -267,6 +267,7 @@ EXAMPLES["scripts/orbit_build_checks.py"] = ("orbit-build-checks", "Check review
 EXAMPLES["scripts/verify_orbit_offline.py"] = ("orbit-offline", "Offline C++ builds on Linux")
 EXAMPLES["scripts/diagnostics/image_threads.cpp"] = ("orbit-image-threads", "Check image decoding on concurrent C++ threads")
 EXAMPLES["scripts/orbit_scaling.py"] = ("orbit-scaling", "Measure C++ CPU workloads")
+EXAMPLES["scripts/verify_orbit_tui_workers.py"] = ("orbit-tui-workers", "Compare concurrent terminal sessions under CPU limits")
 EXAMPLES["scripts/verify_orbit_topology.py"] = ("orbit-topology", "Compare physical cores and sibling threads")
 EXAMPLES["scripts/verify_orbit_workers.py"] = ("orbit-workers", "Verify C++ worker limits on Linux")
 EXAMPLES["scripts/verify_orbit_presses.py"] = ("orbit-presses", "Check clicks between frames")

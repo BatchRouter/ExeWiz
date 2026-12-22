@@ -147,20 +147,22 @@ class Console:
     def screen(self):
         with self.active() as out:
             x, y, right, bottom = self.info(out)[5:9]
-            width = right-x+1
+            width, height = right-x+1, bottom-y+1
+            require(0 < width <= 32767 and 0 < height <= 32767 and width*height <= 1048576,
+                    "Unexpected private console bounds")
+            # Orbit draws in one WriteConsoleOutputW call. Read one rectangle too.
+            # Separate reads per line can mix both selections during a redraw.
+            region = (ctypes.c_short * 4)(x, y, right, bottom)
+            cells = (ctypes.c_uint32 * (width*height))()
+            require(self.kernel.ReadConsoleOutputW(out, cells, width | (height << 16), 0, region)
+                    and list(region) == [x, y, right, bottom], "Incomplete private console frame")
             rows, colors = [], []
-            for i in range(bottom-y+1):
-                line = ctypes.create_unicode_buffer(width+1)
-                n = ctypes.c_ulong()
-                attr = ctypes.c_ushort()
-                start = x | ((y+i) << 16)
-                require(self.kernel.ReadConsoleOutputCharacterW(out, line, width, start, ctypes.byref(n))
-                        and n.value == width, "Cannot read private console")
-                require(self.kernel.ReadConsoleOutputAttribute(out, ctypes.byref(attr), 1, start, ctypes.byref(n))
-                        and n.value == 1, "Cannot read console color")
-                if attr.value == 11:
+            for i in range(height):
+                # Windows CHAR_INFO contains a UTF-16 code unit followed by a WORD of attributes.
+                row = cells[i*width:(i+1)*width]
+                if row[0] >> 16 == 11:
                     colors.append(i)
-                rows.append(line.value.rstrip())
+                rows.append("".join(chr(c & 0xffff) for c in row).rstrip(" "))
             return rows, colors
 
     def crash(self, proc):
@@ -205,7 +207,8 @@ def session(command, cwd, env, crash, members):
                         raise ValueError(f"TUI expected {marker}, saw {device.screen()[0][:5]}") from exc
                     snapshots.append(frame)
                     if os.name == "nt":
-                        print("Private console", marker, len(frame["lines"]), frame["colors"], flush=True)
+                        print("Private console", marker, len(frame["lines"]), frame["colors"],
+                              [line for line in frame["lines"] if line.startswith("> ")], flush=True)
                 if os.name == "nt":
                     until(lambda: any("Orbit Lab" in line for line in device.screen()[0]))
                     device.resize(*WIDE)
@@ -306,7 +309,8 @@ def verify(data, windows):
             require(len(lines) == height and all(len(line) < width and line.isascii() and line.isprintable()
                     for line in lines), "Bad terminal frame bounds")
             selected = [j for j, line in enumerate(lines) if line.startswith("> ")]
-            require(len(selected) == 1 and lines[selected[0]].startswith("> " + case + "  "), "Navigation failed")
+            require(len(selected) == 1 and lines[selected[0]].startswith("> " + case + "  "),
+                    f"Navigation failed at {name} frame {i}, expected {case}, got {[lines[j] for j in selected]}")
             require(frame["colors"] == ([] if crashed else sorted({0, selected[0]})), "Incorrect terminal colors")
             if compact:
                 require(lines[0] == ("> " + listing[IDS.index(case)])[:width-1]

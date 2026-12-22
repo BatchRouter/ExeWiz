@@ -20,6 +20,8 @@ on:
       - scripts/verify_tally_recovery.py
       - scripts/verify_orbit_presses.py
       - scripts/verify_orbit_workers.py
+      - scripts/verify_orbit_tui_workers.py
+      - scripts/verify_orbit_topology.py
       - .github/workflows/orbit.yml
   workflow_dispatch:
     inputs:
@@ -59,6 +61,7 @@ jobs:
           "$python_cmd" -B -m unittest discover -s scripts -p test_orbit_repro.py
           "$python_cmd" -B -m unittest discover -s scripts -p test_orbit_children.py
           "$python_cmd" -B -m unittest discover -s scripts -p test_orbit_terminal.py
+          "$python_cmd" -B -m unittest discover -s scripts -p test_orbit_tui_workers.py
           cargo build --locked --no-default-features --bin ewiz
       - name: Install Linux graphics development libraries
         if: runner.os == 'Linux' && matrix.target == 'desktop'
@@ -206,6 +209,10 @@ jobs:
           else
             python3 -B scripts/orbit_terminal.py orbit-results --ewiz target/debug/ewiz
           fi
+      - name: Compare parallel terminal sessions under Linux CPU limits
+        if: runner.os == 'Linux' && matrix.target == 'desktop'
+        run: |
+          python3 -B scripts/verify_orbit_tui_workers.py orbit-results/direct/app/orbit orbit-results/packaged/app/orbit orbit-results/tui-workers
       - name: Verify the tally, focus, cancellation and saved state in private displays
         if: runner.os == 'Linux' && matrix.target == 'desktop'
         run: |
