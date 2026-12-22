@@ -10,13 +10,14 @@ use std::process::ExitCode;
 mod builder;
 mod creator;
 mod dotnet;
+use exewiz::lab;
 mod tui;
 
 #[derive(Parser)]
 #[command(
     version,
     about,
-    after_help = "Start a project  ewiz new MyGame --language web\nDiagnose         ewiz doctor MyGame\nBuild & test     ewiz build MyGame -o MyGame.ewz --test\nInteractive      ewiz tui [folder, recipe or package]\nAutomation       ewiz test MyGame.ewz --json\n\n.ewz and .ewiz use the same format."
+    after_help = "Start a project  ewiz new MyGame --language web\nDiagnose         ewiz doctor MyGame\nBuild & test     ewiz build MyGame -o MyGame.ewz --test\nTerminal         ewiz exec Tool.ewz -- --help\nInteractive      ewiz tui [folder, recipe or package]\nAutomation       ewiz test MyGame.ewz --json\n\n.ewz and .ewiz use the same format."
 )]
 struct Args {
     #[command(subcommand)]
@@ -56,6 +57,8 @@ enum Operation {
     },
     /// Use the optional ExeWiz SDK in a launched application.
     Sdk(exewiz::sdk::Sdk),
+    /// Test SDK samples or build trusted native source packages (experimental).
+    Lab(lab::Lab),
     /// Open the interactive builder and tester. Accepts a folder, recipe or package.
     Tui { input: Option<PathBuf> },
     /// Verify and temporarily extract every target without running code.
@@ -133,6 +136,16 @@ enum Operation {
         updates: bool,
         #[arg(long)]
         yes: bool,
+    },
+    /// Run a native package in this terminal and return its exit status.
+    Exec {
+        package: PathBuf,
+        /// Approve this invocation without reading a prompt from the terminal.
+        #[arg(long)]
+        yes: bool,
+        /// Pass everything after -- to the packaged command as literal arguments.
+        #[arg(last = true)]
+        args: Vec<std::ffi::OsString>,
     },
     /// Keep a private copy for this account and approve it for direct launch.
     Install {
@@ -370,10 +383,56 @@ fn confirm(app: &App, verb: &str, yes: bool, updates: bool) -> Result<()> {
     Ok(())
 }
 
+fn approve_once(question: &str) -> Result<()> {
+    ensure!(
+        io::stdin().is_terminal(),
+        "Review in a terminal or use ewiz exec --yes for a trusted file"
+    );
+    eprint!("{question} [y/N] ");
+    io::stderr().flush()?;
+    let mut reply = String::new();
+    io::stdin().read_line(&mut reply)?;
+    ensure!(
+        matches!(reply.trim().to_ascii_lowercase().as_str(), "y" | "yes"),
+        "Cancelled"
+    );
+    Ok(())
+}
+
+fn child_exit(status: std::process::ExitStatus) -> Result<ExitCode> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::ExitStatusExt;
+        if let Some(signal) = status.signal() {
+            return Ok(ExitCode::from((128 + signal) as u8));
+        }
+    }
+    std::process::exit(status.code().unwrap_or(1));
+}
+
 fn main() -> Result<ExitCode> {
     exewiz::worker_entry();
     let interactive = io::stdin().is_terminal() && io::stdout().is_terminal();
-    let command = match Args::parse().command {
+    let mut argv: Vec<_> = std::env::args_os().collect();
+    // Bundled copies should print a command the user can actually type.
+    if let Some(program) = argv.first_mut() {
+        match Path::new(&program).file_name() {
+            Some(name) if name.eq_ignore_ascii_case("ewz-cli") => *program = "ewiz".into(),
+            Some(name) if name.eq_ignore_ascii_case("ewz-cli.exe") => *program = "ewiz.exe".into(),
+            _ => {}
+        }
+    }
+    // The short form accepts only child arguments. A downloaded filename or
+    // child option must never provide consent on the user's behalf.
+    if argv.get(1).is_some_and(|arg| {
+        exewiz::package::is_package(Path::new(arg)) && !arg.as_encoded_bytes().starts_with(b"-")
+    }) {
+        argv.insert(1, "exec".into());
+        if argv.get(3).is_none_or(|arg| arg != "--") {
+            argv.insert(3, "--".into());
+        }
+    }
+    let command = match Args::parse_from(argv).command {
         Some(command) => command,
         None if interactive => Operation::Tui { input: None },
         None => {
@@ -388,6 +447,11 @@ fn main() -> Result<ExitCode> {
         Operation::Build(options) => options.run()?,
         Operation::Stage(options) => options.run()?,
         Operation::Sdk(command) => command.run()?,
+        Operation::Lab(lab) => {
+            if let Some(status) = lab.run()? {
+                return child_exit(status);
+            }
+        }
         Operation::Doctor { project, json } => {
             let result = exewiz::doctor::inspect(&project);
             if json {
@@ -503,6 +567,40 @@ fn main() -> Result<ExitCode> {
             "{}",
             serde_json::to_string_pretty(&exewiz::package::inspect(&package)?)?
         ),
+        Operation::Exec { package, yes, args } => {
+            if let Some(language) = lab::sample_language(&package) {
+                if !yes {
+                    eprintln!(
+                        "ExeWiz SDK ({language}), bundled reference sample. Compiler tools run with your permissions. The .NET SDK may download dependencies."
+                    );
+                    approve_once("Build and run this sample once?")?;
+                }
+                println!("{}", lab::terminal_sample(&package, language, &args)?);
+                return Ok(ExitCode::SUCCESS);
+            }
+            let status = if yes && exewiz::package::is_package(&package) {
+                exewiz::run_terminal_once(&package, &args)?
+            } else {
+                let app = resolve(&package)?;
+                ensure!(
+                    !exewiz::package::is_portable_target(&exewiz::target(&app.info)?),
+                    "Use ewiz run for browser, Lua or WASI packages"
+                );
+                if !app.approved && !yes {
+                    eprintln!(
+                        "{} {} ({})\n{}\nSigning key (identity unverified): {}",
+                        app.info.name,
+                        app.info.version,
+                        app.info.id,
+                        app.path.display(),
+                        app.info.signer.as_deref().unwrap_or("unsigned")
+                    );
+                    approve_once("Run native code once with your account's permissions?")?;
+                }
+                exewiz::run_terminal(&app, &args)?
+            };
+            return child_exit(status);
+        }
         Operation::Run {
             package,
             remember,

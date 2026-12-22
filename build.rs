@@ -9,7 +9,7 @@ fn main() {
     winresource::WindowsResource::new()
         .set_icon("assets/exewiz.ico")
         .set("ProductName", "ExeWiz")
-        .set("FileDescription", "ExeWiz launcher")
+        .set("FileDescription", "ExeWiz")
         .set("OriginalFilename", "ExeWiz.exe")
         .set("CompanyName", "BatchRouter")
         .compile_for("ExeWiz")

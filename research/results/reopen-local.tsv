@@ -1,0 +1,15 @@
+target	product	version	sha256	executable	first_width	first_height	repeat_width	repeat_height	removed
+linux-x64	ApiWiz	0.2.0	af6623ce2fad46a3ed2ec0ce38640cde9b707628ee3f1cfaf3eaaf4832e12d4c	apiwiz	1130	790	1130	790	yes
+linux-x64	BenchWiz	0.2.0	8b0b63622b1643c1c9b62b89817169d90dd09be66a02e95b2d6073f6e50fae08	benchwiz-desktop	1130	780	1130	780	yes
+linux-x64	CopyWiz	0.5.0	c074f5f535cee74a3eb2bf8570213f4b706e2a307903d03b27ad84710c1125b3	copywiz-desktop	780	658	780	658	yes
+linux-x64	DiskWiz	0.2.0	eb5c88cf623fbf1b54b0b85ed34b8475a9cfd68df1184725a4a2cc5844322b76	diskwiz	1240	780	1240	780	yes
+linux-x64	ExeWiz	0.5.1	c8da26ca1c04d4a34a082d6419c0cb486e9b67bdaeebdf4e2f6e62b78da80d11	ExeWiz	740	730	740	730	yes
+linux-x64	GrepWiz	0.2.0	ff6acbf2f13884f6d2458cf1a61e118d0a60c6bd78480adf23c0891a847e523c	grepwiz-desktop	1150	770	1150	770	yes
+linux-x64	HashWiz	0.2.0	1839e81692ca3c5bf091042263c40b1ace08d5e643d8ea3386799ae0ebe0f48a	hashwiz-desktop	1130	750	1130	750	yes
+linux-x64	McpWiz	0.3.0	1a33ec1f35ffc0db90f4a5fe5c9a663275770618bd0665b837151817cc8a62fa	mcpwiz-desktop	1050	775	1050	775	yes
+linux-x64	SearchWiz	0.4.4	f555afc9fe04ee45f47b56ab5be1c6813e66af49523b6727d13e9390a0f47994	searchwiz	900	620	900	620	yes
+linux-x64	SpaceWiz	0.6.4	ea32d67c2eeca17a1761bbe539d8a06921e5f9e16cd537aee9d203eab20819d4	spacewiz	1240	800	1240	800	yes
+linux-x64	StartWiz	0.2.14	22f6d513c21e9c3507d1ab4d4b4ae939136881eadc643a0a2095e7f43b0417d2	StartWiz-Setup	500	530	500	530	yes
+linux-x64	TaskWiz	0.1.0	6555f17b59f13778b4d27289e45fda9fc4595f87c6a697df7bdb55e3df21eceb	taskwiz-desktop	1216	780	1216	780	yes
+linux-x64	WatchWiz	0.2.0	f6e6211ba55f2a4a716590739bd02ffe6e3306122b86702ddd64498d4e138028	watchwiz-desktop	1130	740	1130	740	yes
+linux-x64	ZipWiz	0.3.7	b4a199ace123fc5c4874fb25060cc4aab96f792d969bc98e00e4820f8f7f9229	zipwiz-desktop	1110	710	1110	710	yes

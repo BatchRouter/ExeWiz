@@ -1,0 +1,149 @@
+{
+  "permissions": "read-only",
+  "projects": {
+    "ApiWiz": {
+      "backend_available": true,
+      "guide_only": false,
+      "operations": {}
+    },
+    "BenchWiz": {
+      "backend_available": true,
+      "guide_only": false,
+      "operations": {
+        "benchwiz_read_report": true
+      }
+    },
+    "CopyWiz": {
+      "backend_available": true,
+      "guide_only": false,
+      "operations": {
+        "copywiz_sync_preview": true
+      }
+    },
+    "CoreWiz": {
+      "backend_available": null,
+      "guide_only": true,
+      "operations": {}
+    },
+    "DesignWiz": {
+      "backend_available": null,
+      "guide_only": true,
+      "operations": {}
+    },
+    "DiskWiz": {
+      "backend_available": true,
+      "guide_only": false,
+      "operations": {
+        "diskwiz_plan": true
+      }
+    },
+    "DocWiz": {
+      "backend_available": null,
+      "guide_only": true,
+      "operations": {}
+    },
+    "ExeWiz": {
+      "backend_available": true,
+      "guide_only": false,
+      "operations": {
+        "exewiz_inspect": true,
+        "exewiz_test": true
+      }
+    },
+    "FileWiz": {
+      "backend_available": false,
+      "guide_only": false,
+      "operations": {}
+    },
+    "GrepWiz": {
+      "backend_available": true,
+      "guide_only": false,
+      "operations": {
+        "grepwiz_search": true
+      }
+    },
+    "HashWiz": {
+      "backend_available": true,
+      "guide_only": false,
+      "operations": {
+        "hashwiz_hash": true
+      }
+    },
+    "KeyWiz": {
+      "backend_available": false,
+      "guide_only": false,
+      "operations": {}
+    },
+    "McpWiz": {
+      "backend_available": null,
+      "guide_only": false,
+      "operations": {
+        "wiz_guide": true,
+        "wiz_status": true
+      }
+    },
+    "SearchWiz": {
+      "backend_available": true,
+      "guide_only": false,
+      "operations": {
+        "searchwiz_search": true
+      }
+    },
+    "ShellWiz": {
+      "backend_available": false,
+      "guide_only": false,
+      "operations": {}
+    },
+    "SpaceWiz": {
+      "backend_available": true,
+      "guide_only": false,
+      "operations": {
+        "spacewiz_scan": true
+      }
+    },
+    "StartWiz": {
+      "backend_available": true,
+      "guide_only": false,
+      "operations": {
+        "startwiz_plan": true
+      }
+    },
+    "TaskWiz": {
+      "backend_available": true,
+      "guide_only": false,
+      "operations": {}
+    },
+    "WatchWiz": {
+      "backend_available": true,
+      "guide_only": false,
+      "operations": {
+        "watchwiz_watch": true
+      }
+    },
+    "ZipWiz": {
+      "backend_available": true,
+      "guide_only": false,
+      "operations": {
+        "zipwiz_list": true,
+        "zipwiz_test": true
+      }
+    }
+  },
+  "tools": [
+    "benchwiz_read_report",
+    "copywiz_sync_preview",
+    "diskwiz_plan",
+    "exewiz_inspect",
+    "exewiz_test",
+    "grepwiz_search",
+    "hashwiz_hash",
+    "searchwiz_search",
+    "spacewiz_scan",
+    "startwiz_plan",
+    "watchwiz_watch",
+    "wiz_guide",
+    "wiz_status",
+    "zipwiz_list",
+    "zipwiz_test"
+  ]
+}

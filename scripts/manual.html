@@ -41,6 +41,7 @@ tr:hover td{background:var(--soft)}
 code{font: .91em/1.6 ui-monospace,Consolas,monospace;background:var(--chip);padding:.13em .28em;border-radius:4px}
 pre{background:#122335;color:#e6f4ff;padding:18px 20px;overflow:auto;border-radius:9px;font-size:15px;margin-block:18px}
 pre code{padding:0;background:none}
+pre span:target{background:#ffde84;color:#142332;scroll-margin-top:8em}
 summary{cursor:pointer;color:var(--accent)}
 .back{display:inline-block;font-size:14px;margin-top:20px}
 @media(max-width:800px){.layout{display:block}aside{height:auto;max-height:none;position:static;padding:16px 18px}aside p{display:none}
@@ -90,6 +91,16 @@ function current(){
     else a.removeAttribute('aria-current')
   }
 }
+function revealCitation(){
+  const target=document.getElementById(location.hash.slice(1))
+  const details=target?.closest('details')
+  if(details){
+    details.open=true
+    target.scrollIntoView({block:'center'})
+  }
+}
+addEventListener('hashchange',revealCitation)
+revealCitation()
 addEventListener('scroll',current,{passive:true})
 filter()
 current()

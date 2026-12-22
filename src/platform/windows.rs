@@ -87,10 +87,7 @@ pub(super) fn register() -> Result<()> {
 
     let (capabilities, _) = hive.create_subkey(CAPABILITIES)?;
     capabilities.set_value("ApplicationName", &"ExeWiz")?;
-    capabilities.set_value(
-        "ApplicationDescription",
-        &"Open and manage .ewz and .ewiz packages",
-    )?;
+    capabilities.set_value("ApplicationDescription", &"Run .ewz and .ewiz apps")?;
     let (associations, _) = capabilities.create_subkey("FileAssociations")?;
     for extension in PACKAGE_EXTENSIONS {
         let suffix = format!(".{extension}");
@@ -156,9 +153,29 @@ fn refresh() {
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED as i32, SHCNF_IDLIST, null(), null()) }
 }
 
+// Inno Setup installs both executables in the chosen directory. Only use
+// a sibling launcher when this process itself is running from that install.
+fn menu_launcher() -> Result<PathBuf> {
+    let personal = launcher_path()?;
+    if personal.is_file() {
+        return Ok(personal);
+    }
+    let key = RegKey::predef(HKEY_CURRENT_USER).open_subkey(
+        r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{6E0C7A52-3B1F-4C59-9E3A-5D2B8E7F0A11}_is1",
+    ).context("Enable ExeWiz file integration before creating menu shortcuts")?;
+    let installed: String = key.get_value("InstallLocation")?;
+    let current = std::env::current_exe()?.canonicalize()?;
+    let folder = Path::new(&installed).canonicalize()?;
+    ensure!(
+        current.parent() == Some(folder.as_path()),
+        "Enable file integration for this copy of ExeWiz"
+    );
+    Ok(folder.join("ExeWiz.exe"))
+}
+
 pub(super) fn shortcut(id: &str, name: &str, package: &Path) -> Result<()> {
     require_real_profile()?;
-    let launcher = launcher_path()?;
+    let launcher = menu_launcher()?;
     ensure!(
         launcher.is_file(),
         "Enable ExeWiz file integration before creating menu shortcuts"

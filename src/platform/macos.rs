@@ -196,8 +196,14 @@ fn applications() -> Result<PathBuf> {
 
 pub(super) fn shortcut(id: &str, _name: &str, package: &Path) -> Result<()> {
     require_real_profile()?;
+    // The disk image directs users to /Applications. Explicit registration
+    // also supports a bundle in the user's own Applications directory.
+    let personal = applications()?.join(BUNDLE_NAME);
+    let system = Path::new("/Applications").join(BUNDLE_NAME);
     ensure!(
-        applications()?.join(BUNDLE_NAME).is_dir(),
+        [personal, system].iter().any(|bundle| {
+            bundle.join("Contents/MacOS/ExeWiz").is_file() && verify_bundle(bundle).is_ok()
+        }),
         "Enable ExeWiz file integration before creating Applications shortcuts"
     );
     let path = shortcut_path(id)?;

@@ -17,9 +17,12 @@ PUBLIC_URL = "https://batchrouter.github.io/ExeWiz/"
 SOURCE_URL = "https://github.com/BatchRouter/ExeWiz"
 RELEASE_URL = f"{SOURCE_URL}/releases/download/v{VERSION}/"
 REQUIRED_LINKS = {
-    f"{RELEASE_URL}ExeWiz-{VERSION}-{system}-{arch}.{extension}"
-    for system, extension in (("windows", "zip"), ("linux", "tar.gz"), ("macos", "tar.gz"))
-    for arch in ("x64", "arm64")
+    f"{RELEASE_URL}ExeWiz-{VERSION}-{name}"
+    for name in (
+        "windows-x64-setup.exe", "windows-arm64-setup.exe",
+        "macos-arm64.dmg", "macos-x64.dmg",
+        "linux-x64.deb", "linux-arm64.deb", "linux-x64.rpm", "linux-arm64.rpm",
+    )
 } | {
     f"{SOURCE_URL}/releases/tag/v{VERSION}",
     f"{RELEASE_URL}SHA256SUMS",

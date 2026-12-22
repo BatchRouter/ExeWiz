@@ -1,0 +1,16 @@
+repository	version	origin	sha256	executable	menu_width	menu_height	menu_colors	file_width	file_height	file_colors	removed
+ApiWiz	0.2.0	candidate	af6623ce2fad46a3ed2ec0ce38640cde9b707628ee3f1cfaf3eaaf4832e12d4c	apiwiz	1130	790	625	1130	790	625	yes
+BenchWiz	0.2.0	candidate	8b0b63622b1643c1c9b62b89817169d90dd09be66a02e95b2d6073f6e50fae08	benchwiz-desktop	1130	780	865	1130	780	865	yes
+CopyWiz	0.5.0	candidate	c074f5f535cee74a3eb2bf8570213f4b706e2a307903d03b27ad84710c1125b3	copywiz-desktop	780	658	805	780	658	805	yes
+DiskWiz	0.2.0	candidate	eb5c88cf623fbf1b54b0b85ed34b8475a9cfd68df1184725a4a2cc5844322b76	diskwiz	1240	780	694	1240	780	694	yes
+ExeWiz	0.5.1	candidate	c8da26ca1c04d4a34a082d6419c0cb486e9b67bdaeebdf4e2f6e62b78da80d11	ExeWiz	740	730	1525	740	730	1525	yes
+GrepWiz	0.2.0	candidate	ff6acbf2f13884f6d2458cf1a61e118d0a60c6bd78480adf23c0891a847e523c	grepwiz-desktop	1150	770	695	1150	770	695	yes
+HashWiz	0.2.0	candidate	1839e81692ca3c5bf091042263c40b1ace08d5e643d8ea3386799ae0ebe0f48a	hashwiz-desktop	1130	750	791	1130	750	791	yes
+McpWiz	0.3.0	candidate	1a33ec1f35ffc0db90f4a5fe5c9a663275770618bd0665b837151817cc8a62fa	mcpwiz-desktop	1050	775	1182	1050	775	1182	yes
+SearchWiz	0.4.4	candidate	f555afc9fe04ee45f47b56ab5be1c6813e66af49523b6727d13e9390a0f47994	searchwiz	900	620	1060	900	620	1060	yes
+SpaceWiz	0.6.4	candidate	ea32d67c2eeca17a1761bbe539d8a06921e5f9e16cd537aee9d203eab20819d4	spacewiz	1240	800	833	1240	800	833	yes
+StartWiz	0.2.14	candidate	16b1599580985a8e858a8d985c37c48762a2c381b107c9942769f315cdf715dd	StartWiz-Setup	500	530	1439	500	530	1439	yes
+TaskWiz	0.1.0	candidate	6555f17b59f13778b4d27289e45fda9fc4595f87c6a697df7bdb55e3df21eceb	taskwiz-desktop	1216	780	1159	1216	780	1168	yes
+WatchWiz	0.2.0	candidate	f6e6211ba55f2a4a716590739bd02ffe6e3306122b86702ddd64498d4e138028	watchwiz-desktop	1130	740	1000	1130	740	1000	yes
+ZipWiz	0.3.7	candidate	b4a199ace123fc5c4874fb25060cc4aab96f792d969bc98e00e4820f8f7f9229	zipwiz-desktop	1110	710	823	1110	710	823	yes
+StartWiz	0.2.14	published	22f6d513c21e9c3507d1ab4d4b4ae939136881eadc643a0a2095e7f43b0417d2	StartWiz-Setup	500	530	1439	500	530	1439	yes

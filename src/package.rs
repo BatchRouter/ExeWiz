@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail, ensure};
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
+use ring::digest::{Context as DigestContext, SHA256};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, DateTime, System, ZipWriter};
 
@@ -53,6 +53,45 @@ pub const NATIVE_TARGETS: [&str; 6] = [
     "linux-x64",
     "linux-arm64",
 ];
+/// Select the native target for this launcher.
+pub fn host_target() -> Result<String> {
+    let arch = match std::env::consts::ARCH {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        other => bail!("Unsupported host CPU {other}"),
+    };
+    let name = format!("{}-{arch}", std::env::consts::OS);
+    ensure!(
+        NATIVE_TARGETS.contains(&name.as_str()),
+        "Unsupported host {name}"
+    );
+    Ok(name)
+}
+
+pub(crate) fn check_compiler_output(path: &Path) -> Result<()> {
+    let mut file = open_regular(path)?;
+    let len = file.metadata()?.len();
+    native::check_executable(
+        &host_target()?,
+        path.file_name()
+            .and_then(OsStr::to_str)
+            .context("Missing program name")?,
+        len,
+        |offset, size| {
+            ensure!(
+                offset
+                    .checked_add(size as u64)
+                    .is_some_and(|end| end <= len),
+                "Truncated compiler output"
+            );
+            file.seek(SeekFrom::Start(offset))?;
+            let mut bytes = vec![0; size];
+            file.read_exact(&mut bytes)?;
+            Ok(bytes)
+        },
+    )
+}
+
 /// Default extension for new packages, without the dot.
 pub const PRIMARY_EXTENSION: &str = "ewz";
 /// Supported extensions, with the preferred extension first.
@@ -395,7 +434,7 @@ fn write_manifest<W: Write + Seek>(
 
 /// Verify the manifest, signature if present, and every payload file.
 pub fn inspect(path: &Path) -> Result<Info> {
-    let (manifest, digest, _) = container::verify(path, None)?;
+    let (manifest, digest, _) = container::verify(path, container::Mode::Inspect)?;
     Ok(manifest.into_info(digest))
 }
 
@@ -407,17 +446,35 @@ pub(crate) fn checked_runtime(
     target: &str,
     root: &Path,
 ) -> Result<Entry> {
-    let metadata = fs::symlink_metadata(root)?;
-    ensure!(
-        metadata.is_dir() && !is_link(&metadata),
-        "Runtime location was redirected"
-    );
     let manifest = container::manifest_for_digest(path, digest)?;
     let build = manifest
         .builds
         .iter()
         .find(|b| b.target == target)
         .context("Missing installed build")?;
+    checked_build(build, root)
+}
+
+/// Stage a previously inspected archive and verify each private tree against
+/// the same manifest. A digest check brackets the complete staging pass.
+pub(crate) fn test_builds(
+    path: &Path,
+    digest: &str,
+    mut visit: impl FnMut(&Path, Entry) -> Result<()>,
+) -> Result<()> {
+    container::verify(path, container::Mode::Test(digest, &mut visit))?;
+    // Reopen the path once as well. A rename can replace a file while the
+    // original descriptor and all of its contents remain unchanged.
+    container::manifest_for_digest(path, digest)?;
+    Ok(())
+}
+
+fn checked_build(build: &Build, root: &Path) -> Result<Entry> {
+    let metadata = fs::symlink_metadata(root)?;
+    ensure!(
+        metadata.is_dir() && !is_link(&metadata),
+        "Runtime location was redirected"
+    );
     let mut files = BTreeMap::new();
     collect(root, root, &mut files, &mut Budget::new(), 0)?;
     ensure!(
@@ -446,7 +503,7 @@ pub(crate) fn checked_runtime(
     }
     Ok(Entry {
         path: root.join(&build.entry),
-        target: target.to_owned(),
+        target: build.target.clone(),
     })
 }
 
@@ -464,7 +521,10 @@ pub fn extract(path: &Path, expected_digest: &str, target: &str, dest: &Path) ->
     let staging = tempfile::Builder::new()
         .prefix(".ewiz-extract-")
         .tempdir_in(&parent)?;
-    let (_, _, entry) = container::verify(path, Some((expected_digest, target, staging.path())))?;
+    let (_, _, entry) = container::verify(
+        path,
+        container::Mode::Extract(expected_digest, target, staging.path()),
+    )?;
     let entry = entry.context("Package has no requested target")?;
     match fs::symlink_metadata(&destination) {
         Ok(metadata) => {
@@ -725,7 +785,25 @@ fn collect(
     Ok(())
 }
 
-fn open_regular(path: &Path) -> Result<File> {
+pub(crate) fn project_files(directory: &Path) -> Result<Vec<(String, PathBuf)>> {
+    let meta = fs::symlink_metadata(directory)?;
+    ensure!(
+        meta.is_dir() && !is_link(&meta),
+        "Expected an ordinary project directory"
+    );
+    let root = fs::canonicalize(directory)?;
+    let mut files = BTreeMap::new();
+    collect(&root, &root, &mut files, &mut Budget::new(), 0)?;
+    Ok(files
+        .into_keys()
+        .map(|name| {
+            let path = root.join(&name);
+            (name, path)
+        })
+        .collect())
+}
+
+pub(crate) fn open_regular(path: &Path) -> Result<File> {
     let metadata =
         fs::symlink_metadata(path).with_context(|| format!("Open {}", path.display()))?;
     ensure!(
@@ -809,7 +887,7 @@ pub fn portable_path(path: &str) -> Result<()> {
     Ok(())
 }
 
-fn validate_paths<'a>(paths: impl IntoIterator<Item = &'a str>) -> Result<()> {
+pub(crate) fn validate_paths<'a>(paths: impl IntoIterator<Item = &'a str>) -> Result<()> {
     let mut found = BTreeMap::<String, (&str, bool)>::new();
     for path in paths {
         portable_path(path)?;
@@ -840,7 +918,7 @@ fn stream(
     expected_size: u64,
     writer: &mut impl Write,
 ) -> Result<String> {
-    let mut hasher = Sha256::new();
+    let mut hasher = DigestContext::new(&SHA256);
     let mut remaining = expected_size;
     let mut buffer = [0; 64 * 1024];
     while remaining > 0 {
@@ -854,7 +932,7 @@ fn stream(
         reader.read(&mut buffer[..1])? == 0,
         "File expanded beyond its declared length"
     );
-    Ok(hex::encode(hasher.finalize()))
+    Ok(hex::encode(hasher.finish().as_ref()))
 }
 
 struct CappedWriter<'a>(&'a mut File);
@@ -945,5 +1023,30 @@ mod extension_tests {
         }
         fs::copy(new, input.join("already-packed.ewz")).unwrap();
         assert!(check(&recipe).is_err());
+    }
+}
+
+#[cfg(test)]
+mod stream_tests {
+    use super::*;
+    use sha2::{Digest, Sha256};
+
+    #[test]
+    fn copied_bytes_and_manifest_digests_are_unchanged_across_buffer_edges() {
+        for len in [0, 1, 65535, 65536, 65537, 131073] {
+            let input: Vec<_> = (0..len).map(|i| (i % 251) as u8).collect();
+            let mut output = Vec::new();
+            let digest = stream(&mut input.as_slice(), len as u64, &mut output).unwrap();
+            assert_eq!(output, input);
+            assert_eq!(digest, hex::encode(Sha256::digest(&input)));
+        }
+    }
+
+    #[test]
+    fn a_size_mismatch_is_never_an_accepted_digest() {
+        let input = vec![42; 65537];
+        for size in [0, 65536, 65538] {
+            assert!(stream(&mut input.as_slice(), size, &mut io::sink()).is_err());
+        }
     }
 }

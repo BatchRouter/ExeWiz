@@ -1,0 +1,316 @@
+name: Orbit C++ native comparison
+
+on:
+  pull_request:
+    paths:
+      - tests/orbit/**
+      - tests/orbit.sha256
+      - .gitattributes
+      - src/lab/project.rs
+      - src/manager.rs
+      - scripts/compare_orbit_hosts.py
+      - scripts/orbit*.py
+      - scripts/loopback/**
+      - scripts/orbit_msvc.cmake
+      - scripts/orbit_android.cmake
+      - scripts/orbit_android.gradle
+      - scripts/orbit_tls_windows.txt
+      - scripts/test_orbit*.py
+      - scripts/qualify_orbit.py
+      - scripts/verify_tally_recovery.py
+      - scripts/verify_orbit_presses.py
+      - scripts/verify_orbit_workers.py
+      - scripts/verify_orbit_tui_workers.py
+      - scripts/verify_orbit_topology.py
+      - .github/workflows/orbit.yml
+  workflow_dispatch:
+    inputs:
+      apple:
+        description: Run macOS and iOS instead of Linux, Windows and Android
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orbit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: ${{ matrix.host }} native C++
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.apple && '[{"host":"macos-arm64","target":"desktop","runner":"macos-26"},{"host":"macos-x64","target":"desktop","runner":"macos-26-intel"},{"host":"ios","target":"ios","runner":"macos-26"}]' || '[{"host":"linux-x64","target":"desktop","runner":"ubuntu-24.04"},{"host":"linux-arm64","target":"desktop","runner":"ubuntu-24.04-arm"},{"host":"windows-x64","target":"desktop","runner":"windows-latest"},{"host":"windows-arm64","target":"desktop","runner":"windows-11-arm"},{"host":"android","target":"android","runner":"ubuntu-24.04"}]') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build the source runner
+        shell: bash
+        run: |
+          python_cmd=python3
+          if [ "$RUNNER_OS" = Windows ]; then python_cmd=python; fi
+          "$python_cmd" -B -m unittest discover -s scripts -p test_orbit.py
+          "$python_cmd" -B -m unittest discover -s scripts -p test_orbit_android_tls.py
+          "$python_cmd" -B -m unittest discover -s scripts -p test_orbit_scaling.py
+          "$python_cmd" -B -m unittest discover -s scripts -p test_orbit_repro.py
+          "$python_cmd" -B -m unittest discover -s scripts -p test_orbit_children.py
+          "$python_cmd" -B -m unittest discover -s scripts -p test_orbit_terminal.py
+          "$python_cmd" -B -m unittest discover -s scripts -p test_orbit_tui_workers.py
+          cargo build --locked --no-default-features --bin ewiz
+      - name: Install Linux graphics development libraries
+        if: runner.os == 'Linux' && matrix.target == 'desktop'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev libgl1-mesa-dri xvfb xauth xdotool python3-pil python3-cryptography
+      - name: Prepare software OpenGL for this Windows test only
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
+          $hashes = @{
+            arm64 = 'b71d3817287eb3ef0f4306b777f68a11e3674e9c1e869e5c83717b60adc15576'
+            x64 = '904093888e5ddd8a07388929341a75499f45ff6c5c2927fe2ad071a6ad004de8'
+          }
+          $archive = Join-Path $env:RUNNER_TEMP 'llvmpipe.7z'
+          curl.exe -fsSL --retry 3 --max-time 300 -o $archive "https://github.com/mmozeiko/build-mesa/releases/download/26.3.2/mesa-llvmpipe-$arch-26.3.2.7z"
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $hashes[$arch]) { throw 'Incorrect Mesa archive' }
+          7z e $archive opengl32.dll "-o$env:RUNNER_TEMP" -y
+          "ORBIT_TEST_MESA=$env:RUNNER_TEMP/opengl32.dll" >> $env:GITHUB_ENV
+      - name: Prepare Android build tools and an empty emulator
+        if: matrix.target == 'android'
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          tools=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print | sort -V | tail -1)
+          test -x "$tools"
+          tool_dir=$(dirname "$tools")
+          export PATH="$tool_dir:$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://services.gradle.org/distributions/gradle-8.9-bin.zip -o gradle.zip
+          echo 'd725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab  gradle.zip' | sha256sum -c
+          unzip -q gradle.zip
+          echo "$RUNNER_TEMP/gradle-8.9/bin" >> "$GITHUB_PATH"
+          image='system-images;android-35;google_apis;x86_64'
+          sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0' 'build-tools;34.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1' emulator "$image"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+      - name: Boot the Android emulator
+        id: android_boot
+        if: matrix.target == 'android'
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          tools=$(find "$ANDROID_HOME/cmdline-tools" -type f -name avdmanager -print | sort -V | tail -1)
+          image='system-images;android-35;google_apis;x86_64'
+          sudo chown "$USER" /dev/kvm
+          export ANDROID_USER_HOME="$RUNNER_TEMP/avd-home"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$tools" create avd --force --name Orbit --package "$image" --device pixel_6 --path "$ANDROID_AVD_HOME/Orbit.avd"
+          test -s "$ANDROID_AVD_HOME/Orbit.avd/config.ini"
+          # Some command line tools place the index in a different preferences directory.
+          if [ ! -s "$ANDROID_AVD_HOME/Orbit.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/Orbit.avd" > "$ANDROID_AVD_HOME/Orbit.ini"
+          fi
+          emulator="$ANDROID_HOME/emulator/emulator"
+          "$emulator" -list-avds | grep -Fx Orbit
+          adb start-server
+          "$emulator" -avd Orbit -port 5554 -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader > emulator.log 2>&1 &
+          pid=$!
+          for _ in {1..100}; do
+            if ! kill -0 "$pid"; then tail -100 emulator.log; exit 1; fi
+            if adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            sleep 3
+          done
+          adb -s emulator-5554 shell getprop sys.boot_completed | grep -q 1 || { tail -100 emulator.log; exit 1; }
+          echo "DEVICE=emulator-5554" >> "$GITHUB_ENV"
+      - name: Collect native Android builds if the emulator could not boot
+        if: failure() && steps.android_boot.outcome == 'failure'
+        run: |
+          python3 -B scripts/orbit.py android orbit-results --ewiz "$PWD/target/debug/ewiz"
+      - name: Boot an empty iPhone simulator
+        if: matrix.target == 'ios'
+        run: |
+          xcodebuild -version
+          xcrun -sdk iphonesimulator metal --version || xcodebuild -downloadComponent MetalToolchain
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for r, devices in json.load(sys.stdin)["devices"].items() if ".iOS-" in r for d in devices if d["name"].startswith("iPhone") and d["state"] == "Shutdown"))')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+      - name: Compare ordinary and packaged desktop builds
+        if: matrix.target == 'desktop'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            ORBIT_REQUIRE_TLS_PEER=1 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x920x24 -noreset -nolisten tcp' /usr/bin/python3 -B scripts/orbit.py desktop orbit-results --ewiz "$PWD/target/debug/ewiz"
+          elif [ "$RUNNER_OS" = Windows ]; then
+            python -m venv .orbit-peer
+            .orbit-peer/Scripts/python.exe -m pip install --only-binary=:all: --require-hashes -r scripts/orbit_tls_windows.txt
+            ORBIT_REQUIRE_TLS_PEER=1 .orbit-peer/Scripts/python.exe -B scripts/orbit.py desktop orbit-results --ewiz target/debug/ewiz.exe
+          else
+            python3 -B scripts/orbit.py desktop orbit-results --ewiz "$PWD/target/debug/ewiz"
+          fi
+      - name: Repeat IPv4 and IPv6 with shared and independent workers
+        if: >-
+          !cancelled() && matrix.target == 'desktop' && runner.os != 'macOS' &&
+          hashFiles('orbit-results/packaged/native.json') != ''
+        shell: bash
+        run: |
+          python_cmd=python3
+          if [ "$RUNNER_OS" = Windows ]; then python_cmd=python; fi
+          cmake -S scripts/loopback -B loopback-build -DCMAKE_BUILD_TYPE=Release
+          cmake --build loopback-build --config Release --parallel 2
+          status=0
+          ctest --test-dir loopback-build -C Release -V --output-log "$PWD/orbit-results/loopback-stress.log" || status=1
+          "$python_cmd" -B scripts/orbit_loopback.py orbit-results || status=1
+          exit "$status"
+      - name: Compare ordinary and packaged mobile builds
+        if: matrix.target != 'desktop'
+        run: |
+          interpreter=python3
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends python3-cryptography
+            interpreter=/usr/bin/python3
+          fi
+          "$interpreter" -B scripts/orbit.py ${{ matrix.target }} orbit-results --ewiz "$PWD/target/debug/ewiz" --device "$DEVICE"
+      - name: Check identical package bytes on every host
+        shell: bash
+        run: |
+          python_cmd=python3
+          if [ "$RUNNER_OS" = Windows ]; then python_cmd=python; fi
+          "$python_cmd" -c "from pathlib import Path; import hashlib; assert hashlib.sha256(Path('orbit-results/Orbit-cpp.ewz').read_bytes()).hexdigest() == Path('tests/orbit.sha256').read_text().split()[0]"
+      - name: Rehearse signed native installation and recovery in temporary profiles
+        if: matrix.target == 'desktop' && runner.os != 'macOS'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            python -B scripts/orbit_install.py orbit-results --ewiz target/debug/ewiz.exe
+          else
+            python3 -B scripts/orbit_install.py orbit-results --ewiz target/debug/ewiz
+          fi
+      - name: Check native and EWZ terminal launches in private consoles
+        if: matrix.target == 'desktop' && runner.os != 'macOS'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            python -B scripts/orbit_terminal.py orbit-results --ewiz target/debug/ewiz.exe
+          else
+            python3 -B scripts/orbit_terminal.py orbit-results --ewiz target/debug/ewiz
+          fi
+      - name: Compare parallel terminal sessions under Linux CPU limits
+        if: runner.os == 'Linux' && matrix.target == 'desktop'
+        run: |
+          python3 -B scripts/verify_orbit_tui_workers.py orbit-results/direct/app/orbit orbit-results/packaged/app/orbit orbit-results/tui-workers
+      - name: Verify the tally, focus, cancellation and saved state in private displays
+        if: runner.os == 'Linux' && matrix.target == 'desktop'
+        run: |
+          for side in direct packaged; do
+            /usr/bin/python3 -B scripts/orbit_interaction.py "orbit-results/$side/app/orbit" "orbit-results/$side-interaction"
+            /usr/bin/python3 -B scripts/verify_orbit_presses.py "orbit-results/$side/app/orbit" "orbit-results/$side-presses"
+            /usr/bin/python3 -B scripts/verify_tally_recovery.py "orbit-results/$side/app/orbit" "orbit-results/$side-recovery"
+          done
+      - name: Verify Windows input and profile reopening
+        if: runner.os == 'Windows' && runner.environment == 'github-hosted'
+        shell: bash
+        run: |
+          for side in direct packaged; do
+            python -B scripts/orbit_windows_interaction.py "orbit-results/$side/app/orbit.exe" "orbit-results/$side-interaction"
+          done
+      - name: Measure serial and automatic CPU workloads in both builds
+        if: matrix.target == 'desktop' && runner.os != 'macOS'
+        shell: bash
+        run: |
+          python_cmd=python3
+          if [ "$RUNNER_OS" = Windows ]; then python_cmd=python; fi
+          "$python_cmd" -B scripts/orbit_scaling.py orbit-results
+      - name: Check CPU affinity and worker limits
+        if: runner.os == 'Linux' && matrix.target == 'desktop'
+        run: |
+          for side in direct packaged; do
+            python3 -B scripts/verify_orbit_workers.py "orbit-results/$side/app/orbit" "orbit-results/$side-workers"
+          done
+      - name: Replay independent data and process checks
+        if: runner.os == 'Linux' && matrix.target == 'desktop'
+        run: |
+          python3 -B scripts/orbit_controls.py orbit-results/direct/app/orbit orbit-results/direct-controls --seed 42
+          python3 -B scripts/orbit_controls.py orbit-results/packaged/app/orbit orbit-results/packaged-controls --compare orbit-results/direct-controls/report.json
+      - name: Check archive rejection, interrupted builds and native executables
+        if: runner.os == 'Linux' && matrix.target == 'desktop'
+        run: |
+          python3 -B scripts/orbit_build_checks.py --ewiz "$PWD/target/debug/ewiz" --output orbit-results/build-controls \
+            --native orbit-results/direct/app/orbit --native orbit-results/packaged/app/orbit
+      - name: Require byte-identical desktop applications after independent builds
+        if: matrix.target == 'desktop' && runner.os != 'macOS'
+        shell: bash
+        run: |
+          python_cmd=python3
+          if [ "$RUNNER_OS" = Windows ]; then python_cmd=python; fi
+          "$python_cmd" -B scripts/orbit_repro.py orbit-results
+      - name: Save project, binaries, screenshots and measurements
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: orbit-${{ matrix.host }}
+          path: orbit-results
+          if-no-files-found: warn
+
+  rebuild_windows:
+    if: ${{ !inputs.apple }}
+    name: ${{ matrix.host }} independent compilation
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - host: windows-x64
+            runner: windows-latest
+          - host: windows-arm64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compile the same project at the standard and alternate paths
+        run: python -B scripts/orbit_windows_rebuild.py orbit-results
+      - name: Save independent builds and maps
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: repeat-${{ matrix.host }}
+          path: |
+            orbit-results/repeat
+            orbit-results/moved
+
+  verify_windows:
+    name: Verify Windows binaries across jobs
+    needs: [compare, rebuild_windows]
+    if: ${{ !cancelled() && !inputs.apple && needs.rebuild_windows.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: '*-windows-*'
+          path: artifacts
+      - name: Verify both CPU targets without loading the artifacts
+        run: python3 -B scripts/orbit_windows_rebuild.py artifacts --verify windows-repeat.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rebuild-evidence
+          path: windows-repeat.json

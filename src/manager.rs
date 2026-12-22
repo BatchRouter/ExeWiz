@@ -366,6 +366,32 @@ fn copy_bounded(from: impl Read, temp: &mut NamedTempFile, limit: u64) -> Result
     Ok(())
 }
 
+// The profile lock serializes managed copies. A killed writer cannot run
+// NamedTempFile's destructor. Reserve one staging name in the private apps
+// directory so the next operation can recover without sweeping other files.
+const INCOMING: &str = ".exewiz-managed-copy.part";
+
+fn clear_incoming() -> Result<PathBuf> {
+    let dir = folder("apps")?;
+    let path = dir.join(INCOMING);
+    match path.symlink_metadata() {
+        Ok(meta) => {
+            ensure!(meta.is_file(), "Unexpected managed staging path");
+            fs::remove_file(path).context("Could not clear the interrupted managed copy")?;
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => (),
+        Err(e) => return Err(e.into()),
+    }
+    Ok(dir)
+}
+
+fn managed_copy() -> Result<NamedTempFile> {
+    Ok(tempfile::Builder::new()
+        .prefix(INCOMING)
+        .rand_bytes(0)
+        .tempfile_in(clear_incoming()?)?)
+}
+
 /// Only copy verified bytes into a managed file. Never adopt another app's
 /// identity based on a matching display name or untrusted package ID.
 pub fn install(app: &App, updates: bool) -> Result<String> {
@@ -390,7 +416,7 @@ pub fn install(app: &App, updates: bool) -> Result<String> {
         true
     };
     if replace {
-        let mut temp = NamedTempFile::new_in(folder("apps")?)?;
+        let mut temp = managed_copy()?;
         copy_bounded(File::open(&app.path)?, &mut temp, package::MAX_ARCHIVE)?;
         ensure!(
             package::inspect(temp.path())? == app.info,
@@ -421,6 +447,7 @@ pub fn remove(app: &App) -> Result<String> {
         "Only managed apps can be removed"
     );
     unchanged(app)?;
+    clear_incoming()?;
     let runtime = runtime_path(&app.path, &app.info.digest)?;
     let clean = runtime.is_dir()
         && package::checked_runtime(&app.path, &app.info.digest, &target(&app.info)?, &runtime)
@@ -478,8 +505,12 @@ fn fetch(source: &str, temp: &mut NamedTempFile) -> Result<bool> {
 fn refresh(app: &App, approved: bool, updates: bool) -> Result<Option<Info>> {
     check_opt_in(&app.info, true)?;
     let source = app.info.update.as_deref().context("No update source")?;
-    let mut temp = NamedTempFile::new_in(app.path.parent().context("Invalid package path")?)
-        .context("Cannot write next to the package. Move it to a writable folder.")?;
+    let mut temp = if app.installed {
+        managed_copy()?
+    } else {
+        NamedTempFile::new_in(app.path.parent().context("Invalid package path")?)
+            .context("Cannot write next to the package. Move it to a writable folder.")?
+    };
     let remote = fetch(source, &mut temp)?;
     let next = package::inspect(temp.path()).context("Update did not pass verification")?;
     if !newer(&app.info, &next)? {
@@ -563,6 +594,19 @@ pub fn play_tested(app: &App) -> Result<String> {
 }
 
 fn launch_version(app: &App, preferences: Option<(bool, bool)>) -> Result<String> {
+    let (info, note, output) = launch_parts(app, preferences)?;
+    Ok(format!(
+        "Opened {} {}.{note}{output}",
+        info.name, info.version
+    ))
+}
+
+/// Launch and return the version that ran, any note for the person and the
+/// output of a portable program, unformatted.
+pub(crate) fn launch_parts(
+    app: &App,
+    preferences: Option<(bool, bool)>,
+) -> Result<(Info, String, String)> {
     let guard = lock()?;
     unchanged(app)?;
     let (remember, updates) = preferences.unwrap_or_default();
@@ -585,8 +629,64 @@ fn launch_version(app: &App, preferences: Option<(bool, bool)>) -> Result<String
     }
     drop(guard);
     let output = crate::runtime::launch(&info, &entry)?;
-    Ok(format!(
-        "Opened {} {}.{note}{output}",
-        info.name, info.version
-    ))
+    Ok((info, note, output))
+}
+
+/// Run the exact reviewed native version, without fetching an update or
+/// changing its receipt. Keep the caller's working directory and standard I/O.
+pub fn run_terminal(app: &App, args: &[std::ffi::OsString]) -> Result<std::process::ExitStatus> {
+    let guard = lock()?;
+    unchanged(app)?;
+    launch_terminal(app, args, guard)
+}
+
+/// The caller has explicitly approved this path for one run. Inspect the
+/// complete archive under the manager lock, then stage those exact bytes.
+/// No earlier App or permission decision can be supplied by the caller.
+pub fn run_terminal_once(
+    path: &Path,
+    args: &[std::ffi::OsString],
+) -> Result<std::process::ExitStatus> {
+    let guard = lock()?;
+    let app = review(path)?;
+    launch_terminal(&app, args, guard)
+}
+
+fn launch_terminal(
+    app: &App,
+    args: &[std::ffi::OsString],
+    guard: File,
+) -> Result<std::process::ExitStatus> {
+    ensure!(
+        !package::is_portable_target(&target(&app.info)?),
+        "Use ewiz run for browser, Lua or WASI packages"
+    );
+    let (entry, preserved) = stage(&app.path, &app.info)?;
+    if let Some(old) = preserved {
+        eprintln!("Previous files kept at {}", old.display());
+    }
+    // A package can ship a separate CLI alongside its desktop entry. The
+    // entire tree, including this companion, was just checked against the archive.
+    let companion = entry.path.with_file_name(if cfg!(windows) {
+        "ewz-cli.exe"
+    } else {
+        "ewz-cli"
+    });
+    let binary = if companion.try_exists()? {
+        platform::copy_origin(&app.path, &companion, false)?;
+        &companion
+    } else {
+        &entry.path
+    };
+    ensure!(
+        binary.symlink_metadata()?.is_file(),
+        "No terminal executable. Include ewz-cli next to the desktop app"
+    );
+    let env = crate::sdk::environment(&app.info, &entry)?;
+    drop(guard);
+    std::process::Command::new(binary)
+        .envs(env)
+        .args(args)
+        .status()
+        .context("Could not run the packaged command in this terminal")
 }
