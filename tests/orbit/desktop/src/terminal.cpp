@@ -30,6 +30,23 @@ std::string caption(const Check &item) {
     return item.id + "  " + std::string(title(item.id));
 }
 
+void paragraph(Lines &lines, const std::string &label, std::string_view text, int width) {
+    // Wrap at a word boundary when possible. A long identifier must also advance.
+    const std::size_t room = width - 11;
+    bool first = true;
+    do {
+        auto n = std::min(room, text.size());
+        if (n < text.size()) {
+            const auto space = text.rfind(' ', n);
+            if (space != text.npos && space > 0) n = space;
+        }
+        lines.push_back((first ? label : "          ") + std::string(text.substr(0, n)));
+        first = false;
+        text.remove_prefix(n);
+        while (!text.empty() && text.front() == ' ') text.remove_prefix(1);
+    } while (!text.empty());
+}
+
 Lines page(const std::vector<Check> &rows, int selected, Size size, const std::string &state) {
     const auto [width, height] = size;
     const auto &item = rows[selected];
@@ -38,7 +55,14 @@ Lines page(const std::vector<Check> &rows, int selected, Size size, const std::s
         lines = {"> " + caption(item), item.status, state, "j/k move  q quit"};
     } else {
         const int count = static_cast<int>(rows.size());
-        const int capacity = std::min(height - 6, count);
+        Lines details;
+        paragraph(details, "Expected  ", item.expected, width);
+        paragraph(details, "Observed  ", item.observed, width);
+        if (int(details.size()) > height - 5) {
+            details.resize(height - 5);
+            details.back() = "... press e to export full results";
+        }
+        const int capacity = std::min(height - 4 - int(details.size()), count);
         const int first = std::clamp(selected - capacity/2, 0, count - capacity);
         lines = {"Orbit Lab   " + std::to_string(selected+1) + "/" + std::to_string(count) +
                  "   " + state, "j/k move   g/G first/last   q quit"};
@@ -47,8 +71,7 @@ Lines page(const std::vector<Check> &rows, int selected, Size size, const std::s
             lines.push_back(std::string(i == selected ? "> " : "  ") + row.id + "  " + row.status +
                 std::string(11 - row.status.size(), ' ') + std::string(title(row.id)));
         }
-        lines.push_back("Expected  " + item.expected);
-        lines.push_back("Observed  " + item.observed);
+        lines.insert(lines.end(), details.begin(), details.end());
         lines.push_back("r run checks   c cancel   e export");
         lines.push_back("Graphics need the desktop window");
     }

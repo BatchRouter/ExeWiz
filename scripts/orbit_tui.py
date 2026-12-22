@@ -86,7 +86,7 @@ class Console:
         self.members = members
         self.alone = {os.getpid()}
         require(self.members() == self.alone, "Expected a new private console")
-        self.kernel = ctypes.windll.kernel32
+        self.kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         self.input = os.open("CONIN$", os.O_RDWR | os.O_BINARY)
         self.stdout = os.open("CONOUT$", os.O_RDWR | os.O_BINARY)
         self.handle = ctypes.c_void_p(msvcrt.get_osfhandle(self.input))
@@ -128,7 +128,8 @@ class Console:
                 require(self.kernel.SetConsoleScreenBufferSize(out, max(width, width_now) | (max(height, height_now) << 16)),
                         "Cannot grow console buffer")
             rect = (ctypes.c_short * 4)(0, 0, width-1, height-1)
-            require(self.kernel.SetConsoleWindowInfo(out, True, rect), "Cannot resize private console")
+            if not self.kernel.SetConsoleWindowInfo(out, True, rect):
+                raise OSError(ctypes.get_last_error(), f"Cannot resize console to {width}x{height}")
 
     def key(self, key):
         data = b""
@@ -190,7 +191,8 @@ def session(command, cwd, env, crash, members):
             try:
                 def expect(marker, timeout=15):
                     def match():
-                        require(proc.poll() is None, f"Closed before {marker} with {proc.returncode}")
+                        if proc.poll() is not None:
+                            raise ValueError(f"Exited {proc.returncode} before {marker}, {proc.stderr.read(256)!r}")
                         lines, colors = device.screen()
                         compact = marker in ("> R10  Recovery", "> R09  Compatibility")
                         footer = "j/k move  q quit" if compact else "Graphics need the desktop window"
@@ -202,6 +204,8 @@ def session(command, cwd, env, crash, members):
                     except ValueError as exc:
                         raise ValueError(f"TUI expected {marker}, saw {device.screen()[0][:5]}") from exc
                     snapshots.append(frame)
+                    if os.name == "nt":
+                        print("Private console", marker, len(frame["lines"]), frame["colors"], flush=True)
                 if os.name == "nt":
                     until(lambda: any("Orbit Lab" in line for line in device.screen()[0]))
                     device.resize(*WIDE)
@@ -231,8 +235,12 @@ def session(command, cwd, env, crash, members):
                     expect("Saved results-")
                     device.key("q")
                 status = proc.wait(timeout=15)
-                until(lambda: device.restored(before))
-                require(not proc.stderr.read(), "Unexpected TUI error output")
+                try:
+                    until(lambda: device.restored(before))
+                except ValueError as exc:
+                    raise ValueError(f"Console restoration failed after exit {status}, crash={crash}") from exc
+                errors = proc.stderr.read()
+                require(not errors, f"Unexpected TUI error output {errors[:256]!r}")
             finally:
                 if proc.poll() is None:
                     if os.name == "nt":

@@ -235,8 +235,12 @@ if __name__ == "__main__":
         info = sp.STARTUPINFO()
         info.dwFlags |= sp.STARTF_USESHOWWINDOW
         info.wShowWindow = sp.SW_HIDE
-        sp.run([sys.executable, "-B", __file__, "--private-console", *sys.argv[1:]],
-               startupinfo=info, creationflags=sp.CREATE_NEW_CONSOLE, check=True, timeout=480)
+        # Forward diagnostics from the hidden console, including its original traceback.
+        result = sp.run([sys.executable, "-B", __file__, "--private-console", *sys.argv[1:]],
+                        startupinfo=info, creationflags=sp.CREATE_NEW_CONSOLE,
+                        stdin=sp.DEVNULL, stdout=sp.PIPE, stderr=sp.STDOUT, timeout=480)
+        sys.stdout.buffer.write(result.stdout)
+        raise SystemExit(result.returncode)
     else:
         if os.name == "nt":
             del sys.argv[1]
