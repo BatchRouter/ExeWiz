@@ -357,3 +357,42 @@ fn renamed_binary_is_not_a_browser_package() {
     lab.fails(&["quick", "game", "-o", "demo.ewiz"], "text HTML");
     assert!(!lab.path().join("demo.ewiz").exists());
 }
+
+#[test]
+fn managed_transfers_recover_only_the_reserved_partial_file() {
+    let lab = Lab::new();
+    let dir = lab.path().join("user/apps");
+    fs::create_dir_all(&dir).unwrap();
+    let partial = dir.join(".exewiz-managed-copy.part");
+    let other = dir.join("my-file.part");
+    fs::write(&other, "keep").unwrap();
+    lab.release("publisher", "1.0.0", "original.ewz");
+    lab.release("publisher", "1.1.0", "latest.ewiz");
+    for args in [
+        &["install", "original.ewz", "--yes"][..],
+        &["update", "org.exewiz.test-game"],
+        &["remove", "org.exewiz.test-game", "--yes"],
+    ] {
+        fs::write(&partial, "interrupted").unwrap();
+        lab.ok(args);
+        assert!(!partial.exists());
+        assert_eq!(fs::read(&other).unwrap(), b"keep");
+    }
+    fs::create_dir(&partial).unwrap();
+    lab.fails(
+        &["install", "original.ewz", "--yes"],
+        "Unexpected managed staging path",
+    );
+    assert!(partial.is_dir());
+    #[cfg(unix)]
+    {
+        fs::remove_dir(&partial).unwrap();
+        std::os::unix::fs::symlink(&other, &partial).unwrap();
+        lab.fails(
+            &["install", "original.ewz", "--yes"],
+            "Unexpected managed staging path",
+        );
+        assert!(partial.is_symlink());
+        assert_eq!(fs::read(other).unwrap(), b"keep");
+    }
+}

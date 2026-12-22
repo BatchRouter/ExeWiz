@@ -366,6 +366,32 @@ fn copy_bounded(from: impl Read, temp: &mut NamedTempFile, limit: u64) -> Result
     Ok(())
 }
 
+// The profile lock serializes managed copies. A killed writer cannot run
+// NamedTempFile's destructor. Reserve one staging name in the private apps
+// directory so the next operation can recover without sweeping other files.
+const INCOMING: &str = ".exewiz-managed-copy.part";
+
+fn clear_incoming() -> Result<PathBuf> {
+    let dir = folder("apps")?;
+    let path = dir.join(INCOMING);
+    match path.symlink_metadata() {
+        Ok(meta) => {
+            ensure!(meta.is_file(), "Unexpected managed staging path");
+            fs::remove_file(path).context("Could not clear the interrupted managed copy")?;
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => (),
+        Err(e) => return Err(e.into()),
+    }
+    Ok(dir)
+}
+
+fn managed_copy() -> Result<NamedTempFile> {
+    Ok(tempfile::Builder::new()
+        .prefix(INCOMING)
+        .rand_bytes(0)
+        .tempfile_in(clear_incoming()?)?)
+}
+
 /// Only copy verified bytes into a managed file. Never adopt another app's
 /// identity based on a matching display name or untrusted package ID.
 pub fn install(app: &App, updates: bool) -> Result<String> {
@@ -390,7 +416,7 @@ pub fn install(app: &App, updates: bool) -> Result<String> {
         true
     };
     if replace {
-        let mut temp = NamedTempFile::new_in(folder("apps")?)?;
+        let mut temp = managed_copy()?;
         copy_bounded(File::open(&app.path)?, &mut temp, package::MAX_ARCHIVE)?;
         ensure!(
             package::inspect(temp.path())? == app.info,
@@ -421,6 +447,7 @@ pub fn remove(app: &App) -> Result<String> {
         "Only managed apps can be removed"
     );
     unchanged(app)?;
+    clear_incoming()?;
     let runtime = runtime_path(&app.path, &app.info.digest)?;
     let clean = runtime.is_dir()
         && package::checked_runtime(&app.path, &app.info.digest, &target(&app.info)?, &runtime)
@@ -478,8 +505,12 @@ fn fetch(source: &str, temp: &mut NamedTempFile) -> Result<bool> {
 fn refresh(app: &App, approved: bool, updates: bool) -> Result<Option<Info>> {
     check_opt_in(&app.info, true)?;
     let source = app.info.update.as_deref().context("No update source")?;
-    let mut temp = NamedTempFile::new_in(app.path.parent().context("Invalid package path")?)
-        .context("Cannot write next to the package. Move it to a writable folder.")?;
+    let mut temp = if app.installed {
+        managed_copy()?
+    } else {
+        NamedTempFile::new_in(app.path.parent().context("Invalid package path")?)
+            .context("Cannot write next to the package. Move it to a writable folder.")?
+    };
     let remote = fetch(source, &mut temp)?;
     let next = package::inspect(temp.path()).context("Update did not pass verification")?;
     if !newer(&app.info, &next)? {

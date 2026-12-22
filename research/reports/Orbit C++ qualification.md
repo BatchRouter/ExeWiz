@@ -140,6 +140,21 @@ python3 -B scripts/verify_orbit_library_faults.py tests/orbit orbit-results/dire
 python3 -B scripts/verify_orbit_library_faults.py tests/orbit orbit-results/packaged/app orbit-results/faults-packaged
 ```
 
+## R02–R04 managed desktop installations
+
+Run the [installer rehearsal](../../scripts/orbit_install.py) on Linux or Windows after the ordinary and EWZ builds finish. Use output that you just built and trust. The commands execute both native programs under your account. The driver creates separate temporary profiles for each trial, keeps private signing keys out of the evidence directory and never registers a file handler. On Windows, pass the path to `ewiz.exe`.
+
+```sh
+python3 -B scripts/orbit_install.py orbit-results --ewiz target/debug/ewiz
+```
+
+The reviewed source EWZ stays unchanged. For each build, the driver makes two signed native packages with the same executable, extension and assets. It changes the version and adds a matching text marker so that a stale extraction is visible. A third package has a different signing key. These local fixtures have a temporary update address and no public publisher identity.
+
+- Install 1.0.0, execute the tally command and load the native extension through the managed app ID. Damage a staged data file, launch again and verify both a clean runtime and a preserved copy of the damaged file.
+- Reject a half archive, an altered byte and a different publisher. On Linux, terminate the installer and updater at 64 KiB with SIGXFSZ. Check the exact partial bytes and the library state. Repeat the update with the signal ignored so the write returns an error. Verify that the prior package, approval, update choice and saved tally survive.
+- Apply 1.1.0. Run P08 through the installed ID with one worker and again with automatic scheduling. Verify 32 batches in each run and require the launcher to preserve exit code 3 while external race and leak checks remain open. Reject an automatic downgrade, then remove and reinstall 1.0.0 for deliberate recovery. Check each release after launch. Remove it again and verify the receipts, runtime folders, preserved file, original packages and pre-existing tally.
+- Review `direct-install/` and `packaged-install/`. Each contains command arguments, exit codes, diagnostics, timings, file digests and five B09 reports. These checks cover app-level management with local files. Public signatures, HTTPS interruption, clean OS accounts, menu integration, physical input and actual upgrades from a previous public binary require separate evidence.
+
 ## S10 database and archive evidence
 
 Use an isolated temporary database. The portable check stores a raw archive, changes both the schema and the payload in one transaction, proves the old row is still readable through another connection, checks contention, rolls back and commits a second migration. Compare each 17-byte read with the source, including the final short read. Reject a one-byte read beyond the end. Require a clean integrity check on reopen. The archive test also rejects truncated prefixes, corrupt headers, invalid runs and incorrect CRCs.
@@ -182,10 +197,10 @@ To compare a hosted run, use a checkout with the same project sources and packag
 
 ```sh
 gh run download "$RUN_ID" --dir "tests/build/C++/downloads/$RUN_ID"
-python3 -B scripts/compare_orbit_hosts.py --interactions "tests/build/C++/downloads/$RUN_ID" "tests/build/C++/comparisons/$RUN_ID"
+python3 -B scripts/compare_orbit_hosts.py --interactions --installs "tests/build/C++/downloads/$RUN_ID" "tests/build/C++/comparisons/$RUN_ID"
 ```
 
-Use `--interactions` for current candidates with Python Pillow installed. The audit decodes the captured images and checks the Linux focus rings and tally pixels. Omit it to inspect older runs that lack input traces. Their input column will read “Not audited”. Keep these checks separate from physical input and accessibility review.
+Use `--installs` to replay the four desktop hosts’ installation logs and case exports without executing any binaries. Omit it for older runs that lack these records. Use `--interactions` for current candidates with Python Pillow installed. The audit decodes the captured images and checks the Linux focus rings and tally pixels. Omit it to inspect older runs that lack input traces. Their input column will read “Not audited”. Keep these checks separate from physical input and accessibility review.
 
 - On Linux, the [window test](../../scripts/orbit_interaction.py) uses a private X display and profile. It checks the visible tally and keyboard focus, reopens the app, tests a second window and preserves a damaged save. Cancel a run, start another and export twice. During the six-second trial, `running` must be true and G04 must still be pending. At completion, `running` must be false. A previous build incorrectly reported completion as soon as the background work ended.
   For functional checks the driver now waits for the button to show hover, holds a single press through two new rendered frames and waits for hover to clear after release. It never submits a second click automatically. Keep short-pulse input loss and actual input-to-present latency in U07. A successful held click cannot stand in for those measurements.

@@ -7,6 +7,8 @@ on:
       - tests/orbit.sha256
       - .gitattributes
       - src/lab/project.rs
+      - src/manager.rs
+      - scripts/compare_orbit_hosts.py
       - scripts/orbit*.py
       - scripts/test_orbit*.py
       - scripts/qualify_orbit.py
@@ -154,6 +156,15 @@ jobs:
           python_cmd=python3
           if [ "$RUNNER_OS" = Windows ]; then python_cmd=python; fi
           "$python_cmd" -c "from pathlib import Path; import hashlib; assert hashlib.sha256(Path('orbit-results/Orbit-cpp.ewz').read_bytes()).hexdigest() == Path('tests/orbit.sha256').read_text().split()[0]"
+      - name: Rehearse signed native installation and recovery in temporary profiles
+        if: matrix.target == 'desktop' && runner.os != 'macOS'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            python -B scripts/orbit_install.py orbit-results --ewiz target/debug/ewiz.exe
+          else
+            python3 -B scripts/orbit_install.py orbit-results --ewiz target/debug/ewiz
+          fi
       - name: Verify the tally, focus, cancellation and saved state in private displays
         if: runner.os == 'Linux' && matrix.target == 'desktop'
         run: |

@@ -13,6 +13,7 @@ from pathlib import Path
 from orbit import ROOT, check_apk, check_catalog, check_parallel, check_rendered_catalog, check_graphics, fingerprint, require
 from orbit_database import verify_recovery
 import orbit_extension
+import orbit_install
 from orbit_build_checks import digest, native_target, verify_archive
 from orbit_interaction import has_focus, record, value_image
 from qualify_orbit import IDS, pinned, unique
@@ -175,7 +176,7 @@ def check_image(path):
         return image.convert("RGB")
 
 
-def compare(folder, host, sources, pin, interactions=False):
+def compare(folder, host, sources, pin, interactions=False, installs=False):
     verify_archive(folder / "Orbit-cpp.ewz", sources, pin)
     sides = {side: inspect_side(folder / side, host, sources) for side in ("direct", "packaged")}
     normal, rebuilt = [side["cases"] for side in sides.values()]
@@ -183,6 +184,9 @@ def compare(folder, host, sources, pin, interactions=False):
     if interactions:
         for name, result in sides.items():
             result["input"] = inspect_input(folder, host, name, result["binary_sha256"])
+    if installs and host != "android":
+        for name, result in sides.items():
+            result["installation"] = orbit_install.verify(folder / (name + "-install"), folder / name, host, pin)
     return sides
 
 
@@ -197,6 +201,17 @@ def summarize(results, pin):
         label = "Android emulator" if host == "android" else host
         values = [str(counts[k]) for k in ("pass", "blocked", "pending", "fail", "cancelled")]
         lines.append("| " + " | ".join([label, *values]) + " |")
+    if any("installation" in s["direct"] for s in results.values()):
+        lines += ["", "## Signed desktop installation", "",
+                  "Both builds passed install, repair, upgrade, manual rollback and removal in disposable profiles.",
+                  "These local test keys and file transfers cover neither public signing nor network delivery.", "",
+                  "| Host | Build | Commands | Expected failures | Forced partial write |",
+                  "| --- | --- | ---: | ---: | --- |"]
+        for host, sides in results.items():
+            for side, result in sides.items():
+                if evidence := result.get("installation"):
+                    partial = "Passed" if evidence["partial_write"] else "Untested"
+                    lines.append(f"| {host} | {side} | {evidence['commands']} | {evidence['rejected']} | {partial} |")
     if any(s["direct"].get("schedule") for s in results.values()):
         lines += ["", "## Background scheduling", "",
                   "Peak measures overlapping tasks. Times exclude the rendering trial and vary with host load.", "",
@@ -226,10 +241,11 @@ def main():
     parser.add_argument("artifacts", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--interactions", action="store_true", help="Require external input evidence on all five hosts")
+    parser.add_argument("--installs", action="store_true", help="Require desktop installation and rollback evidence")
     args = parser.parse_args()
     sources = fingerprint(ROOT / "tests/orbit")
     pin = pinned()
-    results = {host: compare(args.artifacts / ("orbit-" + host), host, sources, pin, args.interactions)
+    results = {host: compare(args.artifacts / ("orbit-" + host), host, sources, pin, args.interactions, args.installs)
                for host in HOSTS}
     args.output.mkdir(parents=True, exist_ok=False)
     (args.output / "hosts.json").write_text(json.dumps(dict(package_sha256=pin, hosts=results), indent=2) + "\n")
