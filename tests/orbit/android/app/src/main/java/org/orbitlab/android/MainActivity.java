@@ -203,6 +203,13 @@ public final class MainActivity extends Activity implements GLSurfaceView.Render
     }
 
     private int uploadPlanet() throws IOException {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        try (InputStream input = getAssets().open("planet.png")) {
+            BitmapFactory.decodeStream(input, null, bounds);
+        }
+        if (bounds.outWidth != 64 || bounds.outHeight != 64 || !"image/png".equals(bounds.outMimeType))
+            throw new IOException("Expected a 64 by 64 planet texture");
         Bitmap image;
         try (InputStream input = getAssets().open("planet.png")) {
             image = BitmapFactory.decodeStream(input);

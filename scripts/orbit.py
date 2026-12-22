@@ -122,8 +122,28 @@ def check_graphics(data):
     require(all(len(set(panel)) > 1 for panel in zip(*pairs)), "Frozen panel")
 
 
-def check_rendered_catalog(path, *, windows=None):
+def check_image_formats(rows):
+    def signature(rgba):
+        value = 2166136261
+        for byte in bytes.fromhex(rgba):
+            value = (value ^ byte) * 16777619 & 0xffffffff
+        return value
+
+    straight = signature("ff0000ff 00ff007f 0000ff40 ffffff00")
+    opaque = signature("ff0000ff 00ff00ff 0000ffff ffffffff")
+    animated = signature("00000000 ed4723ff 1d5dffff ed4723ff")
+    expected = (f"PNG {straight}, BMP24 {opaque}, BMP32 {straight}, GIF {animated}, "
+                f"QOI {straight}, linear {straight}, sRGB/1, Orbit, 50+90 ms, 466 rejections")
+    matches = [row for row in rows if row["id"] == "G09"]
+    require(len(matches) == 1 and matches[0]["status"] == "pass"
+            and matches[0]["observed"] == expected, "G09 image evidence mismatch")
+    return expected
+
+
+def check_rendered_catalog(path, *, windows=None, images=False):
     doc = json.loads(path.read_bytes(), object_pairs_hook=unique)
+    if images:
+        check_image_formats(doc["cases"])
     states = {row["id"]: row["status"] for row in doc["cases"]}
     for case in ("G01", "G02", "G03", "G04", "G06", "G10"):
         require(states.get(case) == "pass", f"{case} did not complete successfully")
@@ -265,7 +285,7 @@ def android_test(apk, device, out):
             states = check_catalog(path)
             require(states.get("N07") == "pass", "Missing native Android TLS checks")
             check_parallel(path, serial=serial)
-            graphics = check_rendered_catalog(path, windows=False)
+            graphics = check_rendered_catalog(path, windows=False, images=True)
             require(all(int(report[key]) == graphics[key] for key in ("passed", "failed", "untested", "frames"))
                     and all(abs(float(report[key]) - graphics[key]) <= .0051
                             for key in ("elapsed", "fps", "medianMs", "p95Ms"))
@@ -352,7 +372,7 @@ def desktop_test(project, out):
         automatic = check_catalog(path, trial.returncode)
         for case in ("N07", "P01", "P02"):
             require(automatic.get(case) == "pass", f"Missing desktop {case} check")
-        check_rendered_catalog(path)
+        check_rendered_catalog(path, images=True)
         check_parallel(path)
         serial = out / "serial.json"
         baseline = sp.run([relocated / executable, "--suite", "full", "--jobs", "1",
@@ -361,7 +381,7 @@ def desktop_test(project, out):
         require(check_catalog(serial, baseline.returncode) == automatic,
                 "Serial and parallel case outcomes differ")
         check_parallel(serial, serial=True)
-        check_rendered_catalog(serial)
+        check_rendered_catalog(serial, images=True)
     report = json.loads((out / "report.json").read_text())
     require(report["status"] == "PASS", "Desktop trial failed")
     check_graphics(report)

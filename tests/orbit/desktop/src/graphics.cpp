@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <chrono>
 #include <stdexcept>
-#include <limits>
+#include "images.hpp"
 #include <cmath>
 #include <iostream>
 #include <raylib.h>
@@ -34,9 +34,13 @@ struct Window {
 };
 
 Texture2D loadPlanet(const std::filesystem::path &asset) {
-    const auto data = readAsset(asset);
-    if (data.size() > size_t(std::numeric_limits<int>::max()))
+    if (std::filesystem::file_size(asset) > orbit::images::maxBytes)
         throw std::runtime_error("Planet image too large");
+    const auto data = readAsset(asset);
+    auto info = orbit::images::inspect(orbit::images::Format::png,
+        reinterpret_cast<const unsigned char*>(data.data()), data.size());
+    if (info.width != 64 || info.height != 64)
+        throw std::runtime_error("Expected a 64 by 64 planet texture");
     Image image = LoadImageFromMemory(".png", reinterpret_cast<const unsigned char *>(data.data()),
                                       static_cast<int>(data.size()));
     if (!IsImageValid(image)) throw std::runtime_error("Invalid planet.png");

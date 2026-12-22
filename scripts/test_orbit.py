@@ -6,10 +6,22 @@ from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
-from orbit import IDS, check_apk, check_catalog, check_graphics, check_parallel, check_report, check_trial
+from orbit import IDS, check_apk, check_catalog, check_graphics, check_image_formats, check_parallel, check_report, check_trial
 
 
 class OrbitTests(unittest.TestCase):
+    def test_image_evidence(self):
+        actual = ("PNG 1083876581, BMP24 2750835629, BMP32 1083876581, GIF 2409254509, "
+                  "QOI 1083876581, linear 1083876581, sRGB/1, Orbit, 50+90 ms, 466 rejections")
+        row = dict(id="G09", status="pass", observed=actual)
+        self.assertEqual(check_image_formats([row]), actual)
+        for rows in ([], [row, row], [dict(row, status="blocked")]):
+            with self.assertRaises(ValueError):
+                check_image_formats(rows)
+        for token in actual.split(", "):
+            with self.subTest(token=token), self.assertRaises(ValueError):
+                check_image_formats([dict(row, observed=actual.replace(token, "?"))])
+
     def test_require_both_native_machine_types(self):
         with TemporaryDirectory() as root:
             path = Path(root) / "app.apk"

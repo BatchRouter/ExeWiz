@@ -1,3 +1,4 @@
+#include "images.hpp"
 #include "graphics.hpp"
 #include "suite.hpp"
 #include <memory>
@@ -109,6 +110,7 @@ Java_org_orbitlab_android_MainActivity_render(JNIEnv *env, jclass, jint width, j
             app.suite->captureGraphics(test, app.renderer, app.glVersion);
             app.suite->record({"G01", "pass", "Compile and link GLES programs", app.renderer + " / " + app.glVersion});
             app.suite->record(orbit::checkAndroidPng());
+            app.suite->record(orbit::images::checkFormats());
             app.suite->record(orbit::checkGlesDrawing(app.scene.planetProgram()));
             app.suite->record({"G02", test.checks[2] ? "pass" : "fail",
                 "Three nonblank samples and changing shape", "GLES pixel readback from the shape panel"});

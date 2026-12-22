@@ -1,6 +1,7 @@
 #include "diagnostics.hpp"
 #include "png_fixture.hpp"
-#include <array>
+#include "images.hpp"
+#include <stdexcept>
 #include <cstring>
 #include <raylib.h>
 
@@ -12,51 +13,6 @@ bool rejected(const char *format, const unsigned char *data, int size) {
     return refused;
 }
 
-bool bottomUpBmp() {
-    // Two 24-bit rows stored bottom first, BGR with two bytes of row padding.
-    constexpr unsigned char bmp[] = {
-        'B','M',70,0,0,0, 0,0,0,0, 54,0,0,0, 40,0,0,0, 2,0,0,0, 2,0,0,0, 1,0,24,0,
-        0,0,0,0,16,0,0,0, 19,11,0,0, 19,11,0,0, 0,0,0,0, 0,0,0,0,
-        255,0,0, 255,255,255, 0,0, 0,0,255, 0,255,0, 0,0
-    };
-    auto image = LoadImageFromMemory(".bmp",bmp,sizeof(bmp));
-    constexpr unsigned char rgb[] = {255,0,0, 0,255,0, 0,0,255, 255,255,255};
-    const bool ok = IsImageValid(image) && image.width == 2 && image.height == 2
-        && image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8
-        && std::memcmp(image.data,rgb,sizeof(rgb)) == 0;
-    UnloadImage(image);
-    return ok && rejected(".bmp",bmp,10);
-}
-
-bool animatedGif() {
-    // Two 1x1 frames referencing different entries in the global palette.
-    constexpr unsigned char gif[] = {
-        'G','I','F','8','9','a',1,0,1,0,128,0,0, 237,71,35, 29,93,255,
-        33,249,4,0,5,0,0,0, 44,0,0,0,0,1,0,1,0,0, 2,2,68,1,0,
-        33,249,4,0,5,0,0,0, 44,0,0,0,0,1,0,1,0,0, 2,2,76,1,0, 59
-    };
-    constexpr unsigned char rgba[] = {237,71,35,255,29,93,255,255};
-    int frames = 0;
-    auto image = LoadImageAnimFromMemory(".gif",gif,sizeof(gif),&frames);
-    const bool ok = IsImageValid(image) && image.width == 1 && image.height == 1 && frames == 2
-        && image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8
-        && std::memcmp(image.data,rgba,sizeof(rgba)) == 0;
-    UnloadImage(image);
-    return ok && rejected(".gif",gif,8);
-}
-
-bool qoiAlpha() {
-    constexpr unsigned char qoi[] = {
-        'q','o','i','f', 0,0,0,2, 0,0,0,1, 4,0,
-        255,11,22,33,0, 255,44,55,66,127, 0,0,0,0,0,0,0,1
-    };
-    constexpr unsigned char rgba[] = {11,22,33,0,44,55,66,127};
-    auto image = LoadImageFromMemory(".qoi",qoi,sizeof(qoi));
-    const bool ok = IsImageValid(image) && image.width == 2 && image.height == 1
-        && image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 && std::memcmp(image.data,rgba,sizeof(rgba)) == 0;
-    UnloadImage(image);
-    return ok;
-}
 }
 
 orbit::Check checkPng() {
@@ -87,14 +43,26 @@ orbit::Check checkPng() {
     return row;
 }
 
+orbit::images::Bytes orbit::images::decode(Format format, const Bytes& data, const Info& info) {
+    int frames = 1;
+    const char* type = format == Format::bmp ? ".bmp" : format == Format::png ? ".png" : ".qoi";
+    const auto size = static_cast<int>(data.size());
+    struct Loaded {
+        Image image;
+        ~Loaded() { UnloadImage(image); }
+    } loaded{format == Format::gif ? LoadImageAnimFromMemory(".gif", data.data(), size, &frames)
+                                   : LoadImageFromMemory(type, data.data(), size)};
+    auto& image = loaded.image;
+    if (!IsImageValid(image) || image.width != int(info.width) || image.height != int(info.height)
+        || frames != int(info.frames)) throw std::runtime_error("Invalid decoded image");
+    if (image.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8)
+        ImageFormat(&image, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+    if (!IsImageValid(image) || image.format != PIXELFORMAT_UNCOMPRESSED_R8G8B8A8)
+        throw std::runtime_error("Expected RGBA8");
+    auto pixels = static_cast<unsigned char*>(image.data);
+    return {pixels, pixels + 4 * info.width * info.height * info.frames};
+}
+
 orbit::Check checkFormats() {
-    orbit::Check row{"G09","fail","Orientation, profiles, alpha, animation and resource limits per format",""};
-    if (!bottomUpBmp()) row.observed = "BMP orientation or rejection mismatch";
-    else if (!animatedGif()) row.observed = "GIF frame or rejection mismatch";
-    else if (!qoiAlpha()) row.observed = "QOI alpha mismatch";
-    else {
-        row.status = "blocked";
-        row.observed = "BMP orientation, 2 GIF frames and QOI alpha matched. Metadata, ICC profiles and large-image limits remain untested.";
-    }
-    return row;
+    return orbit::images::checkFormats();
 }

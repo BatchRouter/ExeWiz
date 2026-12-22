@@ -27,3 +27,16 @@ FetchContent_MakeAvailable(lodepng)
 target_sources(orbit PRIVATE png.cpp drawing.cpp "${lodepng_SOURCE_DIR}/lodepng.cpp")
 target_include_directories(orbit PRIVATE "${lodepng_SOURCE_DIR}")
 target_compile_definitions(orbit PRIVATE LODEPNG_NO_COMPILE_DISK)
+
+# Use the same decoder revisions that ship with the desktop raylib build.
+set(image_headers "${CMAKE_CURRENT_BINARY_DIR}/image-headers")
+file(MAKE_DIRECTORY "${image_headers}")
+function(orbit_image_header name hash)
+    file(DOWNLOAD
+        "https://raw.githubusercontent.com/raysan5/raylib/refs/tags/6.2/src/external/${name}"
+        "${image_headers}/${name}" EXPECTED_HASH "SHA256=${hash}" TLS_VERIFY ON TIMEOUT 90)
+endfunction()
+orbit_image_header(stb_image.h 594c2fe35d49488b4382dbfaec8f98366defca819d916ac95becf3e75f4200b3)
+orbit_image_header(qoi.h 7de6fca1a285b1c20d38f2723dec8b774eb9f144edb9710800a95feeea09375a)
+target_sources(orbit PRIVATE images.cpp "${CORE}/image_info.cpp" "${CORE}/image_cases.cpp")
+target_include_directories(orbit SYSTEM PRIVATE "${image_headers}")

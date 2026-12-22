@@ -10,7 +10,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-from orbit import ROOT, check_apk, check_catalog, check_parallel, check_rendered_catalog, check_graphics, fingerprint, require
+from orbit import ROOT, check_apk, check_catalog, check_image_formats, check_parallel, check_rendered_catalog, check_graphics, fingerprint, require
 from orbit_database import verify_recovery
 import orbit_android_tls
 import orbit_children
@@ -210,11 +210,15 @@ def inspect_tls(folder, host, application):
     return dict(client=report["client"], server=report["backend"], checks=8, accepted=2, rejected=6)
 
 
-def compare(folder, host, sources, pin, interactions=False, installs=False, reproducible=False, tls=False, scaling=False, children=False, terminal=False):
+def compare(folder, host, sources, pin, interactions=False, installs=False, reproducible=False, tls=False, scaling=False, children=False, terminal=False, images=False):
     verify_archive(folder / "Orbit-cpp.ewz", sources, pin)
     sides = {side: inspect_side(folder / side, host, sources) for side in ("direct", "packaged")}
     normal, rebuilt = [side["cases"] for side in sides.values()]
     require(normal == rebuilt, f"{host} mismatches {[i for i in IDS if normal[i] != rebuilt[i]]}")
+    if images:
+        for name, result in sides.items():
+            for mode in ("serial", "catalog"):
+                result["image_formats"] = check_image_formats(read(folder / name / (mode + ".json"))["cases"])
     if children and host != "android":
         require(normal["P01"] == normal["P02"] == "pass", "Missing native desktop child results")
         for name, result in sides.items():
@@ -296,6 +300,10 @@ def summarize(results, pin):
                 serial = f"{scheduling['serial']['elapsed_us']/1000:.2f}" if "serial" in scheduling else "Not run"
                 lines.append(f"| {host} | {side} | {auto['logical_cpus']} | {auto['workers']} | "
                              f"{auto['peak_tasks']} | {auto['batches']} | {auto['elapsed_us']/1000:.2f} | {serial} |")
+    if any("image_formats" in sides["direct"] for sides in results.values()):
+        lines += ["", "## Image formats", "",
+                  "Both builds and both schedules matched six pixel signatures, sRGB intent, "
+                  "the Orbit label, GIF frame delays and 466 rejected inputs on every selected host."]
     if any("children" in sides["direct"] for sides in results.values()):
         lines += ["", "## Desktop process checks", "",
                   "Both builds on each desktop passed P01 and P02. The independent driver observed four "
@@ -340,13 +348,14 @@ def main():
     parser.add_argument("--reproducible", action="store_true", help="Require byte-identical desktop builds")
     parser.add_argument("--tls", action="store_true", help="Require N07 and independent HTTPS results on every host")
     parser.add_argument("--scaling", action="store_true", help="Require repeated desktop CPU measurements")
+    parser.add_argument("--images", action="store_true", help="Verify G09 pixels, metadata and rejection counts")
     parser.add_argument("--terminal", action="store_true", help="Replay native and EWZ terminal transcripts")
     parser.add_argument("--children", action="store_true", help="Require desktop child-process and pipe checks")
     args = parser.parse_args()
     sources = fingerprint(ROOT / "tests/orbit")
     pin = pinned()
     results = {host: compare(args.artifacts / ("orbit-" + host), host, sources, pin,
-                             args.interactions, args.installs, args.reproducible, args.tls, args.scaling, args.children, args.terminal)
+                             args.interactions, args.installs, args.reproducible, args.tls, args.scaling, args.children, args.terminal, args.images)
                for host in HOSTS}
     args.output.mkdir(parents=True, exist_ok=False)
     (args.output / "hosts.json").write_text(json.dumps(dict(package_sha256=pin, hosts=results), indent=2) + "\n")

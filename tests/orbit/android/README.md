@@ -17,6 +17,8 @@ Tap Add, Undo or Reset. Changes are stored in the activity's private preferences
 
 The Android build downloads [LodePNG](https://github.com/lvandeve/lodepng/tree/95678a980e3f3d5633fa4a58a8d3e7b3854d64ee) by Lode Vandevenne through CMake. CMake verifies the pinned archive digest. G06 uses it to retain RGB values at every alpha level, including zero. The normal scene uses Android’s bitmap decoder.
 
+G09 uses the same PNG, BMP, GIF and QOI fixtures as the desktop app. CMake downloads two headers from raylib 6.2 and verifies each SHA-256 digest. The native test checks the raw RGBA samples before Android can premultiply alpha. The scene still uses BitmapFactory, with a dimension check before decoding. The decoder notices ship in `assets/image-licenses.txt`.
+
 ## Test
 
 Run the portable C++ model tests on a development machine.
