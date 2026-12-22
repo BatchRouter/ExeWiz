@@ -69,14 +69,16 @@ def verify(folder, binaries):
                 and cmd == command(groups[label], cmd[3], cmd[-1]), f"Wrong affinity command for {name}")
         stats = check(report, groups[label], None, 42)
         wall, cpu = record["wall_ns"], record["cpu_ns"]
-        require(type(wall) is int and type(cpu) is int and wall >= stats["elapsed_us"] * 1000 and cpu >= 0
+        require(type(wall) is int and type(cpu) is int and wall >= (stats["elapsed_us"] + stats["queue_us"]) * 1000 and cpu >= 0
                 and all(record[key] == value for key, value in stats.items()), f"Invalid counters for {name}")
         if index:
-            result[side].setdefault(label, []).append((wall, cpu, stats["peak_tasks"]))
+            result[side].setdefault(label, []).append((wall, cpu, stats["peak_tasks"], stats["elapsed_us"], stats["queue_us"]))
     for groups_by_side in result.values():
         for label, rows in groups_by_side.items():
-            wall, cpu, peak = zip(*rows)
+            wall, cpu, peak, batches, queue = zip(*rows)
             groups_by_side[label] = dict(samples=len(rows), median_ms=round(median(wall) / 1e6, 3),
+                                         batches_ms=round(median(batches) / 1000, 3),
+                                         queue_ms=round(median(queue) / 1000, 3),
                                          cpu_per_wall=round(sum(cpu) / sum(wall), 3), peak_tasks=max(peak))
     return dict(results=result, unavailable=sorted({"siblings", "separate"} - groups.keys()))
 

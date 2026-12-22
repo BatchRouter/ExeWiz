@@ -52,8 +52,8 @@ class Measurements(unittest.TestCase):
                 command = [f"C:/work/{side}/app/orbit.exe", *cpu.arguments(mode, "C:/scaling/" + name)]
                 workers = 1 if mode == "serial" else 4
                 sample = dict(seed=42, selection="P08", running=False,
-                              parallel=dict(logical_cpus=4, workers=workers, peak_tasks=1, batches=32, elapsed_us=100),
-                              cases=[dict(id="P08", status="blocked", observed="32/32 batches, peak 1 concurrent tasks.")])
+                              parallel=dict(logical_cpus=4, workers=workers, peak_tasks=1, batches=32, queue_us=50, queue_delivered=1024, queue_after_cancel=769, elapsed_us=100),
+                              cases=[dict(id="P08", status="blocked", observed="32/32 batches, peak 1 concurrent tasks. Queue delivered 1024 then 769 after cancellation.")])
                 cpu.write_json(root / name, sample)
                 records.append(dict(command=command, exit=3, wall_ns=1000000 if index else 999000000,
                                     cpu_ns=1200000 if mode == "auto" else 900000, report_sha256=cpu.digest(root / name)))
@@ -62,7 +62,7 @@ class Measurements(unittest.TestCase):
                 return cpu.verify(root, binaries, 4)
             result = replay(records)
             for side in cpu.SIDES:
-                self.assertEqual(result[side]["auto"], dict(samples=8, workers=4, median_ms=1, cpu_per_wall=1.2))
+                self.assertEqual(result[side]["auto"], dict(samples=8, workers=4, median_ms=1, batches_ms=0.1, queue_ms=0.05, cpu_per_wall=1.2))
                 self.assertEqual(result[side]["serial"]["cpu_per_wall"], 0.9)
             self.assertRaises(ValueError, replay, records[:-1])
             self.assertRaises(ValueError, replay, records[::-1])

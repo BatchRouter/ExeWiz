@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import time
 
-from orbit import require
+from orbit import check_queue, require
 from orbit_build_checks import inspect_native, write_json
 from qualify_orbit import unique
 
@@ -36,6 +36,7 @@ def check(report, mask, jobs, seed):
     require(row["id"] == "P08" and row["status"] == "blocked" and
             row["observed"].startswith(f"32/32 batches, peak {stats['peak_tasks']} concurrent tasks."),
             f"Unexpected workload result in {report}")
+    check_queue(stats, row)
     return stats
 
 

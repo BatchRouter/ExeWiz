@@ -88,15 +88,16 @@ def verify(folder, binaries, cpus):
         stats = check(folder / name, range(cpus), 1 if mode == "serial" else None, 42)
         wall, cpu = row["wall_ns"], row["cpu_ns"]
         # Windows may round a short process's CPU time down to zero.
-        require(type(wall) is int and wall >= stats["elapsed_us"] * 1000 and type(cpu) is int and cpu >= 0,
+        require(type(wall) is int and wall >= (stats["elapsed_us"] + stats["queue_us"]) * 1000 and type(cpu) is int and cpu >= 0,
                 f"Invalid P08 timing for {name}")
         if index:
-            samples[side, mode].append((wall, cpu))
+            samples[side, mode].append((wall, cpu, stats["elapsed_us"], stats["queue_us"]))
     result = {}
     for (side, mode), pairs in samples.items():
-        wall, cpu = zip(*pairs)
+        wall, cpu, batches, queue = zip(*pairs)
         result.setdefault(side, {})[mode] = dict(
             samples=len(pairs), median_ms=round(median(wall) / 1e6, 3),
+            batches_ms=round(median(batches) / 1000, 3), queue_ms=round(median(queue) / 1000, 3),
             cpu_per_wall=round(sum(cpu) / sum(wall), 3),
             workers=min(cpus, 8) if mode == "auto" else 1)
     return result

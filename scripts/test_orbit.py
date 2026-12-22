@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
-from orbit import IDS, compare_android_libraries, check_apk, check_catalog, check_graphics, check_image_formats, check_parallel, check_report, check_trial
+from orbit import check_native_log, IDS, compare_android_libraries, check_apk, check_catalog, check_graphics, check_image_formats, check_parallel, check_report, check_trial
 
 
 class OrbitTests(unittest.TestCase):
@@ -93,18 +93,35 @@ class OrbitTests(unittest.TestCase):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 check_graphics({**good, **changes})
 
+    def test_queue_log_requires_each_control(self):
+        with TemporaryDirectory() as root:
+            folder = Path(root)
+            log = folder / "mailbox.log"
+            valid = ("2: 100 cycles, 500 drains, 1024 normal, 769 after producer cancellation, "
+                     "stop, exception, wrong receipt and recovery verified\n"
+                     "1/1 Test #2: orbit_mailbox_test ............   Passed    2.92 sec\n"
+                     "100% tests passed out of 1\n")
+            log.write_text(valid)
+            check_native_log(folder, "mailbox")
+            for part in ("100 cycles", "500 drains", "1024", "769", "stop", "exception", "wrong receipt",
+                         "recovery verified", "orbit_mailbox_test", "Passed"):
+                log.write_text(valid.replace(part, "?"))
+                with self.assertRaisesRegex(ValueError, "MAILBOX"):
+                    check_native_log(folder, "mailbox")
+
     def test_parallel_workload_counters(self):
         with TemporaryDirectory() as root:
             path = Path(root) / "catalog.json"
-            row = dict(id="P08", status="blocked", observed="32/32 batches")
-            stats = dict(logical_cpus=4, workers=4, peak_tasks=4, batches=32, elapsed_us=7000)
+            row = dict(id="P08", status="blocked", observed="32/32 batches Queue delivered 1024 then 769 after cancellation.")
+            stats = dict(logical_cpus=4, workers=4, peak_tasks=4, batches=32, queue_us=50, queue_delivered=1024, queue_after_cancel=769, elapsed_us=7000)
             def write(**overrides):
                 path.write_text(json.dumps(dict(parallel={**stats, **overrides}, cases=[row])))
             write()
             self.assertEqual(check_parallel(path), stats)
             with self.assertRaises(ValueError):
                 check_parallel(path, serial=True)
-            for change in (dict(workers=5), dict(peak_tasks=5), dict(batches=31), dict(peak_tasks=False)):
+            for change in (dict(workers=5), dict(peak_tasks=5), dict(batches=31), dict(peak_tasks=False),
+                           dict(queue_delivered=1023), dict(queue_after_cancel=768), dict(queue_us=True)):
                 write(**change)
                 with self.assertRaises(ValueError):
                     check_parallel(path)

@@ -210,6 +210,13 @@ def check_catalog(path, code=None):
     return statuses
 
 
+def check_queue(stats, row):
+    require(all(type(stats.get(key)) is int for key in ("queue_us", "queue_delivered", "queue_after_cancel"))
+            and stats["queue_us"] > 0 and stats["queue_delivered"] == 1024 and stats["queue_after_cancel"] == 769
+            and "Queue delivered 1024 then 769 after cancellation." in row["observed"],
+            "Missing queue delivery or cancellation evidence")
+
+
 def check_parallel(path, serial=False):
     data = json.loads(path.read_bytes(), object_pairs_hook=unique)
     stats = data["parallel"]
@@ -221,6 +228,7 @@ def check_parallel(path, serial=False):
     row = next(r for r in data["cases"] if r["id"] == "P08")
     require(row["status"] in ("pass", "blocked") and "32/32 batches" in row["observed"],
             "Missing P08 workload result")
+    check_queue(stats, row)
     return stats
 
 
@@ -387,12 +395,33 @@ def compile_desktop(project, out):
     return build, app, executable
 
 
+NATIVE_CONTROLS = {
+    "ipc": b"4 workers, 128 frames, 8 rejected controls and recovery verified",
+    "mailbox": (b"100 cycles, 500 drains, 1024 normal, 769 after producer cancellation, "
+                b"stop, exception, wrong receipt and recovery verified"),
+}
+
+
+def check_native_log(folder, name):
+    # CTest versions differ in line wrapping and whether zero failures are printed.
+    log = (folder / (name + ".log")).read_bytes().splitlines()
+    controls = [line.split(b":", 1)[0] for line in log if line.endswith(b": " + NATIVE_CONTROLS[name])]
+    pattern = rb"^1/1 Test #(\d+): orbit_" + name.encode() + rb"_test +\.+\s+Passed\b"
+    passed = re.findall(pattern, b"\n".join(log), re.M)
+    summaries = [line for line in log if b"% tests passed" in line]
+    require(len(controls) == 1 and controls == passed and summaries in (
+        [b"100% tests passed out of 1"], [b"100% tests passed, 0 tests failed out of 1"]),
+        f"Missing {name.upper()} controls")
+
+
 def desktop_test(project, out):
     build, app, executable = compile_desktop(project, out)
-    sp.run(["ctest", "--test-dir", build, "-C", "Release", "--output-on-failure"], check=True)
-    # Preserve the stand-alone fault controls even when the network aggregate skips.
-    sp.run(["ctest", "--test-dir", build, "-C", "Release", "-V", "-R", "^orbit_ipc_test$",
-            "--no-tests=error", "--output-log", out / "ipc.log"], check=True, timeout=30)
+    ctest = ["ctest", "--test-dir", build, "-C", "Release"]
+    sp.run([*ctest, "--output-on-failure", "-E", "^orbit_(ipc|mailbox)_test$"], check=True)
+    for name in NATIVE_CONTROLS:
+        sp.run([*ctest, "-V", "-R", f"^orbit_{name}_test$", "--no-tests=error",
+                "--output-log", out / (name + ".log")], check=True, timeout=150)
+        check_native_log(out, name)
     peer = build / ("orbit_transport_test.exe" if os.name == "nt" else "orbit_transport_test")
     client = out / peer.name
     shutil.copy2(peer, client)

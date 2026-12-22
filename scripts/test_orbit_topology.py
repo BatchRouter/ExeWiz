@@ -27,8 +27,8 @@ class Topology(unittest.TestCase):
             for index, label, side, name in probe.trials(groups):
                 cmd = probe.command(groups[label], f"/{side}/app/orbit", "/run/" + name)
                 count = len(groups[label])
-                stats = dict(logical_cpus=count, workers=count, peak_tasks=1, batches=32, elapsed_us=100)
-                row = dict(id="P08", status="blocked", observed="32/32 batches, peak 1 concurrent tasks.")
+                stats = dict(logical_cpus=count, workers=count, peak_tasks=1, batches=32, queue_us=50, queue_delivered=1024, queue_after_cancel=769, elapsed_us=100)
+                row = dict(id="P08", status="blocked", observed="32/32 batches, peak 1 concurrent tasks. Queue delivered 1024 then 769 after cancellation.")
                 probe.write_json(folder / name, dict(seed=42, selection="P08", running=False, parallel=stats, cases=[row]))
                 records.append(dict(index=index, label=label, side=side, report=name, command=cmd,
                                     exit=3, wall_ns=200000 if index else 999000000, cpu_ns=100000,
@@ -40,7 +40,7 @@ class Topology(unittest.TestCase):
 
             self.assertEqual(len(records), 104)
             self.assertEqual(replay()["results"]["direct"]["siblings"],
-                             dict(samples=12, median_ms=0.2, cpu_per_wall=0.5, peak_tasks=1))
+                             dict(samples=12, median_ms=0.2, batches_ms=0.1, queue_ms=0.05, cpu_per_wall=0.5, peak_tasks=1))
             for key, value in [("cpu_ns", -1), ("wall_ns", 99999), ("command", records[-1]["command"]),
                                ("peak_tasks", 4), ("sha256", "bad"), ("exit", 0), ("label", "wrong")]:
                 with self.subTest(key=key), patch.dict(records[0], {key: value}):

@@ -12,7 +12,8 @@ struct Trial;
 
 struct Schedule {
     unsigned cpus = 0, workers = 0, peak = 0, batches = 0;
-    std::int64_t elapsedUs = 0;
+    std::int64_t elapsedUs = 0, queueUs = 0;
+    unsigned delivered = 0, afterCancel = 0;
 };
 
 // Desktop executables can supply native process checks. Mobile app targets

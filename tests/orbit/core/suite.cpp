@@ -5,6 +5,7 @@
 #include "network.hpp"
 #include "transport.hpp"
 #include "process.hpp"
+#include "mailbox.hpp"
 #include "storage.hpp"
 
 #include <algorithm>
@@ -174,13 +175,31 @@ void Suite::dispatch(unsigned workers, bool load) {
         schedule_.batches = batches;
         schedule_.elapsedUs = duration_cast<microseconds>(steady_clock::now() - begin).count();
     }
-    if (load && !stop_) {
-        const bool ok = !failed && batches == count;
-        record({"P08", ok ? "blocked" : "fail", "Parallel allocation, recursive sums and sorted ranges",
-                std::to_string(batches) + "/" + std::to_string(count) + " batches, peak " +
-                std::to_string(peak) + " concurrent tasks. " +
-                (ok ? "External race and leak checks required" : "Workload mismatch or exception")});
+    if (!load || stop_) return;
+    bool ok = !failed && batches == count;
+    std::string detail = "Workload mismatch or exception";
+    if (ok) {
+        const auto start = steady_clock::now();
+        try {
+            auto receipt = [](unsigned id) { return id; };
+            const auto delivered = exerciseMailbox(stop_, false, receipt);
+            if (stop_) return;
+            const auto afterCancel = exerciseMailbox(stop_, true, receipt);
+            const auto elapsed = duration_cast<microseconds>(steady_clock::now() - start).count();
+            detail = "Queue delivered " + std::to_string(delivered) + " then " + std::to_string(afterCancel)
+                + " after cancellation. External race and leak checks required";
+            std::lock_guard<std::mutex> lock(guard_);
+            schedule_.delivered = delivered;
+            schedule_.afterCancel = afterCancel;
+            schedule_.queueUs = elapsed;
+        } catch (const std::exception& e) {
+            ok = false;
+            detail = e.what();
+        }
     }
+    record({"P08", ok ? "blocked" : "fail", "Parallel batches and exactly-once queue delivery",
+            std::to_string(batches) + "/" + std::to_string(count) + " batches, peak " +
+            std::to_string(peak) + " concurrent tasks. " + detail});
 }
 
 void Suite::cancel() {
@@ -234,7 +253,8 @@ std::string Suite::json(bool measuring) const {
            << ",\"parallel\":{\"logical_cpus\":" << schedule_.cpus
            << ",\"workers\":" << schedule_.workers << ",\"peak_tasks\":" << schedule_.peak
            << ",\"batches\":" << schedule_.batches << ",\"elapsed_us\":" << schedule_.elapsedUs
-           << '}';
+           << ",\"queue_us\":" << schedule_.queueUs << ",\"queue_delivered\":" << schedule_.delivered
+           << ",\"queue_after_cancel\":" << schedule_.afterCancel << '}';
     if (!graphics_.empty()) stream << ",\"graphics\":" << graphics_;
     stream << ",\"cases\":[\n";
     bool first = true;

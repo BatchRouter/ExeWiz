@@ -8,10 +8,9 @@ import argparse
 from collections import Counter
 from hashlib import sha256
 import json
-import re
 from pathlib import Path
 
-from orbit import ROOT, android_library_record, check_apk, check_catalog, check_image_formats, check_parallel, check_rendered_catalog, check_graphics, fingerprint, require
+from orbit import check_native_log, ROOT, android_library_record, check_apk, check_catalog, check_image_formats, check_parallel, check_rendered_catalog, check_graphics, fingerprint, require
 from orbit_database import verify_recovery
 import orbit_android_tls
 import orbit_children
@@ -36,15 +35,7 @@ def inspect_streaming(folder, host, application):
     windows = host.startswith("windows")
     client = folder / ("orbit_transport_test.exe" if windows else "orbit_transport_test")
     require(native_target(client.read_bytes()) == host, "Incorrect streaming client target")
-    # CTest versions differ in line wrapping and whether zero failures are printed.
-    log = (folder / "ipc.log").read_bytes().splitlines()
-    controls = [line.split(b":", 1)[0] for line in log if line.endswith(
-        b": 4 workers, 128 frames, 8 rejected controls and recovery verified")]
-    passed = re.findall(rb"^1/1 Test #(\d+): orbit_ipc_test +\.+\s+Passed\b", b"\n".join(log), re.M)
-    summaries = [line for line in log if b"% tests passed" in line]
-    require(len(controls) == 1 and controls == passed and summaries in (
-        [b"100% tests passed out of 1"], [b"100% tests passed, 0 tests failed out of 1"]),
-        "Missing IPC controls")
+    check_native_log(folder, "ipc")
     require(read(folder / "streaming.json") == {
         "valid": "N10 pass " + orbit_transport.streaming_result(windows),
         "invalid": "N10 fail Wrong continuation",
@@ -73,6 +64,7 @@ def inspect_side(folder, host, sources):
         file = folder / "app" / ("orbit.exe" if host.startswith("windows") else "orbit")
         orbit_extension.verify(folder / "extension", file, environment["system"])
         inspect_streaming(folder, host, digest(file))
+        check_native_log(folder, "mailbox")
         require(native_target(file.read_bytes()) == host, "Incorrect machine code")
         require(read(folder / "native.json") == dict(name=file.name, sha256=digest(file), target=host),
                 "Recorded native executable identity changed")
@@ -360,16 +352,21 @@ def summarize(results, pin):
     if any("scaling" in sides["direct"] for sides in results.values()):
         lines += ["", "## CPU workload", "",
                   "Median launch-to-exit time across eight runs per mode, after one warm-up. "
+                  "Both modes also run a four-producer queue after the CPU batches. "
+                  "Batch and queue medians cover separate intervals in milliseconds. "
                   "CPU/wall divides total process CPU time by total elapsed time. "
                   "Timer resolution and host load affect short runs.", "",
-                  "| Host | Build | Workers | Serial ms | Auto ms | Serial CPU/wall | Auto CPU/wall |",
-                  "| --- | --- | ---: | ---: | ---: | ---: | ---: |"]
+                  "| Host | Build | Workers | Serial ms | Auto ms | Serial batches | Auto batches | "
+                  "Serial queue | Auto queue | Serial CPU/wall | Auto CPU/wall |",
+                  "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
         for host, sides in results.items():
             for side, result in sides.items():
                 if scaling := result.get("scaling"):
                     serial, auto = scaling["serial"], scaling["auto"]
                     lines.append(f"| {host} | {side} | {auto['workers']} | {serial['median_ms']} | "
-                                 f"{auto['median_ms']} | {serial['cpu_per_wall']} | {auto['cpu_per_wall']} |")
+                                 f"{auto['median_ms']} | {serial['batches_ms']} | {auto['batches_ms']} | "
+                                 f"{serial['queue_ms']} | {auto['queue_ms']} | "
+                                 f"{serial['cpu_per_wall']} | {auto['cpu_per_wall']} |")
     lines += ["", "## External input checks", "",
               "Each entry covers both builds. Physical device input still requires review.", ""]
     for host, sides in results.items():

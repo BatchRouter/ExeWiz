@@ -68,6 +68,12 @@ Compare all 83 IDs and statuses with the same seed. The `parallel` object record
 
 P08 distributes 32 batches of 16,384 integers. Each batch allocates its own buffer, shuffles it from the seed, checks a recursive sum against the arithmetic series, sorts it and verifies every value. A mismatch fails the test. A correct run still reports blocked and exits with 3 until independent race and memory checks are reviewed.
 
+After the scheduler workers join, P08 checks a queue with one slot. Four producers each submit 256 tickets. The consumer waits until all four producers are blocked. The first run delivers all 1,024 tickets. In the second run, the producer that filled the slot stops before its second submission. Its first ticket and the other 768 must still arrive exactly once. The receiver acknowledges each delivery by calling back into the queue.
+
+The `--jobs` option controls the CPU scheduler. Both queue trials always need four producers, even with one scheduler worker. For a P08-only run, compare `parallel.elapsed_us` for the CPU batches and `parallel.queue_us` for the two queue trials. The full catalog includes other background checks in `elapsed_us`. Whole-process time includes startup, both phases and export.
+
+Run `ctest --test-dir build -C Release -V -R '^orbit_mailbox_test$'` to repeat 100 cycles of normal delivery, producer cancellation, whole-run cancellation, consumer exceptions and wrong receipts. The test checks open resources after every drain and confirms that the next valid run succeeds.
+
 ## Frame rate
 
 The desktop renderer runs uncapped and leaves vertical sync off by default. Motion follows elapsed time, so a higher frame rate adds samples without speeding up the animation. The counter measures application frames. The display, compositor or driver can limit how many distinct frames reach the screen. An uncapped window can use more GPU power. Close it with Escape when finished.

@@ -5,7 +5,7 @@ include("${CORE}/sqlite.cmake")
 add_subdirectory("${CORE}/abi" abi)
 add_library(orbit SHARED app.cpp graphics.cpp
     "${CORE}/model.cpp" "${CORE}/logic.cpp" "${CORE}/network.cpp" "${CORE}/transport.cpp"
-    "${CORE}/database.cpp" "${CORE}/suite.cpp" "${CORE}/storage.cpp" "${CORE}/process.cpp")
+    "${CORE}/database.cpp" "${CORE}/suite.cpp" "${CORE}/storage.cpp" "${CORE}/process.cpp" "${CORE}/mailbox.cpp")
 target_include_directories(orbit PRIVATE "${CORE}")
 target_compile_features(orbit PRIVATE cxx_std_17)
 target_compile_options(orbit PRIVATE -Wall -Wextra -ffp-contract=off)

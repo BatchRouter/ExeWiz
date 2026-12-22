@@ -136,6 +136,14 @@ python3 -B scripts/verify_orbit_workers.py orbit-results/packaged/app/orbit orbi
 
 The driver requests each worker count from one through eight and checks the actual limit against the CPUs available to the process. It also restricts the child to the last available CPU, then to the first and last CPUs together when possible. These trials use the smallest and largest unsigned 32-bit seeds. Invalid and repeated worker options must return usage error 2 without creating a report. A successful workload still returns 3 while P08 needs independent evidence. The timing includes launch overhead. Use repeated paired measurements for performance comparisons.
 
+### P08 queue pressure and cleanup
+
+The C++ reference uses a one-slot queue for P08.2. The consumer observes four simultaneous waiters before draining. The producer that filled the slot is waiting to publish its second ticket. Cancelling that producer before releasing the slot gives a deterministic result of 1 + 3 × 256 = 769 deliveries. Require the exact accepted set, one acknowledgement per ticket, per-producer order and agreement with the atomic publication count. The consumer calls back into the queue after releasing its lock. Keep these transfers separate from the timed CPU batches.
+
+The desktop test warms up all five paths before measuring P08.3. Repeat each path 100 times in one process. Stop the whole run at receipt eight, throw from the receiver at that point and return a wrong receipt in three separate trials. Require the specific error, no ninth callback and successful recovery. Check the private scratch directory and open descriptor or handle count after each drain. Keep the verbose CTest result in `mailbox.log` for each build. Resource counts alone cannot rule out memory leaks or races. Run the same tests under separate thread and memory sanitizer builds and retain their logs.
+
+When comparing P08-only launches, report separate median batch time, queue time and total process time. With one available CPU the fixed producer count still exercises scheduling and backpressure. Record the actual CPU mask. Never interpret four waiting producers as four cores doing useful work.
+
 ### Physical cores and sibling threads
 
 On Linux, use the [CPU topology test](../../scripts/verify_orbit_topology.py) with trusted local builds and a new output directory.

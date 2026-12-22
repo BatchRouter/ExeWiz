@@ -20,8 +20,8 @@ class WorkerTests(unittest.TestCase):
 
     def test_reject_inconsistent_reports_and_self_consistent_wrong_cpu_count(self):
         valid = dict(seed=0, selection="P08", running=False,
-                     cases=[dict(id="P08", status="blocked", observed="32/32 batches, peak 2 concurrent tasks.")],
-                     parallel=dict(logical_cpus=2, workers=2, peak_tasks=2, batches=32, elapsed_us=100))
+                     cases=[dict(id="P08", status="blocked", observed="32/32 batches, peak 2 concurrent tasks. Queue delivered 1024 then 769 after cancellation.")],
+                     parallel=dict(logical_cpus=2, workers=2, peak_tasks=2, batches=32, queue_us=50, queue_delivered=1024, queue_after_cancel=769, elapsed_us=100))
         with TemporaryDirectory() as folder:
             path = Path(folder) / "load.json"
             path.write_text(json.dumps(valid))

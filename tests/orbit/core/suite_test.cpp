@@ -65,6 +65,7 @@ int main() {
         assert(stats.workers >= 1 && stats.workers <= std::min(stats.cpus, jobs));
         assert(stats.batches == loadBatches && stats.peak > 0 && stats.peak <= stats.workers);
         assert(suite.snapshot().front().status == "blocked" && stats.elapsedUs > 0);
+        assert(stats.queueUs > 0 && stats.delivered == 1024 && stats.afterCancel == 769);
     }
     suite.start(7, "", 1);
     finish(suite);
