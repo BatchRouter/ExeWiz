@@ -312,7 +312,12 @@ def desktop_test(project, out):
                 shutil.copyfile(path, out / path.name)
     sp.run(["ctest", "--test-dir", build, "-C", "Release", "--output-on-failure"], check=True)
     peer = build / ("orbit_transport_test.exe" if os.name == "nt" else "orbit_transport_test")
-    tls = orbit_transport.tls_controls(peer)
+    client = out / peer.name
+    shutil.copy2(peer, client)
+    tls = orbit_transport.tls_controls(client)
+    if platform.system() in ("Linux", "Windows"):
+        tls["client"] = inspect_native(client)
+        tls["application_sha256"] = sha256((build / ("orbit.exe" if os.name == "nt" else "orbit")).read_bytes()).hexdigest()
     (out / "tls.json").write_text(json.dumps(tls, indent=2) + "\n")
     if os.environ.get("ORBIT_REQUIRE_TLS_PEER") == "1":
         require(tls["status"] == "pass", "Missing independent TLS peer")

@@ -230,8 +230,10 @@ To compare a hosted run, use a checkout with the same project sources and packag
 
 ```sh
 gh run download "$RUN_ID" --dir "tests/build/C++/downloads/$RUN_ID"
-python3 -B scripts/compare_orbit_hosts.py --interactions --installs --reproducible "tests/build/C++/downloads/$RUN_ID" "tests/build/C++/comparisons/$RUN_ID"
+python3 -B scripts/compare_orbit_hosts.py --interactions --installs --reproducible --tls "tests/build/C++/downloads/$RUN_ID" "tests/build/C++/comparisons/$RUN_ID"
 ```
+
+Use `--tls` to require N07 in every catalog and all eight independent peer outcomes on each desktop build. The Windows workflow creates a separate Python environment using hash-pinned wheels from [cryptography](https://pypi.org/project/cryptography/51.0.1/), [cffi](https://pypi.org/project/cffi/2.1.1/) and [pycparser](https://pypi.org/project/pycparser/3.12/). Retain the native test client separately from the six delivered application files. The verifier checks the client and app digests, machine type, identities, error codes, exit status and request counts. The earlier [Windows run](https://github.com/BatchRouter/ExeWiz/actions/runs/50947717143) passed the in-app case but lacked the Python server dependency. Omit `--tls` when replaying those older results.
 
 Use `--reproducible` for desktop builds with complete file inventories. Omit it for earlier runs. Use `--installs` to replay the four desktop hosts’ installation logs and case exports without executing any binaries. Omit it for older runs that lack these records. Use `--interactions` for current candidates with Python Pillow installed. The audit decodes the captured images and checks the Linux focus rings and tally pixels. Omit it to inspect older runs that lack input traces. Their input column will read “Not audited”. Keep these checks separate from physical input and accessibility review.
 

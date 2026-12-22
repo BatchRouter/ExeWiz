@@ -11,6 +11,7 @@ on:
       - scripts/compare_orbit_hosts.py
       - scripts/orbit*.py
       - scripts/orbit_msvc.cmake
+      - scripts/orbit_tls_windows.txt
       - scripts/test_orbit*.py
       - scripts/qualify_orbit.py
       - scripts/verify_tally_recovery.py
@@ -143,7 +144,9 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then
             ORBIT_REQUIRE_TLS_PEER=1 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x920x24 -noreset -nolisten tcp' /usr/bin/python3 -B scripts/orbit.py desktop orbit-results --ewiz "$PWD/target/debug/ewiz"
           elif [ "$RUNNER_OS" = Windows ]; then
-            python -B scripts/orbit.py desktop orbit-results --ewiz target/debug/ewiz.exe
+            python -m venv .orbit-peer
+            .orbit-peer/Scripts/python.exe -m pip install --only-binary=:all: --require-hashes -r scripts/orbit_tls_windows.txt
+            ORBIT_REQUIRE_TLS_PEER=1 .orbit-peer/Scripts/python.exe -B scripts/orbit.py desktop orbit-results --ewiz target/debug/ewiz.exe
           else
             python3 -B scripts/orbit.py desktop orbit-results --ewiz "$PWD/target/debug/ewiz"
           fi

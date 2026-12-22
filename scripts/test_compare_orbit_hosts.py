@@ -1,5 +1,8 @@
 """Reject mismatched reports even when the totals happen to agree."""
 import unittest
+from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import compare_orbit_hosts as hosts
@@ -36,3 +39,38 @@ class ComparisonTests(unittest.TestCase):
             for host, message in (("windows-x64", "Missing Windows"), ("linux-arm64", "Incomplete Linux")):
                 with self.assertRaisesRegex(ValueError, message):
                     hosts.inspect_input(hosts.ROOT, host, "packaged", "actual")
+
+    def test_require_exact_tls_reason_request_count_and_executables(self):
+        with TemporaryDirectory() as work:
+            folder = Path(work)
+            peer = folder / "orbit_transport_test"
+            peer.write_bytes(b"fixture")
+            data = dict(status="pass", application_sha256="app", backend="reference",
+                        client=dict(name=peer.name, target="linux-x64", sha256=hosts.digest(peer)),
+                        checks=[], native_checks=[])
+            for host, wrong, mismatch in (("ewz.test", "wrong.test", 62), ("127.0.0.1", "127.0.0.2", 64)):
+                for label, code, verdict in (("intended", 0, "verified"), ("expired", 10, "expired"),
+                                             ("unknown CA", 20, "untrusted"), ("mismatch", mismatch, "mismatch")):
+                    data["checks"].append(dict(case=label, identity=host, verify_code=code, requests=int(not code)))
+                    data["native_checks"].append(dict(case=label, identity=wrong if code == mismatch else host,
+                                                      verdict=verdict, requests=int(not code), exit=int(bool(code))))
+            def verify(record):
+                with patch.object(hosts, "read", return_value=record), patch.object(hosts, "native_target", return_value="linux-x64"):
+                    return hosts.inspect_tls(folder, "linux-x64", "app")
+            self.assertEqual(verify(data)["rejected"], 6)
+            for key, index, field, value in (("native_checks", 2, "requests", 1),
+                                             ("native_checks", 0, "requests", True),
+                                             ("native_checks", 5, "verdict", "untrusted"),
+                                             ("native_checks", 3, "identity", "ewz.test"),
+                                             ("checks", 7, "verify_code", 62)):
+                invalid = deepcopy(data)
+                invalid[key][index][field] = value
+                with self.assertRaises(ValueError):
+                    verify(invalid)
+            for invalid in (dict(data, status="blocked"), dict(data, application_sha256="other"),
+                            dict(data, native_checks=data["native_checks"][:-1])):
+                with self.assertRaises(ValueError):
+                    verify(invalid)
+            peer.write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                verify(data)
