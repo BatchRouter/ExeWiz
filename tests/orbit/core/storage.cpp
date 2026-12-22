@@ -7,8 +7,16 @@
 #include <cerrno>
 #include <cstdio>
 #include <memory>
-#ifndef _WIN32
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <io.h>
+#else
+#include <fcntl.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #endif
 #include <fstream>
 #include <iterator>
@@ -111,6 +119,33 @@ void discardPending(const fs::path &dir) {
     fs::remove(temp);
 }
 
+#ifndef _WIN32
+int syncError(int fd) {
+    while (::fsync(fd) != 0)
+        if (errno != EINTR) return errno;
+    return 0;
+}
+
+void syncDirectory(const fs::path &directory) {
+    const int fd = ::open(directory.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0) throw std::system_error(errno, std::generic_category(), "Open save directory");
+    const int error = syncError(fd);
+    const int closed = ::close(fd);
+    if (error || closed)
+        throw std::system_error(error ? error : errno, std::generic_category(), "Sync save directory");
+}
+#endif
+
+void syncStaging(std::FILE *file) {
+    require(std::fflush(file) == 0, "Failed to flush staging file");
+#ifdef _WIN32
+    const int error = _commit(_fileno(file)) == 0 ? 0 : errno;
+#else
+    const int error = syncError(::fileno(file));
+#endif
+    if (error) throw std::system_error(error, std::generic_category(), "Sync staging file");
+}
+
 void publish(const fs::path &dest, const Bytes &data, Stop stop = Stop::none,
              const char *stagingName = "tally.pending") {
     const auto temp = dest.parent_path() / stagingName;
@@ -127,14 +162,25 @@ void publish(const fs::path &dest, const Bytes &data, Stop stop = Stop::none,
         const auto n = stop == Stop::partial ? data.size() / 2 : data.size();
         require(std::fwrite(data.data(), 1, n, raw) == n, "Incomplete staging write");
         if (stop == Stop::partial) throw Interrupted{};
-        require(std::fclose(out.release()) == 0, "Failed to flush staging file");
+        syncStaging(raw);
+        require(std::fclose(out.release()) == 0, "Failed to close staging file");
         if (stop == Stop::flushed) throw Interrupted{};
+#ifdef _WIN32
+        if (!MoveFileExW(temp.c_str(), dest.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+            throw std::system_error(int(GetLastError()), std::system_category(), "Replace save");
+#else
         fs::rename(temp, dest);
+#endif
     } catch (...) {
         std::error_code ec;
         fs::remove(temp, ec);
         throw;
     }
+#ifndef _WIN32
+    // Once the rename succeeds a sync error means visibility is known but
+    // durability is uncertain. Never roll back or remove the published file.
+    syncDirectory(dest.parent_path());
+#endif
     if (stop == Stop::published) throw Interrupted{};
 }
 
@@ -147,7 +193,13 @@ void replaceTally(const fs::path &dir, int count, Stop stop = Stop::none) {
     if (present(path)) {
         const auto old = readBytes(path);
         decode(old);
-        if (old == record) return;
+        if (old == record) {
+#ifndef _WIN32
+            // A retry can follow a directory sync error after publication.
+            syncDirectory(dir);
+#endif
+            return;
+        }
         publish(previous, old);
     }
     publish(path, record, stop);
@@ -314,7 +366,12 @@ std::string durabilityTrial(const fs::path &dir) {
     }
 #endif
     return "Four simulated writer stops, reopen and retry verified, " + denial +
-           ". Needs process death, directory sync, restart and bounded quota tests.";
+#ifdef _WIN32
+           ". File commit and write-through replacement requested. "
+#else
+           ". Staged file and parent directory synchronized. "
+#endif
+           "External process death, restart and quota checks required.";
 }
 
 std::string migrationTrial(const fs::path &dir) {
