@@ -409,15 +409,26 @@ def desktop_test(project, out):
         orbit_children.exercise(relocated / executable, out / "children.json")
         sp.run([relocated / executable, "--check", "--report", out / "report.json"],
                cwd=folder, stdin=sp.DEVNULL, check=True, timeout=120)
-        path = out / "catalog.json"
-        trial = sp.run([relocated / executable, "--suite", "full", "--seed", "42",
-                        "--report", path, "--evidence", out / "graphics"],
-                       cwd=folder, stdin=sp.DEVNULL, timeout=120)
-        automatic = check_catalog(path, trial.returncode)
-        for case in ("N07", "P01", "P02"):
-            require(automatic.get(case) == "pass", f"Missing desktop {case} check")
-        check_rendered_catalog(path, images=True)
-        check_parallel(path)
+        # Windows ARM64 exposed a half-close failure only during the complete
+        # parallel catalog. Preserve every run, even if the first one fails.
+        launches = []
+        for name in (("catalog", "repeat-1", "repeat-2") if os.name == "nt" else ("catalog",)):
+            path = out / (name + ".json")
+            graphics = out / ("graphics" if name == "catalog" else name + "-graphics")
+            trial = sp.run([relocated / executable, "--suite", "full", "--seed", "42",
+                            "--report", path, "--evidence", graphics],
+                           cwd=folder, stdin=sp.DEVNULL, timeout=120)
+            launches.append((path, trial.returncode))
+        automatic = None
+        for path, code in launches:
+            states = check_catalog(path, code)
+            if automatic is None:
+                automatic = states
+            require(states == automatic, f"Parallel case outcomes changed in {path}")
+            for case in ("N07", "P01", "P02"):
+                require(states.get(case) == "pass", f"Missing desktop {case} check")
+            check_rendered_catalog(path, images=True)
+            check_parallel(path)
         serial = out / "serial.json"
         baseline = sp.run([relocated / executable, "--suite", "full", "--jobs", "1",
                            "--seed", "42", "--report", serial],

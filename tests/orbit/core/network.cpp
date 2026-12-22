@@ -11,12 +11,16 @@ std::string challenge(std::uint32_t seed) {
     return data;
 }
 
-std::string readFrame(const Socket& socket) {
+unsigned frameLength(const Socket& socket) {
     auto high = static_cast<unsigned char>(socket.read(1)[0]);
     auto low = static_cast<unsigned char>(socket.read(1)[0]);
     auto length = high * 256u + low;
     require(length <= 512, "Oversized TCP frame");
-    return socket.read(length);
+    return length;
+}
+
+std::string readFrame(const Socket& socket) {
+    return socket.read(frameLength(socket));
 }
 
 void frames(Pair& pair, std::uint32_t seed) {
@@ -29,10 +33,15 @@ void frames(Pair& pair, std::uint32_t seed) {
     pair.server.sendAll(std::string("\0\2OK\0\5", 6) + payload);
     require(readFrame(pair.client) == "OK" && readFrame(pair.client) == payload, "Ordered replies mismatch");
     pair.client.sendAll(Bytes("\0\3AB", 4));
+    // Only EOF at the missing third byte is a valid negative result. Confirm
+    // delivery before shutdown and prove that the reverse stream stays usable.
+    require(frameLength(pair.server) == 3 && pair.server.read(2) == "AB", "Partial frame prefix mismatch");
     pair.client.finish();
     try {
-        readFrame(pair.server);
+        pair.server.read(1);
     } catch (const Truncated&) {
+        pair.server.sendAll(std::string("\0\3EOF", 5));
+        require(readFrame(pair.client) == "EOF", "Missing reply after half-close");
         return;
     }
     throw std::runtime_error("Accepted incomplete TCP frame");
@@ -170,7 +179,7 @@ Check checkNetwork(std::string_view id, std::uint32_t seed) {
             Pair pair(id == "N05" ? AF_INET6 : AF_INET, end);
             frames(pair, seed);
             result.observed = std::string(id == "N05" ? "::1" : "127.0.0.1")
-                + " peer verified, five binary bytes, ordered OK and echo, incomplete frame rejected";
+                + " peer verified, five binary bytes, ordered OK and echo, incomplete frame rejected, reverse reply after EOF";
         } else if (id == "N02") {
             unicodeHttp(end);
             result.observed = "HTTP/1.1 200, UTF-8 c385e99baa read before EOF, short body and missing zero chunk rejected";

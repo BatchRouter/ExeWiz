@@ -11,7 +11,7 @@ from orbit_scaling import read
 
 def validate(data, case, seed, code):
     peer = {"N01": "127.0.0.1", "N05": "::1"}[case]
-    expected = peer + " peer verified, five binary bytes, ordered OK and echo, incomplete frame rejected"
+    expected = peer + " peer verified, five binary bytes, ordered OK and echo, incomplete frame rejected, reverse reply after EOF"
     require(data["schema"] == 1 and data["language"] == "C++" and data["running"] is False
             and data["seed"] == seed and data["selection"] == case and len(data["cases"]) == 1,
             "Unexpected loopback session")

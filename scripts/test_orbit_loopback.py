@@ -7,7 +7,7 @@ class LoopbackTest(unittest.TestCase):
     def test_require_complete_exchange(self):
         for case, peer in (("N01", "127.0.0.1"), ("N05", "::1")):
             row = dict(id=case, status="pass", observed=peer +
-                       " peer verified, five binary bytes, ordered OK and echo, incomplete frame rejected")
+                       " peer verified, five binary bytes, ordered OK and echo, incomplete frame rejected, reverse reply after EOF")
             data = dict(schema=1, language="C++", seed=42, selection=case, running=False, cases=[row])
             validate(data, case, 42, 0)
             for change in (dict(seed=0), dict(running=True), dict(selection=""), dict(cases=[]),

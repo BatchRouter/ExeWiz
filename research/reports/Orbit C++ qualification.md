@@ -185,6 +185,10 @@ A Linux VM or Windows cloud runner can verify native CPU behavior. Mark the grap
 
 In [run 50980571067](https://github.com/BatchRouter/ExeWiz/actions/runs/50980571067), Windows ARM64 reported `IPv6 ::1: Half-close socket error 10057` in the packaged four-worker catalog. The direct serial and four-worker catalogs passed. Both executables had SHA-256 `80f74b5cc58d9a3afc240f4667ebcf827fee74ddfb88b8046ca9a7c177462964`. The client had already read both replies and sent the deliberately incomplete frame. [Winsock shutdown](https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-shutdown) reported that the socket was disconnected. The reason remains open. Keep the failing record even if later runs pass.
 
+[Run 50982360180](https://github.com/BatchRouter/ExeWiz/actions/runs/50982360180) reproduced the same error with the same executable. Its Windows ARM64 job passed 320 exchanges inside the standalone network process and all 32 independent application launches. Keep the full application in the test. On Windows the comparison now retains three automatic runs per build with separate screenshots and reports. Require matching outcomes across runs and against the serial baseline.
+
+The original truncation check accepted EOF at any point in the frame, including after incorrect data. In separate test copies, change the length from 3 to 4, replace the two bytes AB with XY, supply the third byte, or corrupt the reverse reply. Each change must fail. Check the length and AB before shutting down the client’s send stream. Require EOF precisely where byte three belongs, then send a framed reply from the server and read it on the client. Never reinterpret a shutdown error as EOF.
+
 Run both checks from the repository root with trusted desktop outputs. Use a fresh results directory for each build pair.
 
 ```sh
