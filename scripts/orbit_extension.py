@@ -74,7 +74,7 @@ def exercise(project, build, relocated, executable, out):
     name = library(system)
     probe = "orbit_abi_test" + (".exe" if system == "Windows" else "")
     debug = build.parent / "abi-debug"
-    for command in (["cmake", "-S", project.parent / "core/abi", "-B", debug, "-DCMAKE_BUILD_TYPE=Debug"],
+    for command in (["cmake", "-S", project.parent / "core/abi", "-B", debug, "-DCMAKE_BUILD_TYPE=Debug", "-DCMAKE_CXX_STANDARD=14"],
                     ["cmake", "--build", debug, "--config", "Debug", "--parallel", "2"]):
         sp.run(command, check=True, timeout=180)
     for mode, directory in (("Debug", debug), ("Release", build)):

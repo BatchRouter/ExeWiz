@@ -133,6 +133,13 @@ For each desktop build keep the Debug and Release probe logs. Move the app to a 
 
 The runtime trial catches a C++ exception inside the callback, returns 17 to C, observes both cleanup scopes once and retries successfully. Also check the generated template with two types, asynchronous ownership transfer and runtime type information. C++17 has no standard general reflection or managed collector. The checks cover the declared 64-bit C interface. Review other calling conventions, dependent library search paths, platform versions and real hardware separately.
 
+On Linux, use the [library fault driver](../../scripts/verify_orbit_library_faults.py) with trusted local builds. It copies the executable to a temporary directory, compiles each altered C library separately and checks the affected case ID, error message and exit code. The app must detect all 14 changes. After the correct library is restored, B09 and B10 must both return zero.
+
+```sh
+python3 -B scripts/verify_orbit_library_faults.py tests/orbit orbit-results/direct/app orbit-results/faults-direct
+python3 -B scripts/verify_orbit_library_faults.py tests/orbit orbit-results/packaged/app orbit-results/faults-packaged
+```
+
 ## S10 database and archive evidence
 
 Use an isolated temporary database. The portable check stores a raw archive, changes both the schema and the payload in one transaction, proves the old row is still readable through another connection, checks contention, rolls back and commits a second migration. Compare each 17-byte read with the source, including the final short read. Reject a one-byte read beyond the end. Require a clean integrity check on reopen. The archive test also rejects truncated prefixes, corrupt headers, invalid runs and incorrect CRCs.
