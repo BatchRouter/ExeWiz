@@ -136,6 +136,16 @@ python3 -B scripts/verify_orbit_workers.py orbit-results/packaged/app/orbit orbi
 
 The driver requests each worker count from one through eight and checks the actual limit against the CPUs available to the process. It also restricts the child to the last available CPU, then to the first and last CPUs together when possible. These trials use the smallest and largest unsigned 32-bit seeds. Invalid and repeated worker options must return usage error 2 without creating a report. A successful workload still returns 3 while P08 needs independent evidence. The timing includes launch overhead. Use repeated paired measurements for performance comparisons.
 
+### Physical cores and sibling threads
+
+On Linux, use the [CPU topology test](../../scripts/verify_orbit_topology.py) with trusted local builds and a new output directory.
+
+```sh
+python3 -B scripts/verify_orbit_topology.py orbit-results orbit-topology
+```
+
+The test reads the process affinity mask and the package and core IDs that Linux reports. It compares one logical CPU, two siblings on one core, two separate cores and the full mask. Missing combinations appear under `unavailable`. Check for virtualization before treating this as physical hardware evidence. The test rotates the order, alternates the builds, discards one warm-up per combination and keeps 12 trials per build and mask. Review the saved commands, CPU and wall times, load averages and peak tasks. Machine load and power policy can reverse the order of the medians. A peak task count proves overlap in the application, while sustained process CPU time above elapsed wall time gives evidence of parallel CPU execution.
+
 ### Repeated desktop CPU trials
 
 Use the [CPU driver](../../scripts/orbit_scaling.py) with the [high-resolution performance counter](https://docs.python.org/3.12/library/time.html#time.perf_counter_ns). In [run 50966468105](https://github.com/BatchRouter/ExeWiz/actions/runs/50966468105), Windows x64 reported only seven distinct outer durations over 36 trials. The driver measured 16 ms around 24.137 ms of application work. Keep the failed measurement. Record the clock implementation and resolution on fresh runs and reject any outer interval shorter than the work it contains. The process CPU counter has its own resolution, so compare totals over multiple trials.
