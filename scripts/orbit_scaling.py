@@ -42,7 +42,9 @@ def measure(command):
     if os.name != "nt":
         import resource
         before = resource.getrusage(resource.RUSAGE_CHILDREN)
-    start = time.monotonic_ns()
+    # Older Windows Python builds expose roughly 16 ms ticks via monotonic_ns.
+    # This can make a whole process appear shorter than its own timed workload.
+    start = time.perf_counter_ns()
     with sp.Popen(command, stdin=sp.DEVNULL, stdout=sp.PIPE, stderr=sp.PIPE) as child:
         try:
             stdout, stderr = child.communicate(timeout=100)
@@ -50,7 +52,7 @@ def measure(command):
             child.kill()
             child.communicate()
             raise
-        wall = time.monotonic_ns() - start
+        wall = time.perf_counter_ns() - start
         require(child.returncode == 3, f"P08 exit {child.returncode}: {stdout!r} {stderr!r}")
         if os.name == "nt":
             cpu = windows_cpu_ns(child)
@@ -112,7 +114,10 @@ def run(root):
         row = measure([str(apps[side]), *arguments(mode, str(folder / name))])
         records.append(dict(row, report_sha256=digest(folder / name)))
     require(all(inspect_native(path) == binaries[side] for side, path in apps.items()), "P08 binary changed")
-    write_json(folder / "measurements.json", dict(binaries=binaries, trials=records))
+    clock = time.get_clock_info("perf_counter")
+    write_json(folder / "measurements.json", dict(binaries=binaries, trials=records,
+               wall_clock=dict(name="perf_counter_ns", implementation=clock.implementation,
+                               resolution_seconds=clock.resolution)))
     result = verify(folder, binaries, cpus)
     write_json(folder / "summary.json", result)
     print(json.dumps(result))

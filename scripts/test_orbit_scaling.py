@@ -2,6 +2,7 @@
 import ctypes
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
@@ -19,6 +20,20 @@ class Measurements(unittest.TestCase):
         with patch.object(ctypes, "WinDLL", create=True) as dll:
             dll.return_value.GetProcessTimes.side_effect = fill
             self.assertEqual(cpu.windows_cpu_ns(Mock(_handle=42)), ((5 << 32) + 25) * 100)
+
+    def test_short_windows_trial_uses_high_resolution_elapsed_time(self):
+        # The failed run measured 16 ms around 24.137 ms of actual work.
+        with patch.object(cpu, "os", SimpleNamespace(name="nt")), patch.object(cpu.sp, "Popen") as launch, \
+                patch.object(cpu, "windows_cpu_ns", return_value=31_250_000), \
+                patch.object(cpu.time, "perf_counter_ns", side_effect=[500, 32_825_600]), \
+                patch.object(cpu.time, "monotonic_ns", side_effect=[0, 16_000_000]):
+            child = launch.return_value.__enter__.return_value
+            child.communicate.return_value = (b"", b"")
+            child.returncode = 3
+            trial = cpu.measure(["orbit.exe"])
+            self.assertEqual(trial["wall_ns"], 32_825_100)
+            self.assertGreaterEqual(trial["wall_ns"], 24_137_000)
+            self.assertEqual(trial["cpu_ns"], 31_250_000)
 
     def test_balance(self):
         groups = list(cpu.plan())
