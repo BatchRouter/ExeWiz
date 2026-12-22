@@ -1,6 +1,5 @@
 #include "transport.hpp"
 #include "tls.hpp"
-#include "loopback.hpp"
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
@@ -24,7 +23,6 @@ int main(int argc, char** argv) {
         auto n = std::cin.gcount();
         if (!std::cin.eof() || n < 1 || n > 4096) return 2;
         try {
-            [[maybe_unused]] orbit::loopback::Runtime runtime;
             auto result = orbit::probeHttps(port, argv[3], std::string_view(der, n));
             std::cout << result << '\n';
             return result == "verified" ? 0 : 1;

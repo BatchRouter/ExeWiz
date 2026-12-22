@@ -412,13 +412,18 @@ def desktop_test(project, out):
         # Windows ARM64 exposed a half-close failure only during the complete
         # parallel catalog. Preserve every run, even if the first one fails.
         launches = []
-        for name in (("catalog", "repeat-1", "repeat-2") if os.name == "nt" else ("catalog",)):
+        for index in range(6 if os.name == "nt" else 1):
+            name = f"repeat-{index}" if index else "catalog"
             path = out / (name + ".json")
             graphics = out / ("graphics" if name == "catalog" else name + "-graphics")
             trial = sp.run([relocated / executable, "--suite", "full", "--seed", "42",
                             "--report", path, "--evidence", graphics],
                            cwd=folder, stdin=sp.DEVNULL, timeout=120)
             launches.append((path, trial.returncode))
+        serial = out / "serial.json"
+        baseline = sp.run([relocated / executable, "--suite", "full", "--jobs", "1",
+                           "--seed", "42", "--report", serial],
+                          cwd=folder, stdin=sp.DEVNULL, timeout=120)
         automatic = None
         for path, code in launches:
             states = check_catalog(path, code)
@@ -429,10 +434,6 @@ def desktop_test(project, out):
                 require(states.get(case) == "pass", f"Missing desktop {case} check")
             check_rendered_catalog(path, images=True)
             check_parallel(path)
-        serial = out / "serial.json"
-        baseline = sp.run([relocated / executable, "--suite", "full", "--jobs", "1",
-                           "--seed", "42", "--report", serial],
-                          cwd=folder, stdin=sp.DEVNULL, timeout=120)
         require(check_catalog(serial, baseline.returncode) == automatic,
                 "Serial and parallel case outcomes differ")
         check_parallel(serial, serial=True)

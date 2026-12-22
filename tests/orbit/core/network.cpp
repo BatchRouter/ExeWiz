@@ -152,7 +152,6 @@ void splitHttp(Deadline end, std::uint32_t seed) {
 std::string probeLoopback(std::uint16_t port) {
     try {
         if (!port) return {};
-        [[maybe_unused]] Runtime runtime;
         Socket client(AF_INET, SOCK_STREAM, Clock::now() + 2s);
         client.connectTo(Address(AF_INET, port));
         client.sendAll(get10);
@@ -173,7 +172,6 @@ Check checkNetwork(std::string_view id, std::uint32_t seed) {
     else return result;
 
     try {
-        [[maybe_unused]] Runtime runtime;
         const auto end = Clock::now() + 2s;
         if (id == "N01" || id == "N05") {
             Pair pair(id == "N05" ? AF_INET6 : AF_INET, end);

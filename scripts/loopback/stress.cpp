@@ -1,4 +1,8 @@
 // Exercise the ordinary network code inside one process with shared OS socket state.
+#ifdef _WIN32
+#define NOMINMAX
+#include <winsock2.h>
+#endif
 #include "network.hpp"
 #include <algorithm>
 #include <array>
@@ -42,7 +46,18 @@ bool trial(unsigned workers) {
 }
 
 int main() {
-    const bool serial = trial(1);
     const bool concurrent = trial(std::min(4u, std::max(1u, std::thread::hardware_concurrency())));
+#ifdef _WIN32
+    // No WSAStartup in this driver. The application's session must outlive
+    // the last completed worker, including a concurrent cold start.
+    const SOCKET probe = socket(AF_INET6, SOCK_STREAM, IPPROTO_TCP);
+    if (probe == INVALID_SOCKET) {
+        std::cerr << "Socket unavailable after workers joined: " << WSAGetLastError() << '\n';
+        return 1;
+    }
+    if (closesocket(probe)) return 1;
+    std::cout << "Winsock available after workers joined\n";
+#endif
+    const bool serial = trial(1);
     return serial && concurrent ? 0 : 1;
 }

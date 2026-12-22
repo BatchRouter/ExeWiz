@@ -376,7 +376,6 @@ void proxy(Deadline end, std::uint16_t port) {
 Check checkTransportPeer(std::string_view id, std::uint32_t seed, std::uint16_t port, std::uint16_t redirectPort) {
     Check result{std::string(id), "blocked", "", ""};
     try {
-        [[maybe_unused]] Runtime runtime;
         auto end = Clock::now() + 3s;
         if (id == "N06") {
             result.expected = "Controlled A, AAAA, IDNA, NXDOMAIN, changed address and delayed DNS response";

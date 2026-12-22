@@ -41,13 +41,6 @@ inline bool unavailable(int error) {
     return error == WSAEAFNOSUPPORT || error == WSAEADDRNOTAVAIL || error == WSAEPROTONOSUPPORT
         || error == WSAENETUNREACH || error == WSAEHOSTUNREACH || error == WSAEACCES;
 }
-struct Runtime {
-    Runtime() {
-        WSADATA data{};
-        if (WSAStartup(MAKEWORD(2, 2), &data)) throw std::runtime_error("Winsock startup failed");
-    }
-    ~Runtime() { WSACleanup(); }
-};
 #else
 using Handle = int;
 using Length = socklen_t;
@@ -60,7 +53,6 @@ inline bool unavailable(int error) {
     return error == EAFNOSUPPORT || error == EADDRNOTAVAIL || error == EPROTONOSUPPORT
         || error == ENETUNREACH || error == EHOSTUNREACH || error == EACCES || error == EPERM;
 }
-struct Runtime {};
 #endif
 
 struct NetworkError : std::runtime_error {
@@ -133,7 +125,24 @@ struct Socket {
         }
     }
 
-    Socket(int family, int type, Deadline end) : Socket(socket(family, type, 0), end) {}
+    static Handle open(int family, int type) {
+#ifdef _WIN32
+        // Every networking worker shares the process Winsock session. An
+        // individual check can finish while another worker still owns sockets.
+        struct Winsock {
+            Winsock() {
+                WSADATA data{};
+                if (WSAStartup(MAKEWORD(2, 2), &data))
+                    throw std::runtime_error("Winsock startup failed");
+            }
+            ~Winsock() { WSACleanup(); }
+        };
+        static const Winsock session;
+#endif
+        return socket(family, type, 0);
+    }
+
+    Socket(int family, int type, Deadline end) : Socket(open(family, type), end) {}
     ~Socket() { closeSocket(); }
 
     void closeSocket() const {
@@ -185,7 +194,23 @@ struct Socket {
     }
 
     void finish() const {
-        if (shutdown(fd, writeSide)) throw NetworkError("Half-close");
+        if (shutdown(fd, writeSide) == 0) return;
+        const int error = lastError();
+#ifdef _WIN32
+        // Preserve the original error before either diagnostic changes it.
+        Address peer;
+        const int peerError = getpeername(fd, peer.data(), &peer.length) == 0 ? 0 : lastError();
+        int pendingError = 0;
+        Length size = sizeof(pendingError);
+        const int queryError = getsockopt(fd, SOL_SOCKET, SO_ERROR,
+            reinterpret_cast<char*>(&pendingError), &size) == 0 ? 0 : lastError();
+        const auto detail = "Half-close (getpeername=" + std::to_string(peerError)
+            + ", getsockopt=" + std::to_string(queryError)
+            + ", SO_ERROR=" + (queryError ? std::string("unknown") : std::to_string(pendingError)) + ")";
+        throw NetworkError(detail.c_str(), error);
+#else
+        throw NetworkError("Half-close", error);
+#endif
     }
 
     void sendAll(Bytes bytes) const {
