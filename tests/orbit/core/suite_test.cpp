@@ -31,7 +31,7 @@ int main() {
     finish(suite);
     assert(!suite.complete());
     assert(suite.json().find("cancelled") != std::string::npos);
-    for (auto id : {"L01","P03","P04","S01","S02","S03","S04","S05"}) {
+    for (auto id : {"B09","B10","L01","P03","P04","S01","S02","S03","S04","S05"}) {
         suite.start(17,id);
         finish(suite);
         if (!suite.complete()) std::cerr << suite.json();

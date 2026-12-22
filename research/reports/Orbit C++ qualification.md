@@ -123,6 +123,16 @@ Run the [recovery test](../../scripts/verify_tally_recovery.py) with `python3 sc
 
 After restarting, the driver limits just the test process to three bytes per file and requests another change. Require a real SIGXFSZ exit, the expected three-byte prefix of the interrupted backup, and unchanged committed files. Reopen, check the tally and clean staging slot, retry the change and reopen once more. Keep the eight screenshots, checksums and observed signal. The file-size limit does not exercise a filesystem quota, directory synchronization or power loss. A synthetic legacy record still needs comparison with a historical installation.
 
+## B09 and B10 native library evidence
+
+Run the [extension checks](../../scripts/orbit_extension.py) through the ordinary and packaged comparison driver. Use the same source tree for both. The C library and its callers compile in separate translation units. The C control calls C first, then C++ calls C and C calls C++. Require a 24-byte record with offsets 0, 8 and 16, an exact four-float return and all 20 mixed arguments in their original positions. The two sums alone cannot detect an argument permutation. Verify that swapping two integer arguments is detected.
+
+Check the three bytes 41 00 FF, guard bytes, a capacity of two, producer-side release and callback order. The callback reenters the provider with context 7 on the caller thread and in a separate retained trial on a joined worker. Unregister it, release the context and require a subsequent dispatch to report no handler.
+
+For each desktop build keep the Debug and Release probe logs. Move the app to a separate directory and leave the correct library only in the working directory. Require both checks to fail with the library name. Restore the library beside the executable and require both checks to pass. Retain all four reports and both file digests. The Android driver checks both APK slices and the running emulator's results separately.
+
+The runtime trial catches a C++ exception inside the callback, returns 17 to C, observes both cleanup scopes once and retries successfully. Also check the generated template with two types, asynchronous ownership transfer and runtime type information. C++17 has no standard general reflection or managed collector. The checks cover the declared 64-bit C interface. Review other calling conventions, dependent library search paths, platform versions and real hardware separately.
+
 ## S10 database and archive evidence
 
 Use an isolated temporary database. The portable check stores a raw archive, changes both the schema and the payload in one transaction, proves the old row is still readable through another connection, checks contention, rolls back and commits a second migration. Compare each 17-byte read with the source, including the final short read. Reject a one-byte read beyond the end. Require a clean integrity check on reopen. The archive test also rejects truncated prefixes, corrupt headers, invalid runs and incorrect CRCs.

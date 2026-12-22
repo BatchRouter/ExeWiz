@@ -65,3 +65,8 @@ adb shell am instrument -w -e phase reopen org.orbitlab.android.test/org.orbitla
 Check for an explicit pass for each phase, different process IDs and `INSTRUMENTATION_CODE: -1`. The two screenshots are stored as `files/controls.png` and `files/reopen.png` in the debug application. Pull them with `adb exec-out run-as org.orbitlab.android cat files/controls.png > controls.png` and the equivalent command for reopen.
 
 The native build also compiles SQLite 3.55.0 from the archive pinned in `core/sqlite.cmake`. S10 tests archive compression and corruption, two simultaneous database connections, migration, rollback, locking and partial reads in app-private storage. It does not kill a process on Android.
+
+
+## Native library checks
+
+The APK includes `liborbit.so` and `liborbit_extension.so` for each configured architecture. B09 loads the C extension from the app's native library namespace, calls between C and C++ and checks a retained callback on a joined worker. B10 tests exception cleanup, retry, generated templates, dynamic types and asynchronous ownership. Both run in the full catalog. Check the exported rows on the device ABI you actually ran.

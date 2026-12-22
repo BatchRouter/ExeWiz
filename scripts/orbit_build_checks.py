@@ -44,8 +44,8 @@ GAPS = {
     "B06": "Transitive versions, licenses, loader search paths and incompatible dynamic dependencies remain open.",
     "B07": "The project runner builds in fresh directories. Incremental cache recovery and concurrent publication remain open.",
     "B08": "Check minimum hardware, SDK availability and CPU feature dispatch on real targets.",
-    "B09": "Additional ABI layouts, optimized calling conventions and dynamic callback lifetime remain open.",
-    "B10": "Additional runtime features, async work and target-specific exclusions require review.",
+    "B09": "Review the app extension logs separately for mixed arguments, retained callbacks and library loading.",
+    "B10": "Review the app extension logs separately for generated templates, RTTI, async work and runtime exclusions.",
     "B11": "Review diagnostic remedies and test interruption during linking and publication separately.",
     "R04": "Source packages do not establish native installer notice, architecture or signature enforcement.",
 }

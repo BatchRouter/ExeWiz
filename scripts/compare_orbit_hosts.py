@@ -9,10 +9,10 @@ from collections import Counter
 from hashlib import sha256
 import json
 from pathlib import Path
-from zipfile import ZipFile
 
 from orbit import ROOT, check_apk, check_catalog, check_parallel, check_rendered_catalog, check_graphics, fingerprint, require
 from orbit_database import verify_recovery
+import orbit_extension
 from orbit_build_checks import digest, native_target, verify_archive
 from orbit_interaction import has_focus, record, value_image
 from qualify_orbit import IDS, pinned, unique
@@ -35,10 +35,7 @@ def inspect_side(folder, host, sources):
                 "Expected Android emulator evidence")
         file = folder / "OrbitLab-debug.apk"
         check_apk(file)
-        with ZipFile(file) as package:
-            for abi in ("arm64-v8a", "x86_64"):
-                require(package.namelist().count(f"lib/{abi}/liborbit.so") == 1,
-                        f"Expected one Orbit library for {abi}")
+        orbit_extension.check_android(file)
     else:
         verify_recovery(folder / "database")
         cpu = {"amd64": "x64", "x86_64": "x64", "aarch64": "arm64", "arm64": "arm64"}
@@ -46,6 +43,7 @@ def inspect_side(folder, host, sources):
         require(environment["system"].lower() + "-" + machine == host
                 and environment["target"] == "desktop", "Unexpected desktop host")
         file = folder / "app" / ("orbit.exe" if host.startswith("windows") else "orbit")
+        orbit_extension.verify(folder / "extension", file, environment["system"])
         require(native_target(file.read_bytes()) == host, "Incorrect machine code")
         require(read(folder / "native.json") == dict(name=file.name, sha256=digest(file), target=host),
                 "Recorded native executable identity changed")
@@ -53,8 +51,8 @@ def inspect_side(folder, host, sources):
     statuses = check_catalog(path)
     require(check_catalog(baseline) == statuses, "Serial and parallel results differ")
     schedule = dict(auto=check_parallel(path), serial=check_parallel(baseline, serial=True))
-    graphics = check_rendered_catalog(path)
-    check_rendered_catalog(baseline)
+    graphics = check_rendered_catalog(path, windows=host.startswith("windows"))
+    check_rendered_catalog(baseline, windows=host.startswith("windows"))
     if host == "android":
         require(all(report.get(k) == v for k, v in graphics.items()), "Android trial and export differ")
     return dict(binary_sha256=digest(file), environment=environment, frames=int(report["frames"]),

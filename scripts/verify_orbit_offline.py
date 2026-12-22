@@ -72,7 +72,9 @@ def isolated(args, out, old_namespace):
         direct, packaged = [json.loads((out / side / "result.json").read_text())
                             for side in ("direct", "packaged")]
         require(direct["storage"] == packaged["storage"], "Storage check results differ")
-        info.update(status="pass", identical_binary=direct["native"] == packaged["native"])
+        info.update(status="pass", identical_binary=direct["native"] == packaged["native"],
+                    identical_extension=digest(out / "direct/liborbit_extension.so") ==
+                    digest(out / "packaged/liborbit_extension.so"))
         write_json(out / "comparison.json", info)
 
 
@@ -88,6 +90,9 @@ def build(ray, db, out):
         run("ctest", "--test-dir", folder, "-R", "^orbit_storage_test$", "--no-tests=error", "--output-on-failure")
         app = out / "orbit"
         shutil.copy2(Path(folder) / "orbit", app)
+        shutil.copy2(Path(folder) / "liborbit_extension.so", out)
+        for case in ("B09", "B10"):
+            run(app, "--suite", "full", "--case", case, "--report", out / (case + ".json"))
         shutil.copytree(Path(folder) / "assets", out / "assets")
         native = inspect_native(app)
         require(sp.check_output([app, "--count", "41", "add"], timeout=10) == b"42\n", "Tally mismatch")

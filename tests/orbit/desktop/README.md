@@ -13,7 +13,7 @@ ctest --test-dir build -C Release --output-on-failure
 ./build/orbit
 ```
 
-On Windows use `./build/orbit.exe`. Move the executable and the adjacent `assets` directory together. Change `assets/limit.txt` to set the window's maximum between 1 and 999. Right adds, Left undoes and R resets.
+On Windows use `./build/orbit.exe`. Move the executable, the adjacent `assets` directory and the native extension together. The library is `orbit_extension.dll` on Windows, `liborbit_extension.so` on Linux and `liborbit_extension.dylib` on macOS. Change `assets/limit.txt` to set the window's maximum between 1 and 999. Right adds, Left undoes and R resets.
 
 Tab moves focus through Add, Undo, Reset, Export and Run all tests. Shift+Tab goes back. Use Enter or Space on the highlighted control. Mouse actions and keyboard shortcuts also move the focus ring. A press and release between frames still count. The window records up to 64 pending left-button presses in order, preserving the position of each press. It consumes one per frame, clears pending input when focus is lost and reports overflow on standard error.
 
@@ -37,6 +37,21 @@ Use `--suite full` to run the catalog or select one ID with `--case`. Single cas
 A graphical full run with `--evidence graphics` saves the final application framebuffer in `graphics/results.png` along with the render checks. The capture reads the application window only.
 
 The separate `--check` command opens the window and runs four smoke checks covering the model, timing, shape and moving image. Its report records setup, the renderer and frame intervals in milliseconds. Software OpenGL can run the checks. A driver name alone cannot establish physical GPU coverage.
+
+## Native library and C++ runtime
+
+Run B09 and B10 with **Run all tests** or separately without opening a window.
+
+```sh
+./build/orbit --suite full --case B09 --report abi.json
+./build/orbit --suite full --case B10 --report runtime.json
+```
+
+B09 opens the C library next to the executable. It compares a C caller and provider with C++ callers and providers, passes mixed integer and floating-point arguments, and checks ownership of a binary buffer. A callback runs on the calling thread and then in a separate trial on a joined worker. The program unregisters it before releasing its context.
+
+B10 calls C++ through the library. C++ catches a test exception before returning to C. Both cleanup scopes must finish in order. The next call must return 42. A separate asynchronous task returns an owned object and the caller checks its dynamic type. CMake generates the template used for the calculation. The C++17 profile uses runtime type information and deterministic object lifetimes. It has no standard general reflection or managed garbage collector.
+
+To test just the library and callers, configure `core/abi` instead of `desktop` in a new build directory. This small project has no graphics, database or network dependencies. Run its CTest suite in both Debug and Release configurations.
 
 ## Parallel tests
 

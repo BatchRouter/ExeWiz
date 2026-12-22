@@ -1,5 +1,6 @@
 #include "suite.hpp"
 #include "model.hpp"
+#include "abi/probe.hpp"
 #include "logic.hpp"
 #include "network.hpp"
 #include "transport.hpp"
@@ -51,6 +52,7 @@ std::string quote(std::string_view value) {
 }
 
 Check local(std::string_view id, std::uint32_t seed) {
+    if (id == "B09" || id == "B10") return checkExtension(id);
     if (id.front() == 'L' || id == "G05" || id == "A01") return checkLogic(id, seed);
     if ((id >= "N01" && id <= "N05") || id == "N12") return checkNetwork(id, seed);
     if (id >= "N06" && id <= "N11") return checkTransport(id, seed);

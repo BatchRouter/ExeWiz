@@ -1,0 +1,5 @@
+#pragma once
+// Generated from the project configuration during the native build.
+namespace orbit {
+template<class T> constexpr T scale(T input) { return input * @ORBIT_FACTOR@; }
+}

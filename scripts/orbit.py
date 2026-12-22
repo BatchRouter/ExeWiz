@@ -11,6 +11,7 @@ import re
 from qualify_orbit import IDS, unique
 from orbit_build_checks import inspect_native
 from orbit_database import observe
+import orbit_extension
 from hashlib import sha256
 import json
 import math
@@ -111,12 +112,13 @@ def check_graphics(data):
     require(all(len(set(panel)) > 1 for panel in zip(*pairs)), "Frozen panel")
 
 
-def check_rendered_catalog(path):
+def check_rendered_catalog(path, *, windows=None):
     doc = json.loads(path.read_bytes(), object_pairs_hook=unique)
     states = {row["id"]: row["status"] for row in doc["cases"]}
     for case in ("G01", "G02", "G03", "G04", "G06", "G10"):
         require(states.get(case) == "pass", f"{case} did not complete successfully")
     require(states.get("S10") == "pass", "Missing SQLite and archive results")
+    orbit_extension.check_exports(doc, platform.system() == "Windows" if windows is None else windows)
     check_graphics(doc["graphics"])
     return doc["graphics"]
 
@@ -251,7 +253,7 @@ def android_test(apk, device, out):
                                               "cat", "files/orbit-results.json"], timeout=25))
             states = check_catalog(path)
             check_parallel(path, serial=serial)
-            graphics = check_rendered_catalog(path)
+            graphics = check_rendered_catalog(path, windows=False)
             require(all(int(report[key]) == graphics[key] for key in ("passed", "failed", "untested", "frames"))
                     and all(abs(float(report[key]) - graphics[key]) <= .0051
                             for key in ("elapsed", "fps", "medianMs", "p95Ms"))
@@ -297,6 +299,7 @@ def desktop_test(project, out):
     app = out / "app"
     app.mkdir()
     shutil.copy2(build / executable, app / executable)
+    shutil.copy2(build / orbit_extension.library(platform.system()), app)
     shutil.copytree(build / "assets", app / "assets")
     if platform.system() in ("Linux", "Windows"):
         image = inspect_native(app / executable)
@@ -307,6 +310,7 @@ def desktop_test(project, out):
         shutil.copytree(app, relocated)
         if os.name == "nt" and os.environ.get("ORBIT_TEST_MESA"):
             shutil.copyfile(os.environ["ORBIT_TEST_MESA"], relocated / "opengl32.dll")
+        orbit_extension.exercise(project, build, relocated, executable, out / "extension")
         sp.run([relocated / executable, "--check", "--report", out / "report.json"],
                cwd=folder, stdin=sp.DEVNULL, check=True, timeout=120)
         path = out / "catalog.json"
@@ -347,6 +351,7 @@ def build(root, target, out, device):
         apk = out / "OrbitLab-debug.apk"
         shutil.copyfile(project / "app/build/outputs/apk/debug/app-debug.apk", apk)
         check_apk(apk)
+        orbit_extension.check_android(apk)
         sp.run(["apksigner", "verify", "--verbose", "--print-certs", str(apk)], check=True)
         if device:
             tests = list((project / "app/build/outputs/apk/androidTest/debug").glob("*.apk"))

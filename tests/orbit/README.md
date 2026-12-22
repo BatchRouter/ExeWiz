@@ -12,7 +12,7 @@ Keep this directory together. Build from a clean copy with the normal tools for 
 
 The three front ends use the same files in `core/`. These handle settings, tally bounds, animation, frame measurements and the decision for each check. Platform code owns the window or activity, input, asset access and pixel readback. A software graphics driver can validate drawing behavior. Use real hardware to compare performance.
 
-Run the portable tests from this directory with a C++17 compiler.
+Run the portable model tests from this directory with a C++17 compiler.
 
 ```sh
 c++ -std=c++17 -Wall -Wextra core/model.cpp core/test.cpp -o orbit-test
