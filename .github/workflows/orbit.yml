@@ -10,6 +10,7 @@ on:
       - src/manager.rs
       - scripts/compare_orbit_hosts.py
       - scripts/orbit*.py
+      - scripts/loopback/**
       - scripts/orbit_msvc.cmake
       - scripts/orbit_android.cmake
       - scripts/orbit_android.gradle
@@ -157,6 +158,20 @@ jobs:
           else
             python3 -B scripts/orbit.py desktop orbit-results --ewiz "$PWD/target/debug/ewiz"
           fi
+      - name: Repeat IPv4 and IPv6 with shared and independent workers
+        if: >-
+          !cancelled() && matrix.target == 'desktop' && runner.os != 'macOS' &&
+          hashFiles('orbit-results/packaged/native.json') != ''
+        shell: bash
+        run: |
+          python_cmd=python3
+          if [ "$RUNNER_OS" = Windows ]; then python_cmd=python; fi
+          cmake -S scripts/loopback -B loopback-build -DCMAKE_BUILD_TYPE=Release
+          cmake --build loopback-build --config Release --parallel 2
+          status=0
+          ctest --test-dir loopback-build -C Release -V --output-log "$PWD/orbit-results/loopback-stress.log" || status=1
+          "$python_cmd" -B scripts/orbit_loopback.py orbit-results || status=1
+          exit "$status"
       - name: Compare ordinary and packaged mobile builds
         if: matrix.target != 'desktop'
         run: |

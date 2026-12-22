@@ -181,6 +181,21 @@ A Linux VM or Windows cloud runner can verify native CPU behavior. Mark the grap
 - [ ] Make unattended runs use the same code as interactive tests. Define `--check` as the existing smoke mode. Add `--suite full`, `--case ID`, `--seed`, `--report` and an artifact directory. Provide equivalent mobile launch options. Export JSON, readable Markdown, logs, screenshots and raw measurements. Use exit 0 only for the requested complete pass, 1 for failed checks and 2 for invalid usage. Give incomplete, cancelled and timed-out runs distinct documented nonzero exits.
 - [ ] Run safe local checks by default. Use synthetic data, private profiles and temporary directories. Do not touch personal files or production endpoints. Request consent for sensors, real media and external services. Use disposable environments for destructive or destructive-failure simulations. Refusal must be safe and visible.
 
+### N01 and N05 under concurrent load
+
+In [run 50980571067](https://github.com/BatchRouter/ExeWiz/actions/runs/50980571067), Windows ARM64 reported `IPv6 ::1: Half-close socket error 10057` in the packaged four-worker catalog. The direct serial and four-worker catalogs passed. Both executables had SHA-256 `80f74b5cc58d9a3afc240f4667ebcf827fee74ddfb88b8046ca9a7c177462964`. The client had already read both replies and sent the deliberately incomplete frame. [Winsock shutdown](https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-shutdown) reported that the socket was disconnected. The reason remains open. Keep the failing record even if later runs pass.
+
+Run both checks from the repository root with trusted desktop outputs. Use a fresh results directory for each build pair.
+
+```sh
+cmake -S scripts/loopback -B loopback-build -DCMAKE_BUILD_TYPE=Release
+cmake --build loopback-build --config Release --parallel 2
+ctest --test-dir loopback-build -C Release -V --output-log orbit-results/loopback-stress.log
+python3 -B scripts/orbit_loopback.py orbit-results
+```
+
+The C++ test links the ordinary network code into one process. It alternates IPv4 and IPv6 for 64 exchanges per worker, first with one worker and then with up to four. The second test launches both complete applications in separate processes, up to four at once. Check all 32 reports in `orbit-results/loopback/` for the expected peer, binary payload, reply order and rejection of the partial frame. A blocked address family leaves this check incomplete. Preserve failures, case IDs, seeds, exit codes and stderr. Neither check can establish a root cause from a successful rerun.
+
 ## Offline build after provisioning
 
 The [offline driver](../../scripts/verify_orbit_offline.py) uses a clean export of the current commit. It requires Linux, Python 3.12 or later, util-linux user and network namespaces, an installed C++17 toolchain and the normal desktop development packages. Supply the original raylib, SQLite and Mbed TLS archives pinned by `desktop/CMakeLists.txt`, `core/sqlite.cmake` and `core/tls.cmake`. The driver checks all three SHA-256 values before opening any archive. It refuses to build if the network namespace did not change or an interface besides loopback is visible.
@@ -218,6 +233,14 @@ python3 -B scripts/verify_tally_capacity.py /absolute/path/to/orbit new-capacity
 Force three real failures. First, leave no free pages for the backup. Next, leave exactly one page so a new backup succeeds and the main save cannot flush. Finally, exhaust inodes while data space remains. In each trial require the kernel to return `ENOSPC`, the window to show the unsaved value 2 and the last committed tally to remain 1. Release space and restart. Verify the app loads 1, saves 2 on retry and reopens at 2. Compare the screenshots with the reference glyphs and check the raw save and backup records, including checksums. Replay reads the evidence and hashes the executable without launching it.
 
 A full tmpfs tests allocation failure. Per-user quota errors, persistent directory synchronization and power loss need separate evidence.
+
+### Real quota and restart controls on Linux
+
+Use a disposable guest with no network or host directory sharing. The local archive for source revision `c075e2ae58` includes the drivers and raw console output under `tests/build/C++/runs/c075e2ae58/guest/`. Use the source and packaged versions of the storage code separately. Check both against the archive manifest before compiling.
+
+1. Mount a fresh 2 MiB tmpfs with 256 inodes. Run as an unprivileged user with a hard limit of eight inodes, then repeat with a 64 KiB block limit on a fresh mount. Save 0 and 1, use bounded writes to reach `EDQUOT` and confirm the volume still has free pages and inodes. Saving 2 must fail without changing either record. After releasing the filler, a new process must load 1, save 2 and restore 1. Also point each unmodified application at a one-inode temporary directory and require S07 to report the actual error. Recheck without the limit.
+2. On a fresh disposable 32 MiB ext4 image, save 0 then 1 and synchronize the baseline. Stop only the guest process immediately before and after each of the four real sync calls while saving 2. Boot a new guest from that image. Check the raw record lengths, CRCs, journal recovery, pending-file cleanup, retry, restore and clean filesystem check. Keep one log per interruption.
+3. Before the final rename, the current value must still be 1. Between the rename and directory sync either complete record may survive. After a successful directory sync, require 2. The same rule applies to the earlier backup change from 0 to 1. Record the observed outcome separately from the allowed outcomes. Killing the guest leaves the host and its storage powered. Physical power loss remains untested.
 
 ## B09 and B10 native library evidence
 
