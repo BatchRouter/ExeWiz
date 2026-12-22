@@ -96,6 +96,23 @@ Orbit accepts a narrow texture subset. Reject unsupported metadata such as embed
 
 Use `--images` with `scripts/compare_orbit_hosts.py` for runs with this contract. The verifier derives pixel signatures from independent RGBA literals and checks the metadata, timing and rejection count in serial and parallel exports from both builds. A single correct image or a pass label alone cannot satisfy G09.
 
+#### Concurrent decoding on Linux
+
+The [thread driver](../../scripts/diagnostics/image_threads.cpp) uses the C++ decoder from the Android build without opening a graphics context. Build it on Linux with Clang and ThreadSanitizer. Set `headers` to the verified raylib 6.2 headers from the desktop CMake build. Set `root` first to the ordinary project and then to a verified copy unpacked from the same source EWZ. Run each build in a new directory and retain both outputs.
+
+```sh
+root=tests/orbit
+headers=build/_deps/raylib-src/src/external
+dest=$(mktemp -d)
+clang++ -std=c++17 -O0 -g1 -fno-omit-frame-pointer -pthread -fsanitize=thread \
+  -I"$root/core" -isystem "$headers" "$root/core/image_info.cpp" \
+  "$root/core/image_cases.cpp" "$root/android/app/src/main/cpp/images.cpp" \
+  scripts/diagnostics/image_threads.cpp -o "$dest/decoder"
+TSAN_OPTIONS=halt_on_error=1 timeout 180 "$dest/decoder"
+```
+
+Each thread waits until its peers are ready and runs 16 independent G09 checks. Expect 16, 32, 64 and 128 matching reports with one, two, four and eight threads respectively. Compare each set with a serial run and check that both source paths print the same signatures. Retain timeouts and sanitizer diagnostics. Eight threads can run on fewer than eight cores. This exercise tests reentrancy on the host. Android still requires a separate application run.
+
 ### Uncapped desktop rendering
 
 Revision `74eee4b29a` used source EWZ `8b83b4b89fe8dfa48bd1f22160b2e1255e62272e7d36a2e82c3c1bdeed968499`. On Linux x64 the two clean builds produced identical ELF executables. The six-second smoke trials on the Intel HD 620 measured 3,058 frames at 509.45 FPS for the ordinary build and 3,097 at 516.15 FPS for the EWZ build. A separate interactive launch reached 263.77 FPS while an older preview was open. Load varied between runs. These samples establish that the 60 FPS timer was removed. They cannot establish a speed advantage for either build.
@@ -120,6 +137,8 @@ python3 -B scripts/verify_orbit_workers.py orbit-results/packaged/app/orbit orbi
 The driver requests each worker count from one through eight and checks the actual limit against the CPUs available to the process. It also restricts the child to the last available CPU, then to the first and last CPUs together when possible. These trials use the smallest and largest unsigned 32-bit seeds. Invalid and repeated worker options must return usage error 2 without creating a report. A successful workload still returns 3 while P08 needs independent evidence. The timing includes launch overhead. Use repeated paired measurements for performance comparisons.
 
 ### Repeated desktop CPU trials
+
+Use the [CPU driver](../../scripts/orbit_scaling.py) with the [high-resolution performance counter](https://docs.python.org/3.12/library/time.html#time.perf_counter_ns). In [run 50966468105](https://github.com/BatchRouter/ExeWiz/actions/runs/50966468105), Windows x64 reported only seven distinct outer durations over 36 trials. The driver measured 16 ms around 24.137 ms of application work. Keep the failed measurement. Record the clock implementation and resolution on fresh runs and reject any outer interval shorter than the work it contains. The process CPU counter has its own resolution, so compare totals over multiple trials.
 
 On a trusted local Linux or Windows build, run `python3 -B scripts/orbit_scaling.py orbit-results`. Each round runs the ordinary and EWZ executables with seed 42, first with one worker and then with automatic scheduling or vice versa. The order alternates across rounds. Retain the warm-up but exclude it from the eight measured rounds. For each of the four combinations, report median launch-to-exit time and divide total child CPU time by total elapsed time. The driver reads user and kernel time from [GetProcessTimes](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getprocesstimes) on Windows and [child resource use](https://docs.python.org/3/library/resource.html#resource.RUSAGE_CHILDREN) on Linux. It launches one child at a time.
 
@@ -268,7 +287,7 @@ To compare a hosted run, use a checkout with the same project sources and packag
 
 ```sh
 gh run download "$RUN_ID" --dir "tests/build/C++/downloads/$RUN_ID"
-python3 -B scripts/compare_orbit_hosts.py --interactions --installs --reproducible --tls --scaling --children --terminal "tests/build/C++/downloads/$RUN_ID" "tests/build/C++/comparisons/$RUN_ID"
+python3 -B scripts/compare_orbit_hosts.py --interactions --installs --reproducible --tls --scaling --children --terminal --images "tests/build/C++/downloads/$RUN_ID" "tests/build/C++/comparisons/$RUN_ID"
 ```
 
 Use `--children` to require P01 and P02 and replay each desktop counter transcript. Omit it for earlier runs. Use `--terminal` to replay P05 against the runner identity recorded during installation. Older runs without these transcripts require omitting this flag.
