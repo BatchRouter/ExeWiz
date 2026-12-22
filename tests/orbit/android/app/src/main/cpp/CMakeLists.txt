@@ -14,6 +14,7 @@ target_compile_definitions(orbit PRIVATE ORBIT_ZLIB)
 target_link_libraries(orbit PRIVATE android log GLESv3 z orbit_database orbit_probe)
 include("${CORE}/tls.cmake")
 orbit_add_tls(orbit)
+target_compile_definitions(orbit PRIVATE "$<$<CONFIG:Debug>:ORBIT_EMULATOR_HTTPS>")
 target_sources(orbit PRIVATE "$<$<CONFIG:Debug>:${CMAKE_CURRENT_SOURCE_DIR}/../../debug/cpp/https.cpp>")
 
 # Preserve straight RGBA including hidden RGB at alpha zero for the PNG test.

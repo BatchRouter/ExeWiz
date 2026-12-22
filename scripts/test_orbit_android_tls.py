@@ -38,20 +38,20 @@ class AndroidTLS(unittest.TestCase):
             with self.subTest(log=log), self.assertRaises(ValueError):
                 probe.observation(log)
 
-    def test_remove_only_created_mapping_even_on_error(self):
-        for outcome, error in ((LOG, None), (LOG.replace("42119", "12000"), ValueError),
-                               (sp.TimeoutExpired("instrument", 45), sp.TimeoutExpired)):
-            answer = sp.CompletedProcess([], 0, outcome.encode()) if isinstance(outcome, str) else outcome
-            with patch.object(sp, "check_output", return_value="42119\n") as allocate, \
-                    patch.object(sp, "run", side_effect=[answer, None]) as run:
-                args = (ADB, self.folder, 2, 40001, "ewz.test", b"certificate")
-                if error:
-                    self.assertRaises(error, probe.exchange, *args)
-                else:
+    def test_host_port_and_identity_must_match_without_adb_forwarding(self):
+        for log, code in ((LOG, 0), (LOG.replace("42119", "12000"), 0),
+                          (LOG.replace("ewz.test", "wrong.test"), 0), (LOG, 1)):
+            with patch.object(sp, "run", return_value=sp.CompletedProcess([], code, log.encode())) as run:
+                args = (ADB, self.folder, 2, 42119, "ewz.test", b"certificate")
+                if log == LOG and not code:
                     self.assertEqual(probe.exchange(*args), probe.observation(LOG))
-                    self.assertEqual((self.folder / "https-2.log").read_text(), LOG)
-                self.assertEqual(allocate.call_args.args[0], ADB + ["reverse", "--no-rebind", "tcp:0", "tcp:40001"])
-                self.assertEqual(run.call_args.args[0], ADB + ["reverse", "--remove", "tcp:42119"])
+                else:
+                    self.assertRaises(ValueError, probe.exchange, *args)
+                self.assertEqual((self.folder / "https-2.log").read_text(), log)
+                run.assert_called_once()
+                command = run.call_args.args[0]
+                self.assertEqual(command[:6], ADB + ["shell", "am", "instrument"])
+                self.assertEqual(command[command.index("port") + 1], "42119")
 
     def test_replay_binds_native_image_controls_and_observations(self):
         controls = self.folder / "OrbitLab-controls.apk"

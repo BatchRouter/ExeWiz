@@ -34,30 +34,22 @@ def observation(log):
     pid = int(one(r"^INSTRUMENTATION_RESULT: pid=([1-9]\d*)\s*$"))
     port = int(one(r"^INSTRUMENTATION_RESULT: port=([1-9]\d*)\s*$"))
     identity = one(r"^INSTRUMENTATION_RESULT: identity=([a-z0-9.]+)\s*$")
-    require(port <= 65535, "Invalid reverse port")
+    require(port <= 65535, "Invalid HTTPS port")
     return dict(pid=pid, port=port, abi=abi, identity=identity, verdict=verdict)
 
 
 def exchange(adb, folder, index, host_port, identity, authority):
     require(identity in ("ewz.test", "wrong.test", "127.0.0.1", "127.0.0.2")
             and 0 < len(authority) <= 4096, "Invalid HTTPS fixture")
-    # Port zero asks adbd for a fresh device listener. Never replace or clear
-    # another session's forwarding rules.
-    port = sp.check_output([*adb, "reverse", "--no-rebind", "tcp:0", f"tcp:{host_port}"],
-                           text=True, timeout=10).strip()
-    require(port.isdecimal() and 0 < int(port) <= 65535, "Expected an allocated device port")
-    endpoint = "tcp:" + port
-    try:
-        encoded = base64.urlsafe_b64encode(authority).decode("ascii").rstrip("=")
-        command = [*adb, "shell", "am", "instrument", "-w", "-e", "phase", "https",
-                   "-e", "port", port, "-e", "identity", identity, "-e", "authority", encoded, COMPONENT]
-        result = sp.run(command, stdout=sp.PIPE, stderr=sp.STDOUT, timeout=45)
-        (folder / f"https-{index}.log").write_bytes(result.stdout)
-        require(result.returncode == 0, "adb failed during HTTPS instrumentation")
-        row = observation(result.stdout.decode("utf-8", errors="replace"))
-        require(row["port"] == int(port) and row["identity"] == identity, "Wrong HTTPS invocation")
-    finally:
-        sp.run([*adb, "reverse", "--remove", endpoint], timeout=10, check=True)
+    require(0 < host_port <= 65535, "Invalid host port")
+    encoded = base64.urlsafe_b64encode(authority).decode("ascii").rstrip("=")
+    command = [*adb, "shell", "am", "instrument", "-w", "-e", "phase", "https",
+               "-e", "port", str(host_port), "-e", "identity", identity, "-e", "authority", encoded, COMPONENT]
+    result = sp.run(command, stdout=sp.PIPE, stderr=sp.STDOUT, timeout=45)
+    (folder / f"https-{index}.log").write_bytes(result.stdout)
+    require(result.returncode == 0, f"adb exited {result.returncode} during HTTPS trial {index}")
+    row = observation(result.stdout.decode("utf-8", errors="replace"))
+    require(row["port"] == host_port and row["identity"] == identity, "Wrong HTTPS invocation")
     return row
 
 

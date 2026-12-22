@@ -215,7 +215,13 @@ std::string probeHttps(std::uint16_t port, const char* identity, std::string_vie
     checked(mbedtls_x509_crt_parse_der(&ca.value, reinterpret_cast<const unsigned char*>(caDer.data()),
                                        caDer.size()), "External CA");
     Socket peer(AF_INET, SOCK_STREAM, Clock::now() + 5s);
-    peer.connectTo(Address(AF_INET, port));
+    Address target(AF_INET, port);
+#ifdef ORBIT_EMULATOR_HTTPS
+    // Android Emulator maps this fixed address to the development host's 127.0.0.1.
+    auto& ipv4 = *reinterpret_cast<sockaddr_in*>(target.data());
+    require(inet_pton(AF_INET, "10.0.2.2", &ipv4.sin_addr) == 1, "Invalid emulator alias");
+#endif
+    peer.connectTo(target);
     Endpoint client(random, peer, &ca, identity);
     return exchange(client, nullptr);
 }
