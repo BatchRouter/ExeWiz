@@ -268,6 +268,7 @@ EXAMPLES["scripts/verify_orbit_workers.py"] = ("orbit-workers", "Verify C++ work
 EXAMPLES["scripts/verify_orbit_presses.py"] = ("orbit-presses", "Check clicks between frames")
 EXAMPLES["scripts/verify_tally_recovery.py"] = ("orbit-recovery", "Interrupt and recover a tally save")
 EXAMPLES["scripts/verify_orbit_library_faults.py"] = ("orbit-library-faults", "Detect faulty native libraries on Linux")
+EXAMPLES["scripts/verify_orbit_menu.py"] = ("orbit-menu", "Test Linux menu launches and retained settings")
 EXAMPLES["scripts/orbit_install.py"] = ("orbit-install", "Rehearse signed desktop updates and recovery")
 EXAMPLES["scripts/orbit_extension.py"] = ("orbit-extension", "Verify C and C++ calls across a shared library")
 EXAMPLES["scripts/orbit_database.py"] = ("orbit-database", "Reproduce an interrupted database write")

@@ -155,6 +155,17 @@ The reviewed source EWZ stays unchanged. For each build, the driver makes two si
 - Apply 1.1.0. Run P08 through the installed ID with one worker and again with automatic scheduling. Verify 32 batches in each run and require the launcher to preserve exit code 3 while external race and leak checks remain open. Reject an automatic downgrade, then remove and reinstall 1.0.0 for deliberate recovery. Check each release after launch. Remove it again and verify the receipts, runtime folders, preserved file, original packages and pre-existing tally.
 - Review `direct-install/` and `packaged-install/`. Each contains command arguments, exit codes, diagnostics, timings, file digests and five B09 reports. These checks cover app-level management with local files. Public signatures, HTTPS interruption, clean OS accounts, menu integration, physical input and actual upgrades from a previous public binary require separate evidence.
 
+### Linux application menu
+
+Run the [menu test](../../scripts/verify_orbit_menu.py) on your own recent x64 or arm64 builds. Build the desktop launcher with its default features. Install the same Xvfb, software OpenGL, xdotool and Pillow dependencies as the other Linux interaction tests. The test also uses GIO, a private D-Bus session and Linux process handles.
+
+```sh
+cargo build --locked --bin ExeWiz --bin ewiz
+python3 -B scripts/verify_orbit_menu.py orbit-results --ewiz target/debug/ewiz --launcher target/debug/ExeWiz
+```
+
+The driver puts the desktop launcher in a disposable profile. It activates the generated shortcut with `gio launch` for the first run, an automatic local upgrade and a deliberate reinstall of the previous version. Each window must belong to the staged executable. Compare its files with the original build and the expected version marker. Click Add once in each process, then verify both the saved bytes and the pixels shown after reopening. Removal must delete the shortcut and retain the save. Inspect the screenshots, shortcut text, logs and process IDs in `direct-menu/` and `packaged-menu/`. File association, actual menu discovery and OS account setup are separate checks.
+
 ## S10 database and archive evidence
 
 Use an isolated temporary database. The portable check stores a raw archive, changes both the schema and the payload in one transaction, proves the old row is still readable through another connection, checks contention, rolls back and commits a second migration. Compare each 17-byte read with the source, including the final short read. Reject a one-byte read beyond the end. Require a clean integrity check on reopen. The archive test also rejects truncated prefixes, corrupt headers, invalid runs and incorrect CRCs.
