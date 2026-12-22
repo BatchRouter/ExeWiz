@@ -8,6 +8,7 @@ import argparse
 from collections import Counter
 from hashlib import sha256
 import json
+import re
 from pathlib import Path
 
 from orbit import ROOT, android_library_record, check_apk, check_catalog, check_image_formats, check_parallel, check_rendered_catalog, check_graphics, fingerprint, require
@@ -35,9 +36,15 @@ def inspect_streaming(folder, host, application):
     windows = host.startswith("windows")
     client = folder / ("orbit_transport_test.exe" if windows else "orbit_transport_test")
     require(native_target(client.read_bytes()) == host, "Incorrect streaming client target")
-    log = (folder / "ipc.log").read_bytes()
-    require(log.count(b"4 workers, 128 frames, 8 rejected controls and recovery verified") == 1
-            and b"100% tests passed, 0 tests failed out of 1" in log, "Missing IPC controls")
+    # CTest versions differ in line wrapping and whether zero failures are printed.
+    log = (folder / "ipc.log").read_bytes().splitlines()
+    controls = [line.split(b":", 1)[0] for line in log if line.endswith(
+        b": 4 workers, 128 frames, 8 rejected controls and recovery verified")]
+    passed = re.findall(rb"^1/1 Test #(\d+): orbit_ipc_test +\.+\s+Passed\b", b"\n".join(log), re.M)
+    summaries = [line for line in log if b"% tests passed" in line]
+    require(len(controls) == 1 and controls == passed and summaries in (
+        [b"100% tests passed out of 1"], [b"100% tests passed, 0 tests failed out of 1"]),
+        "Missing IPC controls")
     require(read(folder / "streaming.json") == {
         "valid": "N10 pass " + orbit_transport.streaming_result(windows),
         "invalid": "N10 fail Wrong continuation",

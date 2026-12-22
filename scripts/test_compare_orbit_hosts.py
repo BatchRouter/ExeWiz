@@ -28,12 +28,19 @@ class ComparisonTests(unittest.TestCase):
             with patch.object(hosts, "native_target", return_value="windows-arm64"):
                 path.write_text(json.dumps(record))
                 log = folder / "ipc.log"
-                log.write_text("100% tests passed, 0 tests failed out of 1\n")
-                with self.assertRaisesRegex(ValueError, "IPC controls"):
+                controls = "2: 4 workers, 128 frames, 8 rejected controls and recovery verified\n"
+                prefix = "1/1 Test #2: orbit_ipc_test ..................."
+                linux = controls + prefix + "\n   Passed    0.02 sec\n100% tests passed, 0 tests failed out of 1\n"
+                windows = controls + prefix + "   Passed    0.01 sec\n100% tests passed out of 1\n"
+                for bad in (linux.replace(controls, ""), controls + linux, linux.replace("#2", "#1"),
+                            windows.replace("orbit_ipc_test", "orbit_test"), windows.replace("Passed", "Skipped"),
+                            linux.replace("100%", "0%"), windows.replace("out of 1", "out of 10")):
+                    log.write_text(bad)
+                    with self.assertRaisesRegex(ValueError, "IPC controls"):
+                        hosts.inspect_streaming(folder, "windows-arm64", "app")
+                for valid in (linux, windows.replace("\n", "\r\n")):
+                    log.write_bytes(valid.encode())
                     hosts.inspect_streaming(folder, "windows-arm64", "app")
-                log.write_text("1: 4 workers, 128 frames, 8 rejected controls and recovery verified\n"
-                               "100% tests passed, 0 tests failed out of 1\n")
-                hosts.inspect_streaming(folder, "windows-arm64", "app")
                 for key in record:
                     path.write_text(json.dumps(dict(record, **{key: "changed"})))
                     with self.assertRaisesRegex(ValueError, "streaming peer"):
