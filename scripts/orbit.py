@@ -290,8 +290,17 @@ def ios_test(app, device, out):
 
 def desktop_test(project, out):
     build = project.parent / "build"
-    sp.run(["cmake", "-S", project, "-B", build, "-DCMAKE_BUILD_TYPE=Release"], check=True)
+    configure = ["cmake", "-S", project, "-B", build, "-DCMAKE_BUILD_TYPE=Release"]
+    if os.name == "nt":
+        profile = Path(__file__).with_name("orbit_msvc.cmake").resolve()
+        configure.append(f"-DCMAKE_PROJECT_OrbitLab_INCLUDE:FILEPATH={profile.as_posix()}")
+    sp.run(configure, check=True)
     sp.run(["cmake", "--build", build, "--config", "Release", "--parallel", "3"], check=True)
+    if (build / "orbit-toolchain.txt").is_file():
+        shutil.copyfile(build / "orbit-toolchain.txt", out / "toolchain.txt")
+        for stem in ("orbit", "orbit_extension"):
+            for path in build.rglob(stem + ".map"):
+                shutil.copyfile(path, out / path.name)
     sp.run(["ctest", "--test-dir", build, "-C", "Release", "--output-on-failure"], check=True)
     observe(build / ("orbit_database_test.exe" if os.name == "nt" else "orbit_database_test"),
             out / "database")

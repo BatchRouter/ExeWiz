@@ -14,6 +14,7 @@ from orbit import ROOT, check_apk, check_catalog, check_parallel, check_rendered
 from orbit_database import verify_recovery
 import orbit_extension
 import orbit_install
+import orbit_repro
 from orbit_build_checks import digest, native_target, verify_archive
 from orbit_interaction import has_focus, record, value_image
 from qualify_orbit import IDS, pinned, unique
@@ -176,7 +177,7 @@ def check_image(path):
         return image.convert("RGB")
 
 
-def compare(folder, host, sources, pin, interactions=False, installs=False):
+def compare(folder, host, sources, pin, interactions=False, installs=False, reproducible=False):
     verify_archive(folder / "Orbit-cpp.ewz", sources, pin)
     sides = {side: inspect_side(folder / side, host, sources) for side in ("direct", "packaged")}
     normal, rebuilt = [side["cases"] for side in sides.values()]
@@ -187,6 +188,10 @@ def compare(folder, host, sources, pin, interactions=False, installs=False):
     if installs and host != "android":
         for name, result in sides.items():
             result["installation"] = orbit_install.verify(folder / (name + "-install"), folder / name, host, pin)
+    if reproducible and host != "android":
+        count = orbit_repro.verify(folder, pin)
+        for result in sides.values():
+            result["identical_files"] = count
     return sides
 
 
@@ -201,6 +206,12 @@ def summarize(results, pin):
         label = "Android emulator" if host == "android" else host
         values = [str(counts[k]) for k in ("pass", "blocked", "pending", "fail", "cancelled")]
         lines.append("| " + " | ".join([label, *values]) + " |")
+    if any("identical_files" in s["direct"] for s in results.values()):
+        lines += ["", "## Desktop reproducibility", "",
+                  "The comparison covers every application file before signing. It includes headers and timestamps.", ""]
+        for host, sides in results.items():
+            if "identical_files" in sides["direct"]:
+                lines.append(f"- {host} reproduced all {sides['direct']['identical_files']} files byte for byte.")
     if any("installation" in s["direct"] for s in results.values()):
         lines += ["", "## Signed desktop installation", "",
                   "Both builds passed install, repair, upgrade, manual rollback and removal in disposable profiles.",
@@ -242,10 +253,12 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--interactions", action="store_true", help="Require external input evidence on all five hosts")
     parser.add_argument("--installs", action="store_true", help="Require desktop installation and rollback evidence")
+    parser.add_argument("--reproducible", action="store_true", help="Require byte-identical desktop builds")
     args = parser.parse_args()
     sources = fingerprint(ROOT / "tests/orbit")
     pin = pinned()
-    results = {host: compare(args.artifacts / ("orbit-" + host), host, sources, pin, args.interactions, args.installs)
+    results = {host: compare(args.artifacts / ("orbit-" + host), host, sources, pin,
+                             args.interactions, args.installs, args.reproducible)
                for host in HOSTS}
     args.output.mkdir(parents=True, exist_ok=False)
     (args.output / "hosts.json").write_text(json.dumps(dict(package_sha256=pin, hosts=results), indent=2) + "\n")

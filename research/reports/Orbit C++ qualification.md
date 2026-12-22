@@ -140,6 +140,18 @@ python3 -B scripts/verify_orbit_library_faults.py tests/orbit orbit-results/dire
 python3 -B scripts/verify_orbit_library_faults.py tests/orbit orbit-results/packaged/app orbit-results/faults-packaged
 ```
 
+## Reproducing the desktop application files
+
+After both ordinary and EWZ builds finish, run the [file comparison](../../scripts/orbit_repro.py). It first checks the project against the reviewed digest. It hashes each application file, including the native extension and assets. It writes both inventories and any differing names to `reproducibility.json`. A changed byte, extra file or missing payload must fail the comparison. Signing and managed installation produce separate artifacts.
+
+```sh
+python3 -B scripts/orbit_repro.py orbit-results
+```
+
+The previous Windows builds in [run 50938759904](https://github.com/BatchRouter/ExeWiz/actions/runs/50938759904) agreed on application behavior but differed in code and other sections. For MSVC the desktop driver now passes the same optional [CMake include](../../scripts/orbit_msvc.cmake) to both builds. To reproduce that step manually from the checkout, configure with `cmake -S tests/orbit/desktop -B tests/orbit/build -DCMAKE_PROJECT_OrbitLab_INCLUDE:FILEPATH=<absolute-path-to-orbit_msvc.cmake>` and build Release. Use a fresh project copy, keeping the sibling build folder under the project root.
+
+The compiler receives `/d1trimfile` for the local root and `/Brepro`. The linker gets `/Brepro /INCREMENTAL:NO /MAP`. These settings depend on the MSVC toolset. Check for ignored flags and keep toolchain information and linker maps outside the delivered application. [Windows reproducibility notes](https://blog.assarbad.net/20230201/aiding-reproducibility-in-builds-with-ms-visual-c/) and [C++ deterministic builds](https://blog.conan.io/2019/09/02/Deterministic-builds-with-C-C%2B%2B.html) describe the path and timestamp issues. Compare the original bytes without rewriting or masking fields. A match on one host does not guarantee identical output on another compiler version.
+
 ## R02–R04 managed desktop installations
 
 Run the [installer rehearsal](../../scripts/orbit_install.py) on Linux or Windows after the ordinary and EWZ builds finish. Use output that you just built and trust. The commands execute both native programs under your account. The driver creates separate temporary profiles for each trial, keeps private signing keys out of the evidence directory and never registers a file handler. On Windows, pass the path to `ewiz.exe`.
@@ -208,10 +220,10 @@ To compare a hosted run, use a checkout with the same project sources and packag
 
 ```sh
 gh run download "$RUN_ID" --dir "tests/build/C++/downloads/$RUN_ID"
-python3 -B scripts/compare_orbit_hosts.py --interactions --installs "tests/build/C++/downloads/$RUN_ID" "tests/build/C++/comparisons/$RUN_ID"
+python3 -B scripts/compare_orbit_hosts.py --interactions --installs --reproducible "tests/build/C++/downloads/$RUN_ID" "tests/build/C++/comparisons/$RUN_ID"
 ```
 
-Use `--installs` to replay the four desktop hosts’ installation logs and case exports without executing any binaries. Omit it for older runs that lack these records. Use `--interactions` for current candidates with Python Pillow installed. The audit decodes the captured images and checks the Linux focus rings and tally pixels. Omit it to inspect older runs that lack input traces. Their input column will read “Not audited”. Keep these checks separate from physical input and accessibility review.
+Use `--reproducible` for desktop builds with complete file inventories. Omit it for earlier runs. Use `--installs` to replay the four desktop hosts’ installation logs and case exports without executing any binaries. Omit it for older runs that lack these records. Use `--interactions` for current candidates with Python Pillow installed. The audit decodes the captured images and checks the Linux focus rings and tally pixels. Omit it to inspect older runs that lack input traces. Their input column will read “Not audited”. Keep these checks separate from physical input and accessibility review.
 
 - On Linux, the [window test](../../scripts/orbit_interaction.py) uses a private X display and profile. It checks the visible tally and keyboard focus, reopens the app, tests a second window and preserves a damaged save. Cancel a run, start another and export twice. During the six-second trial, `running` must be true and G04 must still be pending. At completion, `running` must be false. A previous build incorrectly reported completion as soon as the background work ended.
   For functional checks the driver now waits for the button to show hover, holds a single press through two new rendered frames and waits for hover to clear after release. It never submits a second click automatically. Keep short-pulse input loss and actual input-to-present latency in U07. A successful held click cannot stand in for those measurements.

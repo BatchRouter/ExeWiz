@@ -10,6 +10,7 @@ on:
       - src/manager.rs
       - scripts/compare_orbit_hosts.py
       - scripts/orbit*.py
+      - scripts/orbit_msvc.cmake
       - scripts/test_orbit*.py
       - scripts/qualify_orbit.py
       - scripts/verify_tally_recovery.py
@@ -196,6 +197,13 @@ jobs:
         run: |
           python3 -B scripts/orbit_build_checks.py --ewiz "$PWD/target/debug/ewiz" --output orbit-results/build-controls \
             --native orbit-results/direct/app/orbit --native orbit-results/packaged/app/orbit
+      - name: Require byte-identical desktop applications after independent builds
+        if: matrix.target == 'desktop' && runner.os != 'macOS'
+        shell: bash
+        run: |
+          python_cmd=python3
+          if [ "$RUNNER_OS" = Windows ]; then python_cmd=python; fi
+          "$python_cmd" -B scripts/orbit_repro.py orbit-results
       - name: Save project, binaries, screenshots and measurements
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
