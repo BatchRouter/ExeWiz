@@ -7,8 +7,9 @@ if(ORBIT_BUNDLED_ZLIB)
     set(ZLIB_BUILD_STATIC ON CACHE BOOL "" FORCE)
     set(ZLIB_INSTALL OFF CACHE BOOL "" FORCE)
     FetchContent_Declare(zlib
-        URL https://zlib.net/zlib-1.4.tar.gz https://zlib.net/fossils/zlib-1.4.tar.gz
-        URL_HASH SHA256=02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584
+        URL https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.xz
+            https://zlib.net/fossils/zlib-1.4.tar.xz
+        URL_HASH SHA256=4f11c512053d7bab8d9e9b89bde3575add3e4c50a383b42ef6cb837035fc5a7c
         TLS_VERIFY TRUE)
     FetchContent_MakeAvailable(zlib)
     target_link_libraries(orbit_core PRIVATE ZLIB::ZLIBSTATIC)

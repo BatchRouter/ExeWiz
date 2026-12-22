@@ -35,7 +35,7 @@ std::string answer(const std::string& question, Bytes ip) {
 void sendPacket(const Socket& socket, Address to, const std::string& bytes) {
     socket.wait(true);
     int size = static_cast<int>(bytes.size());
-    if (sendto(socket.fd, bytes.data(), size, 0, to.data(), to.length) != size) throw NetworkError("DNS send");
+    if (sendto(socket.fd, bytes.data(), size, 0, to.data(), to.length) != size) throw NetworkError("UDP send");
 }
 
 std::string receivePacket(const Socket& socket, std::uint16_t port) {
@@ -43,8 +43,8 @@ std::string receivePacket(const Socket& socket, std::uint16_t port) {
     Address from;
     char data[512];
     auto n = recvfrom(socket.fd, data, sizeof(data), 0, from.data(), &from.length);
-    if (n < 0) throw NetworkError("DNS receive");
-    require(from.loopbackPort() == port, "Wrong DNS peer");
+    if (n < 0) throw NetworkError("UDP receive");
+    require(from.loopbackPort() == port, "Wrong UDP peer");
     return std::string(data, static_cast<std::size_t>(n));
 }
 
