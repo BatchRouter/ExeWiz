@@ -275,6 +275,7 @@ EXAMPLES["scripts/verify_orbit_menu.py"] = ("orbit-menu", "Test Linux menu launc
 EXAMPLES["scripts/orbit_android.cmake"] = ("orbit-android-profile", "Map temporary Android source directories")
 EXAMPLES["scripts/orbit_android.gradle"] = ("orbit-gradle-profile", "Load comparison settings in Gradle")
 EXAMPLES["scripts/orbit_msvc.cmake"] = ("orbit-msvc", "Reproducible MSVC comparison settings")
+EXAMPLES["scripts/orbit_windows_rebuild.py"] = ("orbit-repeat-msvc", "Compare Windows builds across runners and paths")
 EXAMPLES["scripts/orbit_repro.py"] = ("orbit-repro", "Compare all native desktop application bytes")
 EXAMPLES["scripts/orbit_terminal.py"] = ("orbit-terminal", "Replay native and EWZ terminal launches")
 EXAMPLES["scripts/orbit_install.py"] = ("orbit-install", "Rehearse signed desktop updates and recovery")

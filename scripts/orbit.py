@@ -5,6 +5,7 @@ disposable virtual devices. No application signing credentials are needed.
 """
 import argparse
 from collections import Counter
+from contextlib import contextmanager
 import platform
 import re
 
@@ -46,6 +47,21 @@ def output(*args):
 def fingerprint(root):
     return {p.relative_to(root).as_posix(): sha256(p.read_bytes()).hexdigest()
             for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+@contextmanager
+def build_workspace(out, stable):
+    """Reuse a path spelling across clean Windows jobs, never a build tree."""
+    if not stable:
+        with tempfile.TemporaryDirectory(prefix="Orbit baseline ") as tmp:
+            yield Path(tmp)
+        return
+    work = out / "stage"
+    work.mkdir()
+    try:
+        yield work
+    finally:
+        shutil.rmtree(work)
 
 
 def stage_project(source, destination):
@@ -342,7 +358,7 @@ def ios_test(app, device, out):
         sp.run([*sim, "uninstall", device, IOS], check=True)
 
 
-def desktop_test(project, out):
+def compile_desktop(project, out):
     build = project.parent / "build"
     configure = ["cmake", "-S", project, "-B", build, "-DCMAKE_BUILD_TYPE=Release"]
     if os.name == "nt":
@@ -355,6 +371,26 @@ def desktop_test(project, out):
         for stem in ("orbit", "orbit_extension"):
             for path in build.rglob(stem + ".map"):
                 shutil.copyfile(path, out / path.name)
+    executable = "orbit.exe" if os.name == "nt" else "orbit"
+    app = out / "app"
+    app.mkdir()
+    shutil.copy2(build / executable, app / executable)
+    shutil.copy2(build / orbit_extension.library(platform.system()), app)
+    shutil.copytree(build / "assets", app / "assets")
+    if platform.system() in ("Linux", "Windows"):
+        image = inspect_native(app / executable)
+        (out / "native.json").write_text(json.dumps(image, indent=2) + "\n")
+    if os.name == "nt":
+        # Hash the actual directory to avoid publishing a local account name.
+        record = dict(root_sha256=sha256(str(project.parent.resolve()).encode()).hexdigest(),
+                      job=os.environ.get("GITHUB_JOB"), run=os.environ.get("GITHUB_RUN_ID"),
+                      revision=os.environ.get("GITHUB_SHA"), attempt=os.environ.get("GITHUB_RUN_ATTEMPT"))
+        (out / "workspace.json").write_text(json.dumps(record, indent=2) + "\n")
+    return build, app, executable
+
+
+def desktop_test(project, out):
+    build, app, executable = compile_desktop(project, out)
     sp.run(["ctest", "--test-dir", build, "-C", "Release", "--output-on-failure"], check=True)
     peer = build / ("orbit_transport_test.exe" if os.name == "nt" else "orbit_transport_test")
     client = out / peer.name
@@ -368,15 +404,6 @@ def desktop_test(project, out):
         require(tls["status"] == "pass", "Missing independent TLS peer")
     observe(build / ("orbit_database_test.exe" if os.name == "nt" else "orbit_database_test"),
             out / "database")
-    executable = "orbit.exe" if os.name == "nt" else "orbit"
-    app = out / "app"
-    app.mkdir()
-    shutil.copy2(build / executable, app / executable)
-    shutil.copy2(build / orbit_extension.library(platform.system()), app)
-    shutil.copytree(build / "assets", app / "assets")
-    if platform.system() in ("Linux", "Windows"):
-        image = inspect_native(app / executable)
-        (out / "native.json").write_text(json.dumps(image, indent=2) + "\n")
     # Hosted Windows runners need a temporary software driver. Keep it out of the app.
     with tempfile.TemporaryDirectory(prefix="Launch Orbit ") as folder:
         relocated = Path(folder) / "app"
@@ -488,13 +515,14 @@ def main():
         parser.error("--package and --sha256 must be used together")
     require(not out.is_relative_to(SOURCE), "Keep output outside the application sources")
     out.mkdir(parents=True, exist_ok=False)
-    with tempfile.TemporaryDirectory(prefix="Orbit baseline ") as tmp:
+    fixed = args.target == "desktop" and os.name == "nt" and not args.package
+    with build_workspace(out, fixed) as tmp:
         if args.package:
             package, digest = args.package.resolve(), args.sha256
         else:
             # A normal build in an unrelated directory must succeed before packing.
             before = fingerprint(SOURCE)
-            clean = Path(tmp) / "normal source"
+            clean = tmp / "normal source"
             stage_project(SOURCE, clean)
             build(clean, args.target, out / "direct", args.device)
             package = out / "Orbit-cpp.ewz"
@@ -502,14 +530,14 @@ def main():
             digest = sha256(package.read_bytes()).hexdigest()
         worker = [sys.executable, str(Path(__file__).resolve()), args.target,
                   str(out / "packaged"), "--worker"]
-        if not args.package and args.target == "desktop" and os.name == "nt":
+        if fixed:
             # MSVC uses absolute paths in unnamed namespace identities. Reuse
             # only the spelling of this private path, never its contents.
             shutil.rmtree(clean)
             worker.extend(["--stage-at", str(clean)])
         if args.device:
             worker.extend(["--device", args.device])
-        recipe = Path(tmp) / "build.json"
+        recipe = tmp / "build.json"
         recipe.write_text(json.dumps({"build": [], "run": worker}))
         sp.run([args.ewiz, "lab", "run-project", package, "--sha256", digest,
                 "--recipe", recipe], check=True)

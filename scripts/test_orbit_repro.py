@@ -2,11 +2,13 @@
 import json
 from pathlib import Path
 import struct
+import shutil
 from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
-from orbit import stage_project
+from orbit import build_workspace, stage_project
+from orbit_windows_rebuild import compare_jobs
 from orbit_build_checks import digest, write_json
 from orbit_repro import compare, verify
 
@@ -83,3 +85,59 @@ class ReproTests(unittest.TestCase):
         stage_project(self.app, fresh)
         self.assertEqual((fresh / "orbit.exe").read_bytes(), (self.app / "orbit.exe").read_bytes())
         self.assertFalse((fresh / "old.obj").exists())
+
+    def test_build_workspace_never_reuses_an_existing_tree(self):
+        stage = self.root / "stage"
+        with self.assertRaisesRegex(RuntimeError, "interrupt"):
+            with build_workspace(self.root, True) as temp:
+                self.assertEqual(temp, stage)
+                (stage / "sample").write_text("unfinished")
+                raise RuntimeError("interrupt")
+        self.assertFalse(stage.exists())
+        with build_workspace(self.root, True) as fresh:
+            self.assertEqual(list(fresh.iterdir()), [])
+            with self.assertRaises(FileExistsError):
+                with build_workspace(self.root, True):
+                    self.fail("reused an active directory")
+            self.assertTrue(fresh.is_dir())
+        with build_workspace(self.root, False) as private:
+            self.assertTrue(private.is_dir())
+            self.assertNotEqual(private, stage)
+        self.assertFalse(private.exists())
+
+    def test_independent_windows_repeat_and_moved_control(self):
+        def replay():
+            return compare_jobs(self.root, self.root, "windows-x64", self.pin, {})
+
+        for side in ("direct", "packaged", "repeat", "moved"):
+            folder = self.root / side
+            independent = side in ("repeat", "moved")
+            if independent:
+                shutil.copytree(self.root / "direct", folder)
+                (folder / "count.txt").write_bytes(b"42\r\n")
+            write_json(folder / "workspace.json", dict(
+                root_sha256=("b" if side == "moved" else "a") * 64, revision="a" * 40,
+                run="1", attempt="1", job="rebuild_windows" if independent else "compare"))
+            (folder / "toolchain.txt").write_bytes(b"MSVC 123")
+            (folder / "orbit.map").write_bytes(b"?A0x01234567" if side != "moved" else b"?A0x01234568")
+        self.assertEqual(replay()["changed_identifiers"], 1)
+        for file, data in [("toolchain.txt", b"MSVC 321"), ("orbit.map", b"?A0x12345678"),
+                           ("app/orbit_extension.dll", b"changed"), ("count.txt", b"43\n"),
+                           ("sources.json", b'{"missing":"value"}')]:
+            path = self.root / "repeat" / file
+            original = path.read_bytes()
+            path.write_bytes(data)
+            with self.subTest(file=file), self.assertRaises(ValueError):
+                replay()
+            path.write_bytes(original)
+        for side, field, value in [("repeat", "job", "compare"), ("repeat", "root_sha256", "c"*64),
+                                   ("moved", "root_sha256", "a"*64), ("repeat", "run", "2"),
+                                   ("packaged", "revision", "b"*40)]:
+            path = self.root / side / "workspace.json"
+            original = json.loads(path.read_bytes())
+            write_json(path, {**original, field: value})
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                replay()
+            write_json(path, original)
+        (self.root / "moved/app/orbit_extension.dll").write_bytes(b"other")
+        self.assertEqual(replay()["moved_differences"], ["orbit_extension.dll"])

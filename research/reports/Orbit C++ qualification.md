@@ -235,6 +235,20 @@ The compiler receives `/d1trimfile` for the local root and `/Brepro`. The linker
 
 In [run 50942698742](https://github.com/BatchRouter/ExeWiz/actions/runs/50942698742), those flags made the x64 extension identical. The executable still differed. The linker maps show different [MSVC unnamed namespace identifiers](https://stackoverflow.com/questions/54295742/how-to-get-reproducible-builds-while-using-unnamed-namespaces-with-msvc/75626281) in `main.obj` and different function addresses in `probe.obj`. The Windows comparison now controls the absolute source and build paths. It removes the private baseline tree, creates a fresh tree from the extracted archive at the same path and checks every copied source before running CMake. The output directories remain separate. This tests repeatability at a fixed path. Rebuilding at arbitrary paths remains a separate check, as does relocating the finished application.
 
+### Repeating the Windows build on another runner
+
+In [run 50970703374](https://github.com/BatchRouter/ExeWiz/actions/runs/50970703374) each Windows job produced identical ordinary and EWZ files. Comparing them with [run 50968196737](https://github.com/BatchRouter/ExeWiz/actions/runs/50968196737) revealed different executables even though the same compiler and SDK versions were recorded. The old temporary directory changed between jobs.
+
+The [independent build driver](../../scripts/orbit_windows_rebuild.py) checks x64 and ARM64 separately. The ordinary and EWZ builds now use `orbit-results/stage/normal source` on Windows. The output directory must be new. Remove the entire staged project between builds, including the compiler outputs and fetched dependencies. A separate job on a fresh runner builds the ordinary source at the same path and again at `orbit-results/stage/other project`. Both names have the same length. Each independent executable must return 42 from the tally command. The first job runs the full application tests.
+
+Download all artifacts from a single run to a fresh folder. Replay from the checkout that supplied the sources.
+
+```sh
+python3 -B scripts/orbit_windows_rebuild.py artifacts --verify windows-repeat.json
+```
+
+Check the job identities, source manifests, source EWZ digest, hashes of the resolved build roots, target architectures, MSVC settings and link maps. Require every file in both original builds to match the independent fixed-path build. The separate moved build reports exactly which files changed and how many generated identifiers changed. An exact match at the controlled path says nothing about a build under another path. A change in that control leaves path-independent reproducibility open.
+
 ## R02–R04 managed desktop installations
 
 Run the [installer rehearsal](../../scripts/orbit_install.py) on Linux or Windows after the ordinary and EWZ builds finish. Use output that you just built and trust. The commands execute both native programs under your account. The driver creates separate temporary profiles for each trial, keeps private signing keys out of the evidence directory and never registers a file handler. On Windows, pass the path to `ewiz.exe`.

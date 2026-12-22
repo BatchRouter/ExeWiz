@@ -55,6 +55,7 @@ jobs:
           "$python_cmd" -B -m unittest discover -s scripts -p test_orbit.py
           "$python_cmd" -B -m unittest discover -s scripts -p test_orbit_android_tls.py
           "$python_cmd" -B -m unittest discover -s scripts -p test_orbit_scaling.py
+          "$python_cmd" -B -m unittest discover -s scripts -p test_orbit_repro.py
           "$python_cmd" -B -m unittest discover -s scripts -p test_orbit_children.py
           "$python_cmd" -B -m unittest discover -s scripts -p test_orbit_terminal.py
           cargo build --locked --no-default-features --bin ewiz
@@ -242,3 +243,52 @@ jobs:
           name: orbit-${{ matrix.host }}
           path: orbit-results
           if-no-files-found: warn
+
+  rebuild_windows:
+    if: ${{ !inputs.apple }}
+    name: ${{ matrix.host }} independent compilation
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - host: windows-x64
+            runner: windows-latest
+          - host: windows-arm64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compile the same project at the standard and alternate paths
+        run: python -B scripts/orbit_windows_rebuild.py orbit-results
+      - name: Save independent builds and maps
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: repeat-${{ matrix.host }}
+          path: |
+            orbit-results/repeat
+            orbit-results/moved
+
+  verify_windows:
+    name: Verify Windows binaries across jobs
+    needs: [compare, rebuild_windows]
+    if: ${{ !cancelled() && !inputs.apple && needs.rebuild_windows.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: '*-windows-*'
+          path: artifacts
+      - name: Verify both CPU targets without loading the artifacts
+        run: python3 -B scripts/orbit_windows_rebuild.py artifacts --verify windows-repeat.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rebuild-evidence
+          path: windows-repeat.json
