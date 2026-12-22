@@ -41,6 +41,9 @@ Check checkProcess(std::string_view id, std::uint32_t seed) {
         return {"P03", elapsed >= 20000 ? "pass" : "fail", "At least 20000 us on a steady clock",
                 std::to_string(elapsed) + " us"};
     }
+    if (id == "P06")
+        return {"P06", "pending", "Keyboard, resize, color, redirection and crash recovery",
+                "A separate terminal must observe the desktop --tui session and verify restoration after exit"};
     if (id != "P04")
         return {std::string(id), "pending", "Independent process and lifecycle checks",
                 "Needs an external launch or host event"};

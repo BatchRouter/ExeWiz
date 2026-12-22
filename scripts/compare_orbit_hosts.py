@@ -19,6 +19,7 @@ import orbit_install
 import orbit_repro
 import orbit_scaling
 import orbit_terminal
+import orbit_tui
 import orbit_transport
 from orbit_build_checks import digest, native_target, verify_archive
 from orbit_interaction import has_focus, record, value_image
@@ -284,6 +285,9 @@ def compare(folder, host, sources, pin, interactions=False, installs=False, repr
             require(isinstance(runner, str) and len(runner) == 64, "Wrong terminal runner identity")
             result["terminal"] = orbit_terminal.verify(folder / name / "terminal",
                 read(folder / name / "native.json"), pin, runner)
+            result["tui"] = orbit_tui.replay(folder / name / "terminal/tui.json",
+                read(folder / name / "native.json"), pin, runner)
+        require(sides["direct"]["tui"] == sides["packaged"]["tui"], "Desktop TUI summaries differ")
         require(runner == read(folder / "direct-install/results.json")["runner"], "Different terminal runners")
     if android_libraries and host == "android":
         evidence = android_library_record(folder)
@@ -370,7 +374,9 @@ def summarize(results, pin):
         lines += ["", "## Desktop terminal contract", "",
                   "Both native builds and their EWZ launches preserved relative Unicode paths, binary pipes, "
                   "EOF, errors and exit codes. Private terminals verified Ctrl+C and refusal to transform "
-                  "binary data on interactive input or output. The application leaves P05 to its caller."]
+                  "binary data on interactive input or output. The terminal UI handled keyboard navigation, "
+                  "resize, cancellation and export. The controller checked restoration after normal and forced "
+                  "exit. The application leaves P05 and P06 to its caller."]
     if any("scaling" in sides["direct"] for sides in results.values()):
         lines += ["", "## CPU workload", "",
                   "Median launch-to-exit time across eight runs per mode, after one warm-up. "

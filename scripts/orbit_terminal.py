@@ -10,6 +10,8 @@ import subprocess as sp
 import sys
 import time
 
+import orbit_tui
+
 from orbit_build_checks import digest, inspect_native, require, write_json
 from orbit_controls import fixture, oracle, read_report
 from qualify_orbit import pinned
@@ -147,7 +149,7 @@ def run_side(folder, app, package, runner):
     recipe = dict(build=[], run=[str(app)], installed_sha256=target["sha256"])
     path = folder / "local.json"
     write_json(path, recipe)
-    trials = {}
+    trials, screens = {}, {}
     for mode in MODES:
         cwd = folder / mode / "Caller Å雪 🧭"
         (cwd / "saved results").mkdir(parents=True)
@@ -165,6 +167,10 @@ def run_side(folder, app, package, runner):
         trials[mode] = dict(command=command, events=events, interrupt=interrupt)
         write_json(folder / "exchanges.json", dict(binary=target, package=digest(package),
                                                    runner=digest(runner), trials=trials))
+        screens[mode] = orbit_tui.exercise(command, cwd, windows_members)
+        write_json(folder / "tui.json", dict(binary=target, package=digest(package),
+                                            runner=digest(runner), trials=screens))
+    orbit_tui.replay(folder / "tui.json", target, pinned(), digest(runner))
     require(inspect_native(app) == target, "Application changed during tests")
     verify(folder, target, pinned(), digest(runner))
 

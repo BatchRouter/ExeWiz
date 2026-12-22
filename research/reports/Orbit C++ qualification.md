@@ -241,6 +241,14 @@ python3 -B scripts/verify_orbit_offline.py --ewiz "$EWIZ" \
 
 Check `inputs.json`, `source.json`, `offline.log` and `comparison.json`. Both CMake builds start with empty build trees and FetchContent downloads disabled. Each must produce a host-native executable, pass the storage and faulty-child tests, return 42 for the tally control and report matching S10 results. Require B09, B10, P01 and P02 to pass along with the independent streaming counter checks. Keep the results of the disconnected build separate from live TLS handshake evidence. This test assumes an installed compiler. Clean-machine bootstrap, graphical behavior, other targets and first-time provisioning require separate evidence.
 
+## P06 terminal interface
+
+Use the P05 terminal driver on the ordinary executable and the rebuild, with each launched directly and through the reviewed package. Each desktop build saves a separate `terminal/tui.json`. Check the package, application and runner digests before replay. The controller must own a private PTY or a fresh Windows console with no other clients.
+
+Require exactly 83 ordered case names on redirection. In a 76-column, 14-row terminal, navigate with both arrows and keys. Move to the final entry, shrink to 24 columns and four rows, move back one case and expand. The selection must survive. Cancel a busy run, restart, export and compare all statuses with the other launch. Require graphics to remain unverified without a window. Check color on the selected row, suppress it in a second session with `NO_COLOR`, and force that application to exit. Compare the original and final terminal settings in both sessions. On POSIX, replay the captured escape sequences and require the alternate screen to close. On Windows, read screen characters, attributes, cursor and console modes from the private console.
+
+Keep P06 pending within the app. A successful export cannot prove what happened to a terminal after the exporting process died. The terminal evidence describes a desktop environment only.
+
 ## S06 filesystem behavior
 
 Run the ordinary and packaged applications with `--suite full --case S06 --report files.json` on each desktop. Keep the two naming decisions for each filesystem. A second spelling must either preserve the first file as the sole entry or create an independent file with different bytes. Check case and canonical Unicode forms separately. Use safe prefixed slots for six device names. Require readback and cleanup beyond 260 characters, stable contents and modification time after renaming a hidden file, the Windows hidden attribute or POSIX dotfile permissions, hard-link identity, refused symlink writes and a consistent view through an open reader during replacement.

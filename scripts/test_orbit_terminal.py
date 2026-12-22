@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 import orbit_terminal as terminal
+import orbit_tui as tui
 
 
 class TerminalTests(unittest.TestCase):
@@ -60,6 +61,43 @@ class TerminalTests(unittest.TestCase):
                 (root / "ewz" / "Caller Å雪 🧭" / terminal.FILE[2]).write_bytes(b"partial")
                 with self.assertRaisesRegex(ValueError, "transformed bytes"):
                     replay(doc)
+
+
+    def test_screen_replay_requires_navigation_and_restoration(self):
+        titles = ["B01", "B02", "B01", "R10", "R10", "R09", "R09", "B01", "B01", "B01", "B01"]
+        names = {case: item[1] for case, item in tui.catalog().items()}
+        names.update(S01="Save and reload", S02="Save boundaries")
+        lines = [case + "  " + name for case, name in names.items()]
+        rows = [dict(id=case, status="pending" if case in ("P06", "G07") else "pass") for case in names]
+        frames = []
+        for i, case in enumerate(titles):
+            label = "> " + case + "  " + names[case]
+            if i in (4, 5):
+                frames.append(dict(lines=[label[:23], "pending", "Ready", "j/k move  q quit"], colors=[0]))
+            else:
+                message = {8: "Cancelled", 9: "Done  81 pass  0 fail  2 open", 10: "Saved results-42.json"}
+                header = f"Orbit Lab   {tui.IDS.index(case)+1}/83   " + message.get(i, "Ready")
+                frames.append(dict(lines=[header, label] + [""]*11 + ["Graphics need the desktop window"],
+                                   colors=[0, 1]))
+        normal = dict(before="7"*64, after="7"*64, exit=0, transcript=None, frames=frames)
+        crash = dict(normal, exit=71, frames=[dict(frames[0], colors=[])])
+        report = dict(language="C++", seed=42, running=False, selection="", cases=rows,
+                      parallel=dict(workers=2, logical_cpus=2, peak_tasks=2, batches=32))
+        sample = dict(normal=normal, crash=crash, export=report,
+                      redirect=("".join(line+"\r\n" for line in lines)).encode().hex())
+        self.assertEqual(tui.verify(sample, True)["restored"], 2)
+        for bad in [dict(sample, redirect=""), dict(sample, crash=dict(crash, after="a"*64)),
+                    dict(sample, normal=dict(normal, exit=False)), dict(sample, crash=dict(crash, exit=0)),
+                    dict(sample, normal=dict(normal, frames=frames[:-1])),
+                    dict(sample, export=dict(report, cases=rows[::-1]))]:
+            self.assertRaises(ValueError, tui.verify, bad, True)
+        for i in range(len(frames)):
+            bad = deepcopy(sample)
+            bad["normal"]["frames"][i]["colors"] = []
+            self.assertRaises(ValueError, tui.verify, bad, True)
+        bad = deepcopy(sample)
+        bad["normal"]["frames"][1]["lines"][1] = "> B01  Package identity"
+        self.assertRaises(ValueError, tui.verify, bad, True)
 
 
 if __name__ == "__main__":

@@ -21,6 +21,12 @@ Tab moves focus through Add, Undo, Reset, Export and Run all tests. Shift+Tab go
 
 Interactive windows store the tally after each change. Linux uses `$XDG_DATA_HOME/orbit-lab` or `~/.local/share/orbit-lab`. Windows uses `%LOCALAPPDATA%\Orbit Lab`. macOS uses `~/Library/Application Support/Orbit Lab`. Keep `tally.sav` and `tally.previous` together. The app reserves `tally.pending` for a write in progress. After a crash it checks the committed record and discards a recognized partial write under the profile lock. It refuses to overwrite an unexpected file, hard link or symbolic link in that slot. If another window holds the profile, the save is damaged or the directory is unavailable, the window shows **Unsaved** and keeps changes in memory. Closing this window leaves the original saved count intact. The unattended suite and command-line transforms ignore the interactive profile.
 
+## Browse checks in a terminal
+
+Run `./build/orbit --tui` in a terminal. Use Up and Down or `k` and `j` to move, `g` for the first case and `G` for the last. Narrow windows show one case at a time. Press `r` to start the checks that can run without a window, `c` to cancel, `e` to export the current report to the Orbit Lab folder in your home directory and `q` to quit. The desktop window runs the graphics trials. The terminal does not open your saved tally.
+
+Set `NO_COLOR=1` for a monochrome view. If either stream is redirected or `TERM=dumb`, the command prints one line per case and exits without reading input. For example, `./build/orbit --tui > catalog.txt` saves a plain list of case IDs and titles. P06 stays pending in the app because another process has to check the terminal after it shuts down.
+
 ## Run and inspect the catalog
 
 Select **Run all tests** or press T. To start immediately and leave the interactive window open, run `./build/orbit --watch`. After the run the app selects the first failure or the GPU result unless you already moved to another row. The background worker runs the available local checks while the window measures six seconds of animation. Checks that need another fixture or a device stay pending or blocked. Cancel with C or the Cancel button. Escape closes the window.
