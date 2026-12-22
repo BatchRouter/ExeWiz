@@ -19,6 +19,7 @@ import orbit_install
 import orbit_repro
 import orbit_scaling
 import orbit_terminal
+import orbit_transport
 from orbit_build_checks import digest, native_target, verify_archive
 from orbit_interaction import has_focus, record, value_image
 from qualify_orbit import IDS, pinned, unique
@@ -28,6 +29,20 @@ HOSTS = ("linux-x64", "linux-arm64", "windows-x64", "windows-arm64", "android")
 
 def read(path):
     return json.loads(path.read_bytes(), object_pairs_hook=unique)
+
+
+def inspect_streaming(folder, host, application):
+    windows = host.startswith("windows")
+    client = folder / ("orbit_transport_test.exe" if windows else "orbit_transport_test")
+    require(native_target(client.read_bytes()) == host, "Incorrect streaming client target")
+    log = (folder / "ipc.log").read_bytes()
+    require(log.count(b"4 workers, 128 frames, 8 rejected controls and recovery verified") == 1
+            and b"100% tests passed, 0 tests failed out of 1" in log, "Missing IPC controls")
+    require(read(folder / "streaming.json") == {
+        "valid": "N10 pass " + orbit_transport.streaming_result(windows),
+        "invalid": "N10 fail Wrong continuation",
+        "client_sha256": digest(client), "application_sha256": application,
+    }, "Invalid streaming peer evidence")
 
 
 def inspect_side(folder, host, sources):
@@ -50,6 +65,7 @@ def inspect_side(folder, host, sources):
                 and environment["target"] == "desktop", "Unexpected desktop host")
         file = folder / "app" / ("orbit.exe" if host.startswith("windows") else "orbit")
         orbit_extension.verify(folder / "extension", file, environment["system"])
+        inspect_streaming(folder, host, digest(file))
         require(native_target(file.read_bytes()) == host, "Incorrect machine code")
         require(read(folder / "native.json") == dict(name=file.name, sha256=digest(file), target=host),
                 "Recorded native executable identity changed")

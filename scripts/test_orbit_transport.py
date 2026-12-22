@@ -16,6 +16,21 @@ import orbit_transport as probes
 
 
 class TransportControls(unittest.TestCase):
+    def test_streaming_evidence(self):
+        for windows, channel in ((False, "socket"), (True, "named pipe")):
+            detail = ("WebSocket fragments and close, split UTF-8 events, local "
+                      + channel + " framing and EOF verified")
+            row = dict(id="N10", status="pass", observed=detail)
+            probes.check_streaming([row], windows)
+            for bad in ([], [row, row], [dict(row, status="blocked")],
+                        [dict(row, observed=detail.replace("and EOF ", ""))],
+                        [dict(row, observed=probes.streaming_result(not windows))]):
+                with self.assertRaisesRegex(ValueError, "N10"):
+                    probes.check_streaming(bad, windows)
+            with patch.object(probes, "drive", return_value="N10 blocked missing IPC"):
+                with self.assertRaisesRegex(ValueError, "Incomplete N10"):
+                    probes.streaming_controls("unused", windows)
+
     def test_reference_certificates(self):
         result = probes.tls_controls()
         if result["status"] == "blocked":

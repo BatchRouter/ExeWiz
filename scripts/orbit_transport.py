@@ -200,6 +200,24 @@ def drive(client, case, corrupt, compressed=False):
                 process.kill()
 
 
+def streaming_result(windows):
+    channel = "named pipe" if windows else "socket"
+    return f"WebSocket fragments and close, split UTF-8 events, local {channel} framing and EOF verified"
+
+
+def check_streaming(rows, windows):
+    matches = [row for row in rows if row["id"] == "N10"]
+    require(len(matches) == 1 and matches[0]["status"] == "pass"
+            and matches[0]["observed"] == streaming_result(windows),
+            "N10 streaming or local IPC evidence mismatch")
+
+
+def streaming_controls(client, windows):
+    good = drive(client, "N10", False)
+    require(good == "N10 pass " + streaming_result(windows), f"Incomplete N10 peer result: {good}")
+    return {"valid": good, "invalid": drive(client, "N10", True)}
+
+
 def tls_controls(native=None):
     """Use identical temporary server credentials for the reference and native clients."""
     try:

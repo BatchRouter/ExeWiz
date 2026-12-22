@@ -181,7 +181,10 @@ def check_rendered_catalog(path, *, windows=None, images=False):
     for case in ("G01", "G02", "G03", "G04", "G06", "G10"):
         require(states.get(case) == "pass", f"{case} did not complete successfully")
     require(states.get("S10") == "pass", "Missing SQLite and archive results")
-    orbit_extension.check_exports(doc, platform.system() == "Windows" if windows is None else windows)
+    if windows is None:
+        windows = platform.system() == "Windows"
+    orbit_transport.check_streaming(doc["cases"], windows)
+    orbit_extension.check_exports(doc, windows)
     check_graphics(doc["graphics"])
     return doc["graphics"]
 
@@ -387,9 +390,16 @@ def compile_desktop(project, out):
 def desktop_test(project, out):
     build, app, executable = compile_desktop(project, out)
     sp.run(["ctest", "--test-dir", build, "-C", "Release", "--output-on-failure"], check=True)
+    # Preserve the stand-alone fault controls even when the network aggregate skips.
+    sp.run(["ctest", "--test-dir", build, "-C", "Release", "-V", "-R", "^orbit_ipc_test$",
+            "--no-tests=error", "--output-log", out / "ipc.log"], check=True, timeout=30)
     peer = build / ("orbit_transport_test.exe" if os.name == "nt" else "orbit_transport_test")
     client = out / peer.name
     shutil.copy2(peer, client)
+    streams = orbit_transport.streaming_controls(client, os.name == "nt")
+    streams["client_sha256"] = sha256(client.read_bytes()).hexdigest()
+    streams["application_sha256"] = sha256((app / executable).read_bytes()).hexdigest()
+    (out / "streaming.json").write_text(json.dumps(streams, indent=2) + "\n")
     tls = orbit_transport.tls_controls(client)
     if platform.system() in ("Linux", "Windows"):
         tls["client"] = inspect_native(client)

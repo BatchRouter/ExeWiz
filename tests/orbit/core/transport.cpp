@@ -2,6 +2,9 @@
 #include "tls.hpp"
 #include "loopback.hpp"
 #include <thread>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #ifdef ORBIT_ZLIB
 #include <zlib.h>
 #endif
@@ -373,6 +376,77 @@ void proxy(Deadline end, std::uint16_t port) {
 }
 }
 
+// Read one byte at a time so both the length and the binary payload span reads.
+// The writer closes before the receiver checks EOF. A sixth byte is always invalid.
+void checkLocalFrame(std::string_view wire) {
+    using namespace loopback;
+    require(wire.size() <= 6, "IPC fixture too large");
+    std::string received;
+#ifdef _WIN32
+    struct Pipe {
+        HANDLE handle;
+        explicit Pipe(HANDLE value) : handle(value) {
+            if (value == INVALID_HANDLE_VALUE)
+                throw std::runtime_error("Open named pipe failed: " + std::to_string(GetLastError()));
+        }
+        Pipe(const Pipe&) = delete;
+        Pipe& operator=(const Pipe&) = delete;
+        ~Pipe() { CloseHandle(handle); }
+    };
+    const auto name = L"\\\\.\\pipe\\OrbitLab-" + std::to_wstring(GetCurrentProcessId())
+        + L"-" + std::to_wstring(GetCurrentThreadId());
+    Pipe reader(CreateNamedPipeW(name.c_str(), PIPE_ACCESS_INBOUND | FILE_FLAG_FIRST_PIPE_INSTANCE,
+        PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_NOWAIT | PIPE_REJECT_REMOTE_CLIENTS,
+        1, 0, 64, 0, nullptr));
+    {
+        Pipe writer(CreateFileW(name.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
+                                SECURITY_SQOS_PRESENT | SECURITY_ANONYMOUS, nullptr));
+        // The client has already connected to this single local instance.
+        if (!ConnectNamedPipe(reader.handle, nullptr) && GetLastError() != ERROR_PIPE_CONNECTED)
+            throw std::runtime_error("Named pipe connection failed");
+        if (!wire.empty()) {
+            DWORD written = 0;
+            require(WriteFile(writer.handle, wire.data(), static_cast<DWORD>(wire.size()), &written, nullptr)
+                    && written == wire.size(), "Named pipe write failed");
+        }
+    }
+    while (received.size() < 6) {
+        char byte;
+        DWORD count = 0;
+        if (!ReadFile(reader.handle, &byte, 1, &count, nullptr)) {
+            const auto code = GetLastError();
+            if (code == ERROR_BROKEN_PIPE) break;
+            throw std::runtime_error("Named pipe read failed: " + std::to_string(code));
+        }
+        require(count == 1, "Named pipe read stalled");
+        received.push_back(byte);
+    }
+#else
+    const auto end = Clock::now() + 3s;
+    int ends[2];
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, ends)) throw NetworkError("Local socket pair");
+    struct PendingEnd {
+        int fd;
+        ~PendingEnd() { if (fd >= 0) close(fd); }
+    } pendingEnd{ends[1]};
+    Socket writer(ends[0], end);
+    pendingEnd.fd = -1;
+    Socket reader(ends[1], end);
+    writer.sendAll(wire);
+    writer.finish();
+    try {
+        while (received.size() < 6) received += reader.read(1);
+    } catch (const Truncated&) {
+        // EOF is valid only after the complete frame.
+    }
+#endif
+    require(received.size() >= 2, "IPC truncated length");
+    require(received.compare(0, 2, word(3)) == 0, "IPC incorrect length");
+    require(received.size() >= 5, "IPC truncated payload");
+    require(received.size() == 5, "IPC trailing data");
+    require(received.compare(2, 3, "A\0\xff", 3) == 0, "IPC payload mismatch");
+}
+
 Check checkTransportPeer(std::string_view id, std::uint32_t seed, std::uint16_t port, std::uint16_t redirectPort) {
     Check result{std::string(id), "blocked", "", ""};
     try {
@@ -411,26 +485,13 @@ Check checkTransportPeer(std::string_view id, std::uint32_t seed, std::uint16_t 
             result.expected = "WebSockets, server events, local IPC, framed split reads and orderly close";
             webSocket(end, port);
             events(end);
-#ifndef _WIN32
-            int ends[2];
-            if (socketpair(AF_UNIX, SOCK_STREAM, 0, ends)) throw NetworkError("Local socket pair");
-            // The first constructor closes its own descriptor if setup fails.
-            // Keep the other descriptor covered until its Socket takes ownership.
-            struct PendingEnd {
-                int fd;
-                ~PendingEnd() { if (fd >= 0) close(fd); }
-            } pendingEnd{ends[1]};
-            Socket first(ends[0], end);
-            pendingEnd.fd = -1;
-            Socket second(ends[1], end);
-            first.sendAll(Bytes("\0\3A\0\xff", 5));
-            first.finish();
-            require(second.read(2) == word(3) && second.read(3) == Bytes("A\0\xff", 3), "IPC frame mismatch");
-            expectEof(second);
+            checkLocalFrame(Bytes("\0\3A\0\xff", 5));
             result.status = "pass";
-            result.observed = "WebSocket fragments and close, split UTF-8 events, local socket framing and EOF verified";
+            result.observed = "WebSocket fragments and close, split UTF-8 events, "
+#ifdef _WIN32
+                              "local named pipe framing and EOF verified";
 #else
-            result.observed = "WebSocket and event streams verified. Windows local IPC not yet tested";
+                              "local socket framing and EOF verified";
 #endif
         } else if (id == "N11") {
             result.expected = "Authorized proxy, firewall denial, network change and local access restrictions";

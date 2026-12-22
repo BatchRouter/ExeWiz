@@ -15,6 +15,30 @@ class ComparisonTests(unittest.TestCase):
         self.rows["N09"] = "pass"
         self.rows["N10"] = "blocked"
 
+    def test_streaming_evidence_is_tied_to_native_client_and_application(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            client = folder / "orbit_transport_test.exe"
+            client.write_bytes(b"fixture")
+            record = dict(valid="N10 pass WebSocket fragments and close, split UTF-8 events, "
+                                "local named pipe framing and EOF verified",
+                          invalid="N10 fail Wrong continuation",
+                          client_sha256=hosts.digest(client), application_sha256="app")
+            path = folder / "streaming.json"
+            with patch.object(hosts, "native_target", return_value="windows-arm64"):
+                path.write_text(json.dumps(record))
+                log = folder / "ipc.log"
+                log.write_text("100% tests passed, 0 tests failed out of 1\n")
+                with self.assertRaisesRegex(ValueError, "IPC controls"):
+                    hosts.inspect_streaming(folder, "windows-arm64", "app")
+                log.write_text("1: 4 workers, 128 frames, 8 rejected controls and recovery verified\n"
+                               "100% tests passed, 0 tests failed out of 1\n")
+                hosts.inspect_streaming(folder, "windows-arm64", "app")
+                for key in record:
+                    path.write_text(json.dumps(dict(record, **{key: "changed"})))
+                    with self.assertRaisesRegex(ValueError, "streaming peer"):
+                        hosts.inspect_streaming(folder, "windows-arm64", "app")
+
     def test_compare_case_ids_instead_of_totals(self):
         switched = dict(self.rows, N09="blocked", N10="pass")
         with patch.object(hosts, "verify_archive"), patch.object(hosts, "inspect_side", side_effect=[

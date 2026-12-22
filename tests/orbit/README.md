@@ -22,3 +22,9 @@ c++ -std=c++17 -Wall -Wextra core/model.cpp core/test.cpp -o orbit-test
 ## Local HTTPS
 
 Desktop and Android build [Mbed TLS 3.6.8](https://github.com/Mbed-TLS/mbedtls/releases/tag/mbedtls-3.6.8) from its hash-checked release archive. The N07 check creates temporary certificate authorities and server keys in memory. It connects only to IPv4 loopback, with the intended DNS name or IP literal set on the TLS client. Both valid peers must return the expected HTTP response. Expired leaves, unknown roots and mismatched names must each produce the specific verification error for both identities. The system trust store stays unchanged. These fixed time fixtures require a device clock between 2021 and 2049.
+
+## Streaming and local messages
+
+Run N10 to check a fragmented WebSocket message, a server event split inside a UTF-8 character and a local binary frame. Windows uses a local named pipe. Linux, macOS and Android use a Unix socket pair. The reader checks the message length, the embedded zero byte, the final byte and the end of the stream.
+
+For a separate desktop test, run `ctest --test-dir build -C Release -V -R '^orbit_ipc_test$'` from the directory where you created the build folder. Four workers open independent channels. The test rejects all five incomplete prefixes, a reversed length, a changed payload and an extra byte, then sends a valid frame again.
