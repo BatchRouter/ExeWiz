@@ -295,12 +295,22 @@ void httpChecks(Deadline end, std::uint16_t port, std::uint16_t redirectPort) {
         require(line(client) == "HTTP/1.1 200 OK" && line(client) == "Content-Encoding: deflate", "Deflate missing");
         auto header = line(client);
         require(header.find("Content-Length: ") == 0 && line(client).empty(), "Missing compressed length");
-        const auto data = client.read(length(header.substr(16), 10));
-        Bytef decoded[5];
-        uLongf size = sizeof(decoded);
-        require(uncompress(decoded, &size, reinterpret_cast<const Bytef*>(data.data()),
-                           static_cast<uLong>(data.size())) == Z_OK && size == 5
-                && Bytes(reinterpret_cast<char*>(decoded), size) == "hello", "Invalid compressed body");
+        auto data = client.read(length(header.substr(16), 10));
+        // Reserve one byte beyond the expected body. Require one complete
+        // zlib stream, including its checksum, and reject unused input.
+        Bytef decoded[6];
+        z_stream stream{};
+        stream.next_in = reinterpret_cast<Bytef*>(data.data());
+        stream.avail_in = static_cast<uInt>(data.size());
+        stream.next_out = decoded;
+        stream.avail_out = sizeof(decoded);
+        require(inflateInit(&stream) == Z_OK, "Deflate setup failed");
+        const int status = inflate(&stream, Z_FINISH);
+        const auto consumed = stream.total_in;
+        const auto written = stream.total_out;
+        const int cleanup = inflateEnd(&stream);
+        require(status == Z_STREAM_END && cleanup == Z_OK && consumed == data.size() && written == 5
+                && Bytes(reinterpret_cast<char*>(decoded), written) == "hello", "Invalid compressed body");
     });
 #endif
 }

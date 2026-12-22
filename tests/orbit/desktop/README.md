@@ -2,7 +2,9 @@
 
 Use a C++17 compiler and CMake 3.22 or later. CMake downloads raylib 6.2, SQLite 3.55.0 and Mbed TLS 3.6.8 and verifies their archive hashes. To configure offline, extract verified copies first and pass `-DFETCHCONTENT_SOURCE_DIR_ORBIT_MBEDTLS=/path/to/mbedtls-3.6.8`, `-DFETCHCONTENT_SOURCE_DIR_RAYLIB=/path/to/raylib-6.2` and `-DFETCHCONTENT_SOURCE_DIR_ORBIT_SQLITE=/path/to/sqlite-amalgamation-3550000`. The latter directory must contain `sqlite3.c` and `sqlite3.h`.
 
-Use Visual Studio 2022 with Desktop development with C++ on Windows, or Xcode command line tools on macOS. On Debian or Ubuntu, install `build-essential cmake libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev`. A desktop OpenGL 3.3 context is required for the window.
+Use Visual Studio 2022 with Desktop development with C++ on Windows, or Xcode command line tools on macOS. On Debian or Ubuntu, install `build-essential cmake libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev zlib1g-dev`. A desktop OpenGL 3.3 context is required for the window.
+
+Windows builds link zlib 1.4 statically and copy its notice into `assets`. CMake verifies the source archive against the SHA-256 in `deflate.cmake`. For an offline Windows build, also pass `-DFETCHCONTENT_SOURCE_DIR_ZLIB=/path/to/zlib-1.4`. Linux and macOS use the system zlib by default. Pass `-DORBIT_BUNDLED_ZLIB=ON` to exercise the same static build on those hosts.
 
 Run these commands from the directory containing `desktop` and `core`.
 

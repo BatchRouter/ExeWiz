@@ -31,6 +31,21 @@ def read(path):
     return json.loads(path.read_bytes(), object_pairs_hook=unique)
 
 
+def inspect_http(folder, host, application):
+    windows = host.startswith("windows")
+    client = folder / ("orbit_transport_test.exe" if windows else "orbit_transport_test")
+    good = "N09 pass " + orbit_transport.HTTP_RESULT
+    require(read(folder / "http.json") == {
+        "valid": good, "recovery": good,
+        "rejected": {key: "N09 fail " + why for key, why in orbit_transport.HTTP_FAILURES.items()},
+        "client_sha256": digest(client), "application_sha256": application,
+    }, "Invalid HTTP peer evidence")
+    if windows:
+        require(digest(folder / "app/assets/zlib-LICENSE") ==
+                "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2",
+                "Wrong bundled zlib notice")
+
+
 def inspect_streaming(folder, host, application):
     windows = host.startswith("windows")
     client = folder / ("orbit_transport_test.exe" if windows else "orbit_transport_test")
@@ -63,6 +78,7 @@ def inspect_side(folder, host, sources):
                 and environment["target"] == "desktop", "Unexpected desktop host")
         file = folder / "app" / ("orbit.exe" if host.startswith("windows") else "orbit")
         orbit_extension.verify(folder / "extension", file, environment["system"])
+        inspect_http(folder, host, digest(file))
         inspect_streaming(folder, host, digest(file))
         check_native_log(folder, "mailbox")
         require(native_target(file.read_bytes()) == host, "Incorrect machine code")
@@ -78,7 +94,8 @@ def inspect_side(folder, host, sources):
         require(all(report.get(k) == v for k, v in graphics.items()), "Android trial and export differ")
     return dict(binary_sha256=digest(file), environment=environment, frames=int(report["frames"]),
                 fps=float(report["fps"]), p95_ms=float(report["p95Ms"]),
-                renderer=report.get("renderer"), cases=statuses, schedule=schedule)
+                renderer=report.get("renderer"), cases=statuses, schedule=schedule,
+                http_peer_rejections=None if host == "android" else len(orbit_transport.HTTP_FAILURES))
 
 
 def inspect_input(folder, host, side, binary):
@@ -297,6 +314,11 @@ def summarize(results, pin):
         lines += ["", "## Source identity", "",
                   f"Both pre-build checks on each host matched {proof['files']} source files, "
                   f"the manifest and the complete {proof['bytes']:,}-byte EWZ."]
+    if any(s["direct"].get("http_peer_rejections") for s in results.values()):
+        lines += ["", "## HTTP responses", "",
+                  f"Each desktop build accepted a valid response, rejected {len(orbit_transport.HTTP_FAILURES)} "
+                  "incorrect responses and accepted the valid response again. The independent peer varied the chunk "
+                  "boundaries and compression. Android ran the in-app exchange only."]
     if any("tls" in s["direct"] for s in results.values()):
         lines += ["", "## HTTPS trust", "",
                   "Each desktop and emulator client made two valid requests. Expired, untrusted and mismatched certificates "

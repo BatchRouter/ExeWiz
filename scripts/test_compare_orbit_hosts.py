@@ -15,6 +15,28 @@ class ComparisonTests(unittest.TestCase):
         self.rows["N09"] = "pass"
         self.rows["N10"] = "blocked"
 
+    def test_http_peer_requires_rejections_recovery_and_both_build_digests(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            client = folder / "orbit_transport_test"
+            client.write_bytes(b"client")
+            ok = "N09 pass " + hosts.orbit_transport.HTTP_RESULT
+            rejected = {key: "N09 fail " + why for key, why in hosts.orbit_transport.HTTP_FAILURES.items()}
+            record = dict(valid=ok, recovery=ok, rejected=rejected,
+                          client_sha256=hosts.digest(client), application_sha256="app")
+            path = folder / "http.json"
+            path.write_text(json.dumps(record))
+            hosts.inspect_http(folder, "linux-x64", "app")
+            for key in record:
+                bad = deepcopy(record)
+                if key == "rejected":
+                    del bad[key]["trailing"]
+                else:
+                    bad[key] = "changed"
+                path.write_text(json.dumps(bad))
+                with self.assertRaisesRegex(ValueError, "HTTP peer"):
+                    hosts.inspect_http(folder, "linux-x64", "app")
+
     def test_streaming_evidence_is_tied_to_native_client_and_application(self):
         with TemporaryDirectory() as tmp:
             folder = Path(tmp)

@@ -16,6 +16,17 @@ import orbit_transport as probes
 
 
 class TransportControls(unittest.TestCase):
+    def test_http_evidence(self):
+        row = dict(id="N09", status="pass", observed=probes.HTTP_RESULT)
+        probes.check_http([row])
+        for bad in ([], [row, row], [dict(row, status="blocked")],
+                    [dict(row, observed="Compression needs zlib")]):
+            with self.assertRaisesRegex(ValueError, "N09"):
+                probes.check_http(bad)
+        with patch.object(probes, "drive", return_value="N09 blocked Compression needs zlib"):
+            with self.assertRaisesRegex(ValueError, "Incomplete N09"):
+                probes.http_controls("unused")
+
     def test_streaming_evidence(self):
         for windows, channel in ((False, "socket"), (True, "named pipe")):
             detail = ("WebSocket fragments and close, split UTF-8 events, local "
@@ -88,6 +99,13 @@ class TransportControls(unittest.TestCase):
             report = json.loads(output.read_text(encoding="utf-8"))
             self.assertEqual(report, json.loads(proc.stdout))
         native = report["native"]
+        self.assertEqual(native["N09"]["status"], "pass")
+        http = native["N09"]["checks"]
+        self.assertEqual(http["valid"], "N09 pass " + probes.HTTP_RESULT)
+        self.assertEqual(http["valid"], http["recovery"])
+        self.assertEqual(set(http["rejected"]), {"redirect", "link", "chunk", "range", "retry", "size",
+                                                 "checksum", "short", "trailing", "expanded", "content"})
+        self.assertEqual(http["rejected"]["trailing"], "N09 fail Invalid compressed body")
         self.assertEqual(native["N07"]["status"], "pass")
         if report["python_tls_reference_only"]["status"] == "pass":
             self.assertEqual(native["N07"]["peer_control"], "pass")

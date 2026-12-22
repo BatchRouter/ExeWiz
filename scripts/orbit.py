@@ -183,6 +183,7 @@ def check_rendered_catalog(path, *, windows=None, images=False):
     require(states.get("S10") == "pass", "Missing SQLite and archive results")
     if windows is None:
         windows = platform.system() == "Windows"
+    orbit_transport.check_http(doc["cases"])
     orbit_transport.check_streaming(doc["cases"], windows)
     orbit_extension.check_exports(doc, windows)
     check_graphics(doc["graphics"])
@@ -425,10 +426,11 @@ def desktop_test(project, out):
     peer = build / ("orbit_transport_test.exe" if os.name == "nt" else "orbit_transport_test")
     client = out / peer.name
     shutil.copy2(peer, client)
-    streams = orbit_transport.streaming_controls(client, os.name == "nt")
-    streams["client_sha256"] = sha256(client.read_bytes()).hexdigest()
-    streams["application_sha256"] = sha256((app / executable).read_bytes()).hexdigest()
-    (out / "streaming.json").write_text(json.dumps(streams, indent=2) + "\n")
+    for name, result in (("http", orbit_transport.http_controls(client)),
+                         ("streaming", orbit_transport.streaming_controls(client, os.name == "nt"))):
+        result["client_sha256"] = sha256(client.read_bytes()).hexdigest()
+        result["application_sha256"] = sha256((app / executable).read_bytes()).hexdigest()
+        (out / (name + ".json")).write_text(json.dumps(result, indent=2) + "\n")
     tls = orbit_transport.tls_controls(client)
     if platform.system() in ("Linux", "Windows"):
         tls["client"] = inspect_native(client)

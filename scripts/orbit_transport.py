@@ -111,33 +111,75 @@ def retry(peer, corrupt):
             exchange(peer, request)
 
 
-def http(first, second, corrupt, compressed):
+HTTP_RESULT = ("Cross-origin credentials stripped, redirect cap, chunked pagination, 206 resume, "
+               "upload limit and 429 verified. Bounded deflate verified")
+HTTP_FAILURES = {
+    "redirect": "Unexpected redirect target",
+    "link": "Unexpected page link",
+    "chunk": "Oversized chunk",
+    "range": "Wrong partial content",
+    "retry": "Rate limit missing",
+    "size": "Invalid HTTP size",
+    "checksum": "Invalid compressed body",
+    "short": "Invalid compressed body",
+    "trailing": "Invalid compressed body",
+    "expanded": "Invalid compressed body",
+    "content": "Invalid compressed body",
+}
+
+
+def http(first, second, fault):
     a, b = [f"127.0.0.1:{sock.getsockname()[1]}".encode() for sock in (first, second)]
 
     def get(host, path, extra=b""):
         return b"GET " + path + b" HTTP/1.1\r\nHost: " + host + b"\r\n" + extra + b"\r\n"
 
     empty = b"Content-Length: 0\r\n\r\n"
-    target = b if not corrupt else a
+    target = a if fault == "redirect" else b
     exchange(first, get(a, b"/start", b"Authorization: Bearer synthetic\r\n"),
-             b"HTTP/1.1 302 Found\r\nLocation: http://" + target + b"/page/1\r\n" + empty, reject=corrupt)
-    if corrupt:
+             b"HTTP/1.1 302 Found\r\nLocation: http://" + target + b"/page/1\r\n" + empty, reject=fault == "redirect")
+    if fault == "redirect":
         return
-    exchange(second, get(b, b"/page/1"), b"HTTP/1.1 200 OK\r\nLink: </page/2>; rel=next\r\n"
-             b"Transfer-Encoding: chunked\r\n\r\n1\r\na\r\n2\r\nbc\r\n0\r\n\r\n")
+    page = b"HTTP/1.1 200 OK\r\nLink: </page/2>; rel=next\r\nTransfer-Encoding: chunked\r\n\r\n"
+    if fault == "link":
+        exchange(second, get(b, b"/page/1"), page.replace(b"/page/2", b"/page/3"), reject=True)
+        return
+    if fault == "chunk":
+        exchange(second, get(b, b"/page/1"), page + b"4\r\n", reject=True)
+        return
+    exchange(second, get(b, b"/page/1"), page + b"1\r\na\r\n2\r\nbc\r\n0\r\n\r\n")
     exchange(second, get(b, b"/page/2"), b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nAB")
-    exchange(second, get(b, b"/page/2", b"Range: bytes=2-\r\n"),
-             b"HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 2-4/5\r\nContent-Length: 3\r\n\r\nCDE")
+    partial = b"HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 2-4/5\r\nContent-Length: 3\r\n\r\nCDE"
+    if fault == "range":
+        partial = partial.replace(b"2-4/5", b"1-3/5")
+    exchange(second, get(b, b"/page/2", b"Range: bytes=2-\r\n"), partial, reject=fault == "range")
+    if fault == "range":
+        return
     for _ in range(2):
         exchange(second, get(b, b"/loop"), b"HTTP/1.1 302 Found\r\nLocation: /loop\r\n" + empty)
     exchange(second, b"POST /upload HTTP/1.1\r\nHost: " + b + b"\r\nContent-Length: 8\r\n\r\n12345678",
              b"HTTP/1.1 201 Created\r\n" + empty)
-    exchange(second, get(b, b"/rate"), b"HTTP/1.1 429 Too Many Requests\r\nRetry-After: 30\r\n" + empty)
-    if compressed:
-        data = zlib.compress(b"hello", 0)
-        exchange(second, get(b, b"/compressed", b"Accept-Encoding: deflate\r\n"),
-                 b"HTTP/1.1 200 OK\r\nContent-Encoding: deflate\r\nContent-Length: "
-                 + str(len(data)).encode() + b"\r\n\r\n" + data)
+    delay = b"31" if fault == "retry" else b"30"
+    exchange(second, get(b, b"/rate"), b"HTTP/1.1 429 Too Many Requests\r\nRetry-After: " + delay
+             + b"\r\n" + empty, reject=fault == "retry")
+    if fault == "retry":
+        return
+    # Send a stored block rather than the native fixture's default compression.
+    data = zlib.compress(b"hello", 0)
+    if fault == "checksum":
+        data = data[:-1] + bytes([data[-1] ^ 1])
+    elif fault == "short":
+        data = data[:-1]
+    elif fault == "trailing":
+        data += b"!"
+    elif fault == "expanded":
+        data = zlib.compress(b"hello" * 100)
+    elif fault == "content":
+        data = zlib.compress(b"HELLO")
+    size = 65 if fault == "size" else len(data)
+    exchange(second, get(b, b"/compressed", b"Accept-Encoding: deflate\r\n"),
+             b"HTTP/1.1 200 OK\r\nContent-Encoding: deflate\r\nContent-Length: "
+             + str(size).encode() + b"\r\n\r\n" + data, reject=bool(fault))
 
 
 def websocket(peer, corrupt):
@@ -171,7 +213,9 @@ def proxy(peer, corrupt):
              b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
 
 
-def drive(client, case, corrupt, compressed=False):
+def drive(client, case, corrupt):
+    if case == "N09" and corrupt is True:
+        corrupt = "redirect"
     with ExitStack() as stack:
         peers = [stack.enter_context(listener(case == "N06"))]
         if case == "N09":
@@ -181,23 +225,39 @@ def drive(client, case, corrupt, compressed=False):
                                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True))
         try:
             if case == "N09":
-                http(*peers, corrupt, compressed)
+                http(*peers, corrupt)
             else:
                 {"N06": dns, "N08": retry, "N10": websocket, "N11": proxy}[case](peers[0], corrupt)
             output, errors = process.communicate(timeout=5)
             require(not errors and not select.select(peers, [], [], 0)[0], "Unexpected diagnostics or extra requests")
             if corrupt:
-                reason = {"N06": "DNS record mismatch", "N08": "Bad retry response",
-                          "N09": "Unexpected redirect target", "N10": "Wrong continuation",
-                          "N11": "Unexpected proxy policy result"}[case]
+                reason = HTTP_FAILURES[corrupt] if case == "N09" else {
+                    "N06": "DNS record mismatch", "N08": "Bad retry response",
+                    "N10": "Wrong continuation", "N11": "Unexpected proxy policy result"}[case]
                 require(process.returncode == 1 and output.strip() == f"{case} fail {reason}",
                         f"Expected {reason}, got {output!r}")
             else:
-                require(process.returncode in (0, 3), f"{case} failed with {output!r}")
+                status = {0: "pass", 3: "blocked"}.get(process.returncode)
+                require(status and output.startswith(f"{case} {status} "), f"{case} failed with {output!r}")
             return output.strip()
         finally:
             if process.poll() is None:
                 process.kill()
+
+
+def check_http(rows):
+    matches = [row for row in rows if row["id"] == "N09"]
+    require(len(matches) == 1 and matches[0]["status"] == "pass"
+            and matches[0]["observed"] == HTTP_RESULT, "N09 HTTP or deflate evidence mismatch")
+
+
+def http_controls(client):
+    good = drive(client, "N09", False)
+    require(good == "N09 pass " + HTTP_RESULT, f"Incomplete N09 peer result: {good}")
+    failures = {name: drive(client, "N09", name) for name in HTTP_FAILURES}
+    recovery = drive(client, "N09", False)
+    require(recovery == good, "N09 failed after invalid responses")
+    return {"valid": good, "rejected": failures, "recovery": recovery}
 
 
 def streaming_result(windows):
@@ -343,7 +403,12 @@ def run(client):
         if case == "N07":
             continue
         try:
-            good = drive(client, case, False, row["status"] == "pass")
+            if case == "N09":
+                checks = http_controls(client)
+                require(checks["valid"] == f"{case} {row['status']} {row['observed']}", "Different N09 result")
+                row.update(peer_control="pass", rejected_control=checks["rejected"]["redirect"], checks=checks)
+                continue
+            good = drive(client, case, False)
             require(good == f"{case} {row['status']} {row['observed']}", f"Different peer result: {good!r}")
             row["rejected_control"] = drive(client, case, True)
             row["peer_control"] = "pass"
