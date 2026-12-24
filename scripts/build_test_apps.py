@@ -157,7 +157,7 @@ def write_start(root):
         "The Tally file opens a small counter. Sum files are terminal examples.\n"
         "Results.txt explains the checks. Open project for code. Planned contains proposals only.\n"
         "The apps require local compilers or runtimes. C# may download dependencies.\n"
-        "The stable 0.5.1 release cannot run these development samples.\n"
+        "ExeWiz 0.5.1 and older cannot run these development samples.\n"
         "See sdk/conformance/README.md in ExeWiz for setup and terminal commands.\n",
         encoding="utf-8")
 
