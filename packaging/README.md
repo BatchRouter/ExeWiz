@@ -26,7 +26,7 @@ The kit carries no guides. Generating `ExeWiz-Manual.html` is optional, and it i
 
 ```powershell
 python -m venv .venv-docs
-./.venv-docs/Scripts/python.exe -m pip install markdown-it-py==4.0.0
+./.venv-docs/Scripts/python.exe -m pip install --require-hashes -r packaging/requirements.txt
 ./.venv-docs/Scripts/python.exe scripts/build_manual.py
 ```
 
@@ -36,10 +36,12 @@ To have the Windows packaging script generate it next to the kit, run `./packagi
 
 ```sh
 python3 -m venv .venv-docs
-.venv-docs/bin/python -m pip install markdown-it-py==4.0.0
+.venv-docs/bin/python -m pip install --require-hashes -r packaging/requirements.txt
 .venv-docs/bin/python scripts/build_manual.py
 PATH="$PWD/.venv-docs/bin:$PATH" EXEWIZ_BUILD_MANUAL=1 bash packaging/preview.sh
 ```
+
+`packaging/requirements.txt` pins both Python packages by hash. After changing `packaging/requirements.in`, regenerate it with the command in its header.
 
 If generation reports an unknown link or missing heading, update the relevant Markdown link. New chapters belong in `PAGES` in `scripts/build_manual.py`. Check the manual offline and test its navigation at a narrow window width before sharing it.
 
