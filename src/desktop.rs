@@ -576,7 +576,10 @@ impl Desktop {
                 ui.label(format!("ID · {}", info.id));
                 ui.label(format!("Builds · {}", packager::target_list(&info.targets)));
                 ui.label(format!("Requires ExeWiz {}+", info.minimum_launcher()));
-                ui.label(format!("Source · {}", review.app.path.display()));
+                ui.label(format!(
+                    "Source · {}",
+                    exewiz::package::shown_path(&review.app.path)
+                ));
                 if let Some(key) = &info.signer {
                     if let Ok(bytes) = hex::decode(key) {
                         ui.label("Signing key fingerprint · SHA-256");

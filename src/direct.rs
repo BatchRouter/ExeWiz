@@ -1,7 +1,7 @@
 //! What happens when the desktop hands ExeWiz one package: verify it, ask once
 //! for code this account has not approved, then run it like any program.
 //! The launcher window is never involved.
-use crate::{App, manager};
+use crate::{App, manager, package};
 use anyhow::Result;
 use sha2::{Digest, Sha256};
 use std::path::Path;
@@ -59,7 +59,12 @@ pub fn run(app: &App) -> Result<Ran> {
 pub fn prompt(app: &App) -> Prompt {
     let info = &app.info;
     let installer = info.mode == "install";
-    let mut body = format!("{} {}\n{}\n\n", info.name, info.version, app.path.display());
+    let mut body = format!(
+        "{} {}\n{}\n\n",
+        info.name,
+        info.version,
+        package::shown_path(&app.path)
+    );
     match info.signer.as_deref() {
         Some(key) => body.push_str(&format!(
             "Signed with key {}. A signature shows the file is intact and from the holder of that key. It does not prove who they are.\n",

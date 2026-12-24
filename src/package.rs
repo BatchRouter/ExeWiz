@@ -544,6 +544,18 @@ pub fn extract(path: &Path, expected_digest: &str, target: &str, dest: &Path) ->
     })
 }
 
+/// Characters that can add lines, reorder text or drive a terminal when shown
+/// in a prompt: controls, Unicode line separators and bidirectional overrides.
+pub fn misleading(c: char) -> bool {
+    c.is_control() || matches!(c, '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
+/// A path for a prompt. The sender chooses a downloaded file's name, so replace
+/// anything that could pass for the prompt's own text.
+pub fn shown_path(path: &Path) -> String {
+    path.display().to_string().replace(misleading, "\u{fffd}")
+}
+
 /// Validate publisher-provided identity, version, mode and update source.
 pub fn validate_metadata(
     id: &str,
@@ -569,8 +581,7 @@ pub fn validate_metadata(
         !name.is_empty()
             && name.len() <= 160
             && name.trim() == name
-            && !name.chars().any(|c| c.is_control()
-                || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')),
+            && !name.chars().any(misleading),
         "Application name must be nonempty and contain no control characters"
     );
     ensure!(

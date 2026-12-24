@@ -199,6 +199,14 @@ fn packaging_rejects_bad_paths_credentials_and_signing_seeds() {
     recipe.update = Some("https://example.com/latest.ewiz".into());
     assert!(package::pack(&recipe, &temporary.path().join("out.ewiz"), None).is_err());
     recipe.update = None;
+    // Every one of these can add or reorder lines in the first-run question.
+    for c in [
+        '\n', '\u{1b}', '\u{2028}', '\u{2029}', '\u{202e}', '\u{2066}',
+    ] {
+        recipe.name = format!("Game{c}Verified publisher");
+        assert!(package::check(&recipe).is_err(), "{c:?}");
+    }
+    recipe.name = "Game".into();
     fs::write(input.join("publisher.ewiz-key"), [7; 32]).unwrap();
     assert!(package::check(&recipe).is_err());
     fs::remove_file(input.join("publisher.ewiz-key")).unwrap();
