@@ -58,9 +58,12 @@ eframe = {version = "0.34.3", optional = true, default-features = false, feature
 rfd = {version = "0.17.2", optional = true}
 wiz-ui = {git = "https://github.com/BatchRouter/CoreWiz.git", rev = "644f46b7a3f4a6aa39bbd5dde27a706d24b1649c", optional = true}
 
+[target.'cfg(unix)'.dependencies]
+rustix = {version = "1", features = ["fs"]}
+
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"
-windows-sys = {version="0.61", features=["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"]}
+windows-sys = {version="0.61", features=["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"]}
 windows = {version="0.62", default-features=false, features=["std","Win32_Foundation","Win32_System_Com","Win32_UI_Shell","Win32_Storage_FileSystem","Win32_UI_WindowsAndMessaging"]}
 
 [build-dependencies]

@@ -157,6 +157,11 @@ pub(super) fn verify(
                     .is_some_and(|record| record.executable),
             "Native entry must be marked executable in the manifest"
         );
+        if let Some(dest) = destination
+            && let Ok(free) = crate::platform::free_space(dest)
+        {
+            enough_room(build, free)?;
+        }
         for record in &build.files {
             let name = record.archive_name(&build.target);
             let actual = if let Some(dest) = destination {
@@ -211,6 +216,18 @@ pub(super) fn verify(
         "Package changed while it was being verified"
     );
     Ok((manifest, digest, entry))
+}
+
+/// A small package can hold files that unpack to far more than the disk has.
+fn enough_room(build: &Build, free: u64) -> Result<()> {
+    let size: u64 = build.files.iter().map(|file| file.size).sum();
+    ensure!(
+        size <= free,
+        "This app needs {} MB of disk space, and {} MB is free",
+        size.div_ceil(1_000_000),
+        free / 1_000_000
+    );
+    Ok(())
 }
 
 fn validate_format(
@@ -401,4 +418,24 @@ fn parse_hex<const N: usize>(text: &str) -> Result<[u8; N]> {
     let mut value = [0; N];
     hex::decode_to_slice(text, &mut value)?;
     Ok(value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_app_larger_than_the_free_space_is_not_unpacked() {
+        let file = |path: &str| serde_json::json!({"path": path, "size": 1_500_000_000_u64, "sha256": "", "executable": false});
+        let build: Build = serde_json::from_value(serde_json::json!({
+            "target": "web", "entry": "a", "files": [file("a"), file("b")]
+        }))
+        .unwrap();
+        enough_room(&build, 3_000_000_000).unwrap();
+        let error = enough_room(&build, 2_000_000_000).unwrap_err().to_string();
+        assert!(
+            error.contains("3000 MB") && error.contains("2000 MB"),
+            "{error}"
+        );
+    }
 }

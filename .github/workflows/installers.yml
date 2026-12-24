@@ -29,8 +29,9 @@ jobs:
         include:
           - { name: Windows x64, runner: windows-latest, os: windows, arch: x64 }
           - { name: Windows ARM64, runner: windows-11-arm, os: windows, arch: arm64 }
-          - { name: Linux x64, runner: ubuntu-24.04, os: linux, arch: x64 }
-          - { name: Linux ARM64, runner: ubuntu-24.04-arm, os: linux, arch: arm64 }
+          # The oldest supported system, so the programs run on newer ones too.
+          - { name: Linux x64, runner: ubuntu-22.04, os: linux, arch: x64 }
+          - { name: Linux ARM64, runner: ubuntu-22.04-arm, os: linux, arch: arm64 }
           - { name: macOS Apple silicon, runner: macos-26, os: macos, arch: arm64 }
           - { name: macOS Intel, runner: macos-26-intel, os: macos, arch: x64 }
     env:

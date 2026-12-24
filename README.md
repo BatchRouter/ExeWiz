@@ -1,8 +1,8 @@
-<p align="center"><img src="site/assets/exewiz.svg" width="96" height="96" alt=""></p>
+<p align="center"><img src=".github/wiz-mark.svg" width="96" height="96" alt=""></p>
 <h1 align="center">ExeWiz</h1>
 <p align="center">Open, install and build portable .ewz applications and games.</p>
 
-**One file to play a game, run an app or keep an installed copy.** ExeWiz combines your existing desktop builds, runs portable Lua and WebAssembly commands, or opens a browser game from one `.ewz` file. Recipients install ExeWiz once, then double-click an `.ewz` file to run it like any program. Authors keep their own interface, engine and build tools.
+ExeWiz combines your existing desktop builds, runs portable Lua and WebAssembly commands, or opens a browser game from one `.ewz` file. Recipients install ExeWiz once, then double-click an `.ewz` file to run it like any program. Authors keep their own interface, engine and build tools.
 
 **[Download the 0.5.1 developer preview](https://github.com/BatchRouter/ExeWiz/releases/tag/v0.5.1)** · [Website](https://batchrouter.github.io/ExeWiz/) · [BatchRouter](https://batchrouter.com)
 
@@ -217,7 +217,7 @@ For publishers, an update source enables signing with a key stored in your ExeWi
 | Linux | `$XDG_DATA_HOME/ExeWiz` or `~/.local/share/ExeWiz` |
 | macOS | `~/Library/Application Support/ExeWiz` |
 
-The profile contains `apps` for managed copies, `receipts` for approval and update choices, and `runtime` for extracted working folders. When ExeWiz detects a changed working folder, it can move that tree into `saved` before recreating clean files. It does not merge changes into the next version. Authors should keep lasting data in their app's normal user-data folder. Browser storage belongs to the browser.
+The profile contains `apps` for managed copies, `receipts` for approval and update choices, and `runtime` for extracted working folders. On Linux, a browser installed as a Snap or Flatpak cannot read the profile, so browser apps are extracted into an `ExeWiz` folder among that browser's own files. When ExeWiz detects a changed working folder, it can move that tree into `saved` before recreating clean files. It does not merge changes into the next version. Authors should keep lasting data in their app's normal user-data folder. Browser storage belongs to the browser.
 
 If a game seems to have lost a save, check the app's own data, the original browser profile, `saved` and any retained `runtime` folder before clearing anything. Publishers must also protect `publisher.ewiz-key`. See [storage and troubleshooting](docs/troubleshooting.md).
 
@@ -255,7 +255,7 @@ The Mac workflow is manually triggered. It is designed to build separate Intel a
 
 ## The Wiz family
 
-Browse the [Wiz catalog](https://batchrouter.github.io/StartWiz/) or explore the shared [CoreWiz](https://github.com/BatchRouter/CoreWiz) desktop components. ExeWiz uses [ZipWiz](https://github.com/BatchRouter/ZipWiz) for optional compression. Read the [compression comparison](docs/compression.md) and [shared storage guide](docs/storage.md) for what the size measurements cover.
+[StoreWiz](https://batchrouter.github.io/StoreWiz/) installs and updates `.ewz` apps from a public library. Browse the [Wiz catalog](https://batchrouter.github.io/StartWiz/) or explore the shared [CoreWiz](https://github.com/BatchRouter/CoreWiz) desktop components. ExeWiz uses [ZipWiz](https://github.com/BatchRouter/ZipWiz) for optional compression. Read the [compression comparison](docs/compression.md) and [shared storage guide](docs/storage.md) for what the size measurements cover.
 
 ## License
 

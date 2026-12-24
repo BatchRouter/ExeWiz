@@ -305,8 +305,7 @@ pub fn pack_for_platforms(
         "Output package already exists: {}",
         output.display()
     );
-    let mut temporary =
-        tempfile::NamedTempFile::new_in(&parent).context("Create staging package")?;
+    let mut temporary = staging_package(&parent).context("Create staging package")?;
     let shared = storage::source_sharing(&trees, seed)?;
     let key = seed.map(SigningKey::from_bytes);
     let mut manifest = Manifest {
@@ -404,6 +403,18 @@ pub fn pack_for_platforms(
     Ok((info, standard_size))
 }
 
+/// A new package may be read by whoever may read other new files, for example
+/// a web server. Temporary files are private unless they say otherwise.
+fn staging_package(parent: &Path) -> io::Result<tempfile::NamedTempFile> {
+    let mut builder = tempfile::Builder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        builder.permissions(fs::Permissions::from_mode(0o666));
+    }
+    builder.tempfile_in(parent)
+}
+
 fn write_options(method: CompressionMethod) -> SimpleFileOptions {
     SimpleFileOptions::default()
         .system(System::Unix)
@@ -436,6 +447,12 @@ fn write_manifest<W: Write + Seek>(
 pub fn inspect(path: &Path) -> Result<Info> {
     let (manifest, digest, _) = container::verify(path, container::Mode::Inspect)?;
     Ok(manifest.into_info(digest))
+}
+
+/// The details of a package that was inspected before, if its bytes are still
+/// the same. Saves unpacking every file again.
+pub(crate) fn unchanged(path: &Path, digest: &str) -> Result<Info> {
+    Ok(container::manifest_for_digest(path, digest)?.into_info(digest.to_owned()))
 }
 
 /// Compare an existing working tree against the exact approved archive.
@@ -476,7 +493,7 @@ fn checked_build(build: &Build, root: &Path) -> Result<Entry> {
         "Runtime location was redirected"
     );
     let mut files = BTreeMap::new();
-    collect(root, root, &mut files, &mut Budget::new(), 0)?;
+    collect(root, root, &mut files, &mut Budget::new(), 0, false)?;
     ensure!(
         files.len() == build.files.len(),
         "Files in the app folder changed"
@@ -733,7 +750,7 @@ fn plan_source(source: &Source, budget: &mut Budget) -> Result<SourceTree> {
     let root = fs::canonicalize(&source.root)?;
     portable_path(&source.entry)?;
     let mut files = BTreeMap::new();
-    collect(&root, &root, &mut files, budget, 0)?;
+    collect(&root, &root, &mut files, budget, 0, true)?;
     validate_paths(files.keys().map(String::as_str))?;
     let binary = native::check_entry(
         &source.target,
@@ -755,12 +772,15 @@ fn plan_source(source: &Source, budget: &mut Budget) -> Result<SourceTree> {
     })
 }
 
+/// List the files of a folder. A folder to pack may not hold private files. One
+/// that was unpacked holds what its publisher put there.
 fn collect(
     root: &Path,
     path: &Path,
     files: &mut BTreeMap<String, Metadata>,
     budget: &mut Budget,
     depth: usize,
+    packing: bool,
 ) -> Result<()> {
     ensure!(depth <= 32, "Build source exceeds 32 directory levels");
     for entry in fs::read_dir(path).with_context(|| format!("Read {}", path.display()))? {
@@ -782,26 +802,28 @@ fn collect(
             .next()
             .unwrap_or_default()
             .to_ascii_lowercase();
+        let private = matches!(
+            leaf.as_str(),
+            ".git"
+                | ".hg"
+                | ".svn"
+                | ".git-credentials"
+                | ".env"
+                | ".npmrc"
+                | ".netrc"
+                | "id_rsa"
+                | "id_ed25519"
+        ) || leaf.starts_with(".env.");
         ensure!(
-            !matches!(
-                leaf.as_str(),
-                ".git"
-                    | ".hg"
-                    | ".svn"
-                    | ".git-credentials"
-                    | ".env"
-                    | ".npmrc"
-                    | ".netrc"
-                    | "id_rsa"
-                    | "id_ed25519"
-            ) && !leaf.starts_with(".env."),
+            !packing || !private,
             "Private or version-control file in package input: {name}. Select a clean export folder."
         );
         ensure!(
-            !is_package(&path)
-                && !["ewz-key", "ewz-seed", "ewiz-key", "ewiz-seed"]
-                    .iter()
-                    .any(|extension| has_extension(&path, extension)),
+            !packing
+                || !is_package(&path)
+                    && !["ewz-key", "ewz-seed", "ewiz-key", "ewiz-seed"]
+                        .iter()
+                        .any(|extension| has_extension(&path, extension)),
             "Move ExeWiz files and signing keys outside the build source: {name}"
         );
         let metadata = fs::symlink_metadata(&path)?;
@@ -810,7 +832,7 @@ fn collect(
             "Links are unsupported in build sources: {name}"
         );
         if metadata.is_dir() {
-            collect(root, &path, files, budget, depth + 1)?;
+            collect(root, &path, files, budget, depth + 1, packing)?;
         } else if metadata.is_file() {
             budget
                 .add(metadata.len())
@@ -831,7 +853,7 @@ pub(crate) fn project_files(directory: &Path) -> Result<Vec<(String, PathBuf)>> 
     );
     let root = fs::canonicalize(directory)?;
     let mut files = BTreeMap::new();
-    collect(&root, &root, &mut files, &mut Budget::new(), 0)?;
+    collect(&root, &root, &mut files, &mut Budget::new(), 0, true)?;
     Ok(files
         .into_keys()
         .map(|name| {
@@ -1020,6 +1042,30 @@ mod extension_tests {
         ] {
             assert!(validate_metadata("demo.game", "Demo", "1.0.0", "run", Some(source)).is_err());
         }
+    }
+
+    #[test]
+    fn an_unpacked_app_may_hold_any_file_its_package_lists() {
+        let temporary = tempfile::tempdir().unwrap();
+        let record = |path: &str| {
+            fs::write(temporary.path().join(path), "x").unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let mode = fs::Permissions::from_mode(0o644);
+                fs::set_permissions(temporary.path().join(path), mode).unwrap();
+            }
+            let sha256 = stream(&mut &b"x"[..], 1, &mut io::sink()).unwrap();
+            serde_json::json!({"path": path, "size": 1, "sha256": sha256, "executable": false})
+        };
+        let files = [record(".env"), record("index.html"), record("level.ewz")];
+        let build: Build = serde_json::from_value(serde_json::json!({
+            "target": "web", "entry": "index.html", "files": files
+        }))
+        .unwrap();
+        checked_build(&build, temporary.path()).unwrap();
+        fs::write(temporary.path().join("extra"), "").unwrap();
+        assert!(checked_build(&build, temporary.path()).is_err());
     }
 
     #[test]
