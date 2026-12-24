@@ -20,7 +20,7 @@ const FOCUS: Color = Color::Rgb(33, 70, 99);
 fn clean(v: &str) -> String {
     v.chars()
         .map(|c| {
-            if c.is_control() || matches!(c, '\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}') {
+            if exewiz::package::misleading(c) {
                 '�'
             } else {
                 c

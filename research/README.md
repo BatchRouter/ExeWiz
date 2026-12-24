@@ -18,7 +18,7 @@ Open the [ExeWiz CI runs](https://github.com/BatchRouter/ExeWiz/actions/workflow
 
 The [release check](../scripts/stage_release.py) compares every source file with the checkout, the handbook with the kit manuals and all 16 sample digests with their SDK records. It rejects missing files, unrecognized entries and mixed revisions.
 
-To build it locally from a clean ExeWiz checkout, install the [build dependencies](../packaging/README.md) and `markdown-it-py==4.0.0`. Run these commands at the repository root. On Windows use the path to `ewiz.exe`.
+To build it locally from a clean ExeWiz checkout, install the [build dependencies](../packaging/README.md) and the manual packages with `python -m pip install --require-hashes -r packaging/requirements.txt`. Run these commands at the repository root. On Windows use the path to `ewiz.exe`.
 
 ```sh
 cargo build --locked --bins

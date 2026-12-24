@@ -340,11 +340,11 @@ fn resolve(input: &Path) -> Result<App> {
 
 fn confirm(app: &App, verb: &str, yes: bool, updates: bool) -> Result<()> {
     println!(
-        "{} {} ({})\n{}",
+        "{} {} ({})\nFile: \"{}\"",
         app.info.name,
         app.info.version,
         app.info.id,
-        app.path.display()
+        exewiz::package::shown_path(&app.path)
     );
     if let Some(target) = app
         .info
@@ -588,11 +588,11 @@ fn main() -> Result<ExitCode> {
                 );
                 if !app.approved && !yes {
                     eprintln!(
-                        "{} {} ({})\n{}\nSigning key (identity unverified): {}",
+                        "{} {} ({})\nFile: \"{}\"\nSigning key (identity unverified): {}",
                         app.info.name,
                         app.info.version,
                         app.info.id,
-                        app.path.display(),
+                        exewiz::package::shown_path(&app.path),
                         app.info.signer.as_deref().unwrap_or("unsigned")
                     );
                     approve_once("Run native code once with your account's permissions?")?;
