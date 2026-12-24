@@ -10,7 +10,7 @@ mod runner;
 
 use std::path::PathBuf;
 
-use eframe::egui::{self, Frame, Key, Layout, Margin, Modifiers, RichText, Ui, vec2};
+use eframe::egui::{self, Frame, Key, Margin, Modifiers, RichText, Ui, vec2};
 use exewiz::App;
 use exewiz::doctor;
 use exewiz::package::{PACKAGE_EXTENSIONS, is_package};
