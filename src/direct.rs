@@ -60,7 +60,7 @@ pub fn prompt(app: &App) -> Prompt {
     let info = &app.info;
     let installer = info.mode == "install";
     let mut body = format!(
-        "{} {}\n{}\n\n",
+        "{} {}\nFile: \"{}\"\n\n",
         info.name,
         info.version,
         package::shown_path(&app.path)

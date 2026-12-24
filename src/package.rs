@@ -545,15 +545,47 @@ pub fn extract(path: &Path, expected_digest: &str, target: &str, dest: &Path) ->
 }
 
 /// Characters that can add lines, reorder text or drive a terminal when shown
-/// in a prompt: controls, Unicode line separators and bidirectional overrides.
+/// in a prompt: controls, Unicode line separators and direction characters.
 pub fn misleading(c: char) -> bool {
-    c.is_control() || matches!(c, '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+    c.is_control()
+        || matches!(
+            c,
+            '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
+        )
+}
+
+/// Characters that show as empty space.
+fn blank(c: char) -> bool {
+    c.is_whitespace()
+        || matches!(
+            c,
+            '\u{115f}' | '\u{1160}' | '\u{2800}' | '\u{3164}' | '\u{ffa0}'
+        )
+}
+
+/// Whether publisher text can be shown in a prompt as it is. A long run of
+/// blanks would push the rest to a line of its own.
+fn plain(text: &str) -> bool {
+    !text.contains(misleading)
+        && !text
+            .chars()
+            .zip(text.chars().skip(1))
+            .any(|(a, b)| blank(a) && blank(b))
 }
 
 /// A path for a prompt. The sender chooses a downloaded file's name, so replace
 /// anything that could pass for the prompt's own text.
 pub fn shown_path(path: &Path) -> String {
-    path.display().to_string().replace(misleading, "\u{fffd}")
+    let mut shown = String::new();
+    let mut after_blank = false;
+    for c in path.display().to_string().chars() {
+        let c = if misleading(c) { '\u{fffd}' } else { c };
+        if !(blank(c) && after_blank) {
+            shown.push(if blank(c) { ' ' } else { c });
+        }
+        after_blank = blank(c);
+    }
+    shown
 }
 
 /// Validate publisher-provided identity, version, mode and update source.
@@ -578,11 +610,8 @@ pub fn validate_metadata(
         "Application ID must use lowercase letters, digits, hyphens and dots, such as org.example.game"
     );
     ensure!(
-        !name.is_empty()
-            && name.len() <= 160
-            && name.trim() == name
-            && !name.chars().any(misleading),
-        "Application name must be nonempty and contain no control characters"
+        !name.is_empty() && name.len() <= 160 && name.trim() == name && plain(name),
+        "Application name must be nonempty and contain no control characters or repeated spaces"
     );
     ensure!(
         version.len() <= 100 && semver::Version::parse(version).is_ok(),
@@ -594,9 +623,7 @@ pub fn validate_metadata(
     );
     if let Some(update) = update {
         ensure!(
-            update.len() <= 2048
-                && update.trim() == update
-                && !update.chars().any(char::is_control),
+            update.len() <= 2048 && update.trim() == update && plain(update),
             "Invalid update source"
         );
         if let Some(location) = update.strip_prefix("https://") {

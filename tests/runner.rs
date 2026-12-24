@@ -50,6 +50,13 @@ fn double_click_asks_once_per_exact_file_and_never_opens_the_launcher() {
     let named = direct::prompt(&app).body;
     assert!(named.contains("game\u{fffd}\u{fffd}[2JVerified\u{fffd}publisher.ewz"));
     assert_eq!(named.lines().count(), prompt.body.lines().count());
+    // Nor can a run of blanks push the rest of the name to a line of its own.
+    app.path = format!("game.ewz {} Signed by Valve.ewz", "\u{2800}".repeat(40)).into();
+    let named = direct::prompt(&app).body;
+    assert!(
+        named.contains("File: \"game.ewz Signed by Valve.ewz\"\n"),
+        "{named}"
+    );
     app.path = path;
 
     // A Yes makes direct::run save approval with the receipt's update setting,

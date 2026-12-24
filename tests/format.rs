@@ -200,12 +200,26 @@ fn packaging_rejects_bad_paths_credentials_and_signing_seeds() {
     assert!(package::pack(&recipe, &temporary.path().join("out.ewiz"), None).is_err());
     recipe.update = None;
     // Every one of these can add or reorder lines in the first-run question.
-    for c in [
-        '\n', '\u{1b}', '\u{2028}', '\u{2029}', '\u{202e}', '\u{2066}',
+    for text in [
+        "\n",
+        "\u{1b}",
+        "\u{200f}",
+        "\u{2028}",
+        "\u{2029}",
+        "\u{202e}",
+        "\u{2066}",
+        "  ",
+        " \u{2800}",
     ] {
-        recipe.name = format!("Game{c}Verified publisher");
-        assert!(package::check(&recipe).is_err(), "{c:?}");
+        recipe.name = format!("Game{text}Verified publisher");
+        assert!(package::check(&recipe).is_err(), "{text:?}");
+        recipe.name = "Game".into();
+        recipe.update = Some(format!("https://example.com/{text}Verified/latest.ewiz"));
+        assert!(package::check(&recipe).is_err(), "{text:?}");
+        recipe.update = None;
     }
+    recipe.name = "The Game 2".into();
+    package::check(&recipe).unwrap();
     recipe.name = "Game".into();
     fs::write(input.join("publisher.ewiz-key"), [7; 32]).unwrap();
     assert!(package::check(&recipe).is_err());
