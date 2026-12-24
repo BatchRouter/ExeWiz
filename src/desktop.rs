@@ -77,8 +77,8 @@ fn main() -> eframe::Result {
         std::process::exit(runner::open(path));
     }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([740.0, 730.0])
+        viewport: wiz_ui::frameless(egui::ViewportBuilder::default())
+            .with_inner_size([860.0, 730.0])
             .with_min_inner_size([490.0, 420.0])
             .with_drag_and_drop(true)
             .with_icon(egui::IconData {
@@ -237,90 +237,61 @@ impl Desktop {
     }
 
     fn header(&mut self, root: &mut Ui, window: &eframe::Frame) {
-        let palette = wiz_ui::palette(root.ctx());
-        egui::Panel::top("exewiz-header")
-            .exact_size(54.0)
-            .show_separator_line(false)
-            .frame(
-                Frame::new()
-                    .fill(palette.panel)
-                    .inner_margin(Margin::symmetric(16, 0)),
-            )
-            .show_inside(root, |ui| {
-                ui.horizontal_centered(|ui| {
-                    // Leave room for both actions even when the brand or tab labels are hidden.
-                    let width = ui.available_width();
-                    let compact_tabs = width < 540.0;
-                    wiz_ui::mark::show(ui, PRODUCT, 24.0).on_hover_text(PRODUCT.name());
-                    if width >= 610.0 {
-                        ui.label(
-                            wiz_ui::fonts::weight(ui.ctx(), "ExeWiz", wiz_ui::fonts::BRAND)
-                                .size(18.0),
-                        );
-                        ui.add_space(5.0);
+        let busy = self.job.is_some();
+        wiz_ui::Header::new(PRODUCT)
+            .window()
+            .show_inside(root, |bar| {
+                bar.leading(|ui| {
+                    if busy {
+                        ui.disable();
                     }
-                    wiz_ui::header::divider(ui);
-                    ui.add_space(5.0);
-                    ui.add_enabled_ui(self.job.is_none(), |ui| {
-                        if ui
-                            .add(Button::tab(self.page == Page::Make, Icon::Create, "Make"))
-                            .clicked()
-                        {
-                            self.page = Page::Make;
+                    // Leave room for both actions on the right.
+                    let room = ui.available_width();
+                    let tab = |ui: &mut Ui, selected, icon, name, names_from: f32| {
+                        let tab = Button::tab(selected, icon, name);
+                        let tab = if room < names_from {
+                            tab.icon_only()
+                        } else {
+                            tab
+                        };
+                        ui.add(tab).clicked()
+                    };
+                    for (page, icon, name, names_from) in [
+                        (Page::Make, Icon::Create, "Make", 340.0),
+                        (Page::Pack, Icon::Archive, "Pack", 340.0),
+                        (Page::Doctor, Icon::Test, "Doctor", 450.0),
+                    ] {
+                        if tab(ui, self.page == page, icon, name, names_from) {
+                            self.page = page;
                             self.notice = None;
                         }
-                        if ui
-                            .add(Button::tab(self.page == Page::Pack, Icon::Archive, "Pack"))
-                            .clicked()
-                        {
-                            self.page = Page::Pack;
-                            self.notice = None;
-                        }
-                        let doctor = Button::tab(self.page == Page::Doctor, Icon::Test, "Doctor");
-                        if ui
-                            .add(if compact_tabs {
-                                doctor.icon_only()
-                            } else {
-                                doctor
-                            })
-                            .clicked()
-                        {
-                            self.page = Page::Doctor;
-                            self.notice = None;
-                        }
-                        let library =
-                            Button::tab(self.page == Page::Library, Icon::Application, "Library");
-                        if ui
-                            .add(if compact_tabs {
-                                library.icon_only()
-                            } else {
-                                library
-                            })
-                            .clicked()
-                        {
-                            self.page = Page::Library;
-                            self.load_library(ui.ctx().clone());
-                        }
-                        ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                            let mut settings = Button::quiet(Icon::Settings, "Settings");
-                            if ui.available_width() < 270.0 {
-                                settings = settings.icon_only();
-                            }
-                            if ui.add(settings).clicked() {
-                                self.page = Page::Settings;
-                                self.notice = None;
-                            }
-                            let open = Button::secondary(Icon::Open, "Open package");
-                            let icon_only = width < 610.0 || ui.available_width() < 150.0;
-                            if ui
-                                .add(if icon_only { open.icon_only() } else { open })
-                                .on_hover_text("Review, test or install a package")
-                                .clicked()
-                            {
-                                self.open_picker(ui.ctx().clone(), window);
-                            }
-                        });
-                    });
+                    }
+                    let library = self.page == Page::Library;
+                    if tab(ui, library, Icon::Application, "Library", 450.0) {
+                        self.page = Page::Library;
+                        self.load_library(ui.ctx().clone());
+                    }
+                });
+                bar.trailing(|ui| {
+                    let mut settings = Button::quiet(Icon::Settings, "Settings");
+                    if ui.available_width() < 270.0 {
+                        settings = settings.icon_only();
+                    }
+                    if ui.add(settings).clicked() {
+                        self.page = Page::Settings;
+                        self.notice = None;
+                    }
+                    let mut open = Button::secondary(Icon::Open, "Open package");
+                    if ui.available_width() < 150.0 {
+                        open = open.icon_only();
+                    }
+                    if ui
+                        .add(open)
+                        .on_hover_text("Review, test or install a package")
+                        .clicked()
+                    {
+                        self.open_picker(ui.ctx().clone(), window);
+                    }
                 });
             });
     }
@@ -868,7 +839,7 @@ mod tests {
             ..Default::default()
         };
         let frame = eframe::Frame::_new_kittest();
-        for width in [490, 571, 572, 640, 641, 642, 700, 732, 740, 810, 980] {
+        for width in (490..=1100).step_by(5) {
             let output = context.run_ui(
                 egui::RawInput {
                     screen_rect: Some(egui::Rect::from_min_size(
