@@ -94,7 +94,7 @@ begin
   if CurUninstallStep <> usPostUninstall then Exit;
   if not RegQueryStringValue(HKCU, 'Environment', 'Path', Current) then Exit;
   Dir := ExpandConstant('{app}');
-  P := Pos(';' + Uppercase(Dir), ';' + Uppercase(Current));
+  P := Pos(';' + Uppercase(Dir) + ';', ';' + Uppercase(Current) + ';');
   if P = 0 then Exit;
   // P indexes the ';'-prefixed copy, so it points at the separator before the entry (or 1 at the start).
   if P = 1 then

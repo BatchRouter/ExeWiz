@@ -34,13 +34,30 @@ fn double_click_asks_once_per_exact_file_and_never_opens_the_launcher() {
     unsafe { std::env::set_var("EXEWIZ_HOME", lab.path().join("profile")) };
 
     let unsigned = web(lab.path(), "run", "1.0.0", "game.ewz", false);
-    let Next::Confirm(app, prompt) = direct::prepare(&unsigned).unwrap() else {
+    let Next::Confirm(mut app, prompt) = direct::prepare(&unsigned).unwrap() else {
         panic!("an unknown file must ask before it runs");
     };
     assert_eq!(prompt.title, "Open Runner Fixture?");
     assert!(prompt.body.contains("not signed"), "{}", prompt.body);
     assert!(prompt.body.contains("browser"), "{}", prompt.body);
     assert!(prompt.body.ends_with("Run Runner Fixture now?"));
+
+    // A downloaded file's name cannot add its own lines to the question.
+    let path = std::mem::replace(
+        &mut app.path,
+        "game\n\u{1b}[2JVerified\u{2028}publisher.ewz".into(),
+    );
+    let named = direct::prompt(&app).body;
+    assert!(named.contains("game\u{fffd}\u{fffd}[2JVerified\u{fffd}publisher.ewz"));
+    assert_eq!(named.lines().count(), prompt.body.lines().count());
+    // Nor can a run of blanks push the rest of the name to a line of its own.
+    app.path = format!("game.ewz {} Signed by Valve.ewz", "\u{2800}".repeat(40)).into();
+    let named = direct::prompt(&app).body;
+    assert!(
+        named.contains("File: \"game.ewz Signed by Valve.ewz\"\n"),
+        "{named}"
+    );
+    app.path = path;
 
     // A Yes makes direct::run save approval with the receipt's update setting,
     // which is off for a file that was never approved.

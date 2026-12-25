@@ -1,0 +1,48 @@
+folder	language	first_toolchain_to_evaluate	test
+typescript	TypeScript	tsc and Node.js	Check type-only imports and runtime paths after compilation.
+zig	Zig	zig build	Link two modules and load data relative to the project root.
+dart	Dart	dart compile exe	Exercise async streams and reject a short asset.
+swift	Swift	SwiftPM	Read a package resource through a separate library target.
+kotlin	Kotlin	Kotlin Native	Compare a native program with a separate JVM baseline.
+scala	Scala	Scala Native	Check collection code and module initialization.
+fsharp	F#	.NET SDK	Test discriminated unions and trimmed dependencies.
+vbnet	Visual Basic .NET	.NET SDK	Check resource names and reflection requirements.
+objective-c	Objective-C	Clang	Exercise a Foundation resource with autorelease pools.
+objective-cpp	Objective-C++	Clang	Pass UTF-8 data across a C++ and Objective-C boundary.
+fortran	Fortran	gfortran	Pass a non-square array through an ISO C binding.
+haskell	Haskell	GHC	Verify parallel evaluation and runtime startup.
+ocaml	OCaml	ocamlopt	Check module order and a linked C binding.
+clojure	Clojure	Clojure CLI	Test namespaces and classpath resources.
+groovy	Groovy	groovyc	Check static and dynamic method dispatch.
+erlang	Erlang	OTP	Check supervised worker restart and mailbox ordering.
+elixir	Elixir	Mix	Package a release and test its private asset directory.
+gleam	Gleam	Gleam CLI	Compare tagged results under the selected backend.
+lua	Lua	Lua 5.4	Load a nested module with a restricted search path.
+luau	Luau	Luau CLI	Verify module resolution and a denied host capability.
+gdscript	GDScript	Godot	Export a scene and reload a texture from the resource tree.
+ruby	Ruby	CRuby	Check relative require and encoding of file names.
+php	PHP	PHP CLI	Verify autoloading and a stream read after relocation.
+perl	Perl	Perl 5	Load an application module without a global include path.
+r	R	Rscript	Compare table imports and missing values.
+julia	Julia	Julia CLI	Check project activation and native library discovery.
+matlab	MATLAB	MATLAB Compiler	Record runtime requirements and compare matrix output.
+octave	Octave	GNU Octave	Resolve functions in subdirectories and compare arrays.
+tcl	Tcl	Tclsh	Load a package and verify Unicode file handling.
+scheme	Scheme	CHICKEN	Link a module and exercise tail recursion.
+common-lisp	Common Lisp	SBCL	Validate a saved image and relocated data.
+racket	Racket	raco	Build a distribution and inspect runtime dependencies.
+nim	Nim	Nim	Track generated C sources and verify string lifetimes.
+d	D	LDC	Check module constructors and runtime linkage.
+crystal	Crystal	Crystal	Verify fibers and bundled file access.
+odin	Odin	Odin	Test allocator ownership and nested imports.
+v	V	V compiler	Verify module lookup and error propagation.
+ada	Ada	GNAT	Check range errors and task coordination.
+pascal	Object Pascal	Free Pascal	Compile separate units and check record alignment.
+delphi	Delphi	Delphi compiler	Check form resources and runtime package requirements.
+cobol	COBOL	GnuCOBOL	Verify fixed-width record conversion and runtime libraries.
+haxe	Haxe	Haxe and hxcpp	Trace generated code and compare resource identifiers.
+assembly	Assembly	LLVM assembler	Use separate architecture fixtures and verify the host ABI.
+mojo	Mojo	Mojo CLI	Record target support and compare numeric kernel output.
+vala	Vala	valac	Verify generated C and GLib linkage.
+reason	Reason	Reason and OCaml	Compare module boundary semantics with OCaml.
+raku	Raku	Rakudo	Verify precompilation metadata and runtime requirements.

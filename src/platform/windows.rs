@@ -20,16 +20,19 @@ use ::windows::{
     core::{Interface, PCWSTR},
 };
 use anyhow::{Context, Result, ensure};
-use windows_sys::Win32::UI::{
-    Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify, ShellExecuteW},
-    WindowsAndMessaging::SW_SHOWNORMAL,
+use windows_sys::Win32::{
+    Storage::FileSystem::GetDiskFreeSpaceExW,
+    UI::{
+        Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify, ShellExecuteW},
+        WindowsAndMessaging::SW_SHOWNORMAL,
+    },
 };
 use winreg::{
     RegKey,
     enums::{HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE},
 };
 
-use super::{ignore_missing, install_launcher, launcher_path};
+use super::{ignore_missing, install_launcher, launcher_path, menu::Menu};
 use crate::Entry;
 use crate::package::PACKAGE_EXTENSIONS;
 
@@ -75,7 +78,13 @@ pub(super) fn launch(entry: &Entry, _env: &super::Environment) -> Result<()> {
 
 pub(super) fn register() -> Result<()> {
     require_real_profile()?;
-    let path = install_launcher()?;
+    let path = if let Some(installed) = installed_launcher()? {
+        // A personal copy would keep this version after an upgrade.
+        let _ = fs::remove_file(launcher_path()?);
+        installed
+    } else {
+        install_launcher()?
+    };
     let hive = RegKey::predef(HKEY_CURRENT_USER);
     let (classes, _) = hive.create_subkey(CLASSES)?;
     let (prog, _) = classes.create_subkey(PROG_ID)?;
@@ -153,30 +162,66 @@ fn refresh() {
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED as i32, SHCNF_IDLIST, null(), null()) }
 }
 
+// Inno Setup installs both executables in the chosen directory. Only use
+// a sibling launcher when this process itself is running from that install.
+fn installed_launcher() -> Result<Option<PathBuf>> {
+    let Some(key) = optional(RegKey::predef(HKEY_CURRENT_USER).open_subkey(
+        r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{6E0C7A52-3B1F-4C59-9E3A-5D2B8E7F0A11}_is1",
+    ))? else {
+        return Ok(None);
+    };
+    let installed: String = key.get_value("InstallLocation")?;
+    let Some(folder) = optional(Path::new(&installed).canonicalize())? else {
+        return Ok(None);
+    };
+    let current = std::env::current_exe()?.canonicalize()?;
+    Ok((current.parent() == Some(folder.as_path())).then(|| folder.join("ExeWiz.exe")))
+}
+
+fn menu_launcher() -> Result<PathBuf> {
+    match installed_launcher()? {
+        Some(installed) => Ok(installed),
+        None => launcher_path(),
+    }
+}
+
+pub(super) fn free_space(folder: &Path) -> Result<u64> {
+    let folder = wide(folder.as_os_str());
+    let mut free = 0;
+    let known = unsafe {
+        GetDiskFreeSpaceExW(
+            folder.as_ptr(),
+            &mut free,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
+    };
+    ensure!(known != 0, io::Error::last_os_error());
+    Ok(free)
+}
+
 pub(super) fn shortcut(id: &str, name: &str, package: &Path) -> Result<()> {
     require_real_profile()?;
-    let launcher = launcher_path()?;
+    let launcher = menu_launcher()?;
     ensure!(
         launcher.is_file(),
         "Enable ExeWiz file integration before creating menu shortcuts"
     );
-    let shortcut = shortcut_path(id)?;
-    let parent = shortcut
-        .parent()
-        .context("The Start menu folder is invalid")?;
-    fs::create_dir_all(parent)?;
-    let staging = tempfile::tempdir_in(parent)?;
+    let menu = menu()?;
+    fs::create_dir_all(&menu.folder)?;
+    let shortcut = menu.choose(id, name)?;
+    let staging = tempfile::tempdir_in(&menu.folder)?;
     let new_link = staging.path().join("app.lnk");
     create_link(&new_link, &launcher, name, package)?;
-    fs::rename(new_link, shortcut).context("Could not save the ExeWiz Start menu shortcut")?;
-    Ok(())
+    fs::rename(new_link, &shortcut).context("Could not save the ExeWiz Start menu shortcut")?;
+    menu.keep(id, &shortcut)
 }
 
 pub(super) fn remove_shortcut(id: &str) -> Result<()> {
     if std::env::var_os("EXEWIZ_HOME").is_some() {
         return Ok(());
     }
-    ignore_missing(fs::remove_file(shortcut_path(id)?))
+    menu()?.remove(id)
 }
 
 fn require_real_profile() -> Result<()> {
@@ -187,16 +232,18 @@ fn require_real_profile() -> Result<()> {
     Ok(())
 }
 
-fn shortcut_path(id: &str) -> Result<PathBuf> {
+fn menu() -> Result<Menu> {
     // SHGetKnownFolderPath honors managed and redirected Start menu locations.
     let raw = unsafe { SHGetKnownFolderPath(&FOLDERID_Programs, KF_FLAG_DEFAULT, None)? };
     // The shell allocates a NUL-terminated buffer. Read it before handing it back to COM.
     let folder = unsafe { OsString::from_wide(raw.as_wide()) };
     unsafe { CoTaskMemFree(Some(raw.0.cast())) };
-    // Prefix keeps DOS reserved names (con, aux, etc.) valid as application IDs.
-    Ok(PathBuf::from(folder)
-        .join("ExeWiz")
-        .join(format!("app-{id}.lnk")))
+    Ok(Menu {
+        folder: PathBuf::from(folder).join("ExeWiz"),
+        names: crate::home()?.join("menu"),
+        extension: "lnk",
+        id_prefix: "app-",
+    })
 }
 
 fn create_link(path: &Path, launcher: &Path, name: &str, package: &Path) -> Result<()> {

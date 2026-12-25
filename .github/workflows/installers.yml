@@ -1,12 +1,15 @@
 name: Build ExeWiz installers
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/installers.yml'
+      - 'packaging/**'
+      - 'scripts/check_installed_menu.py'
+      - 'src/platform/**'
+      - 'src/manager.rs'
+  workflow_call:
   workflow_dispatch:
-    inputs:
-      release_tag:
-        description: "Attach the installers to this existing release (for example v0.5.0). Leave empty to only build."
-        required: false
-        default: ""
 
 permissions:
   contents: read
@@ -26,8 +29,9 @@ jobs:
         include:
           - { name: Windows x64, runner: windows-latest, os: windows, arch: x64 }
           - { name: Windows ARM64, runner: windows-11-arm, os: windows, arch: arm64 }
-          - { name: Linux x64, runner: ubuntu-24.04, os: linux, arch: x64 }
-          - { name: Linux ARM64, runner: ubuntu-24.04-arm, os: linux, arch: arm64 }
+          # The oldest supported system, so the programs run on newer ones too.
+          - { name: Linux x64, runner: ubuntu-22.04, os: linux, arch: x64 }
+          - { name: Linux ARM64, runner: ubuntu-22.04-arm, os: linux, arch: arm64 }
           - { name: macOS Apple silicon, runner: macos-26, os: macos, arch: arm64 }
           - { name: macOS Intel, runner: macos-26-intel, os: macos, arch: x64 }
     env:
@@ -43,7 +47,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential pkg-config libxkbcommon-dev libwayland-dev \
-            libx11-dev libxcursor-dev libxi-dev libxrandr-dev libgl1-mesa-dev libegl-dev rpm
+            libx11-dev libxcursor-dev libxi-dev libxrandr-dev libgl1-mesa-dev libegl-dev rpm desktop-file-utils
 
       - name: Install Inno Setup when the runner lacks it
         if: matrix.os == 'windows'
@@ -79,6 +83,7 @@ jobs:
           ewiz --version | grep -F "$VERSION"
           test -x /usr/bin/exewiz
           rpm -qpl "dist/ExeWiz-$VERSION-linux-${{ matrix.arch }}.rpm" | grep -q /usr/bin/ewiz
+          python3 -IB scripts/check_installed_menu.py /usr/bin/ewiz
           sudo apt-get remove -y exewiz
           test ! -e /usr/bin/ewiz
 
@@ -93,6 +98,8 @@ jobs:
           $v = & "$dir\ewiz.exe" --version
           if ($v -notmatch [regex]::Escape($env:VERSION)) { throw "Unexpected version $v" }
           if ((Get-ItemProperty 'HKCU:\Software\Classes\BatchRouter.ExeWiz.Package\shell\open\command').'(default)' -notmatch 'ExeWiz.exe') { throw 'Association missing' }
+          python -IB scripts/check_installed_menu.py "$dir\ewiz.exe"
+          if ($LASTEXITCODE) { throw 'Installed Start menu verification failed' }
           $p = Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
           Start-Sleep 5
           if (Test-Path "$dir\ewiz.exe") { throw 'Uninstall left ewiz.exe behind' }
@@ -105,35 +112,16 @@ jobs:
           hdiutil attach -nobrowse -readonly -mountpoint "$mnt" dist/ExeWiz-*.dmg
           "$mnt/ExeWiz.app/Contents/MacOS/ewiz" --version | grep -F "$VERSION"
           codesign --verify --deep --strict "$mnt/ExeWiz.app"
-          hdiutil detach "$mnt"
+          app=/Applications/ExeWiz.app
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted && ! -e "$app" && ! -L "$app" ]]
+          sudo mkdir "$app"
+          trap 'sudo rm -rf "$app"; hdiutil detach "$mnt"' EXIT
+          sudo ditto "$mnt/ExeWiz.app" "$app"
+          codesign --verify --deep --strict "$app"
+          python3 -IB scripts/check_installed_menu.py "$app/Contents/MacOS/ewiz"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installer-${{ matrix.os }}-${{ matrix.arch }}
           path: dist/*
           if-no-files-found: error
-
-  publish:
-    name: Attach installers to ${{ inputs.release_tag }}
-    if: inputs.release_tag != ''
-    needs: build
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          path: dist
-          merge-multiple: true
-      - name: Upload installers and refresh SHA256SUMS
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.release_tag }}
-          REPO: ${{ github.repository }}
-        run: |
-          cd dist
-          gh release download "$TAG" -R "$REPO" -p SHA256SUMS -O existing.sums || : > existing.sums
-          sha256sum ExeWiz-*-setup.exe ExeWiz-*.dmg ExeWiz-*.deb ExeWiz-*.rpm > new.sums
-          # Keep the kit checksums, replace any older installer lines.
-          awk 'NR==FNR{n[$2]=1; next} !($2 in n)' new.sums existing.sums | cat - new.sums > SHA256SUMS
-          gh release upload "$TAG" -R "$REPO" --clobber ExeWiz-*-setup.exe ExeWiz-*.dmg ExeWiz-*.deb ExeWiz-*.rpm SHA256SUMS

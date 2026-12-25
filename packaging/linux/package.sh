@@ -59,7 +59,7 @@ Version: $version
 Architecture: $deb_arch
 Maintainer: BatchRouter <https://github.com/BatchRouter/ExeWiz>
 Installed-Size: $size
-Depends: libc6, libgl1, libxkbcommon0
+Depends: libc6 (>= 2.35), libgl1, libxkbcommon0
 Recommends: xdg-utils, zenity
 Section: utils
 Priority: optional
@@ -83,7 +83,7 @@ License: See /usr/share/doc/exewiz/LICENSE
 URL: https://github.com/BatchRouter/ExeWiz
 BuildArch: $rpm_arch
 AutoReqProv: no
-Requires: glibc, libxkbcommon
+Requires: glibc >= 2.35, libxkbcommon
 Recommends: zenity
 %define _build_id_links none
 %description

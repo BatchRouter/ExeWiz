@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 pub mod direct;
 pub mod doctor;
+pub mod lab;
 mod manager;
 mod runtime;
 pub use runtime::{verify_portable, worker_entry};

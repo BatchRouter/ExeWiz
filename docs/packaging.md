@@ -178,7 +178,7 @@ The recipe is an authoring file. The packager produces its own manifest and opti
 | Recipe field | Type and allowed values |
 |---|---|
 | `id` | Required string. Use a stable app ID such as `org.example.signalcatch`. Maximum 100 ASCII characters. Each dot-separated component starts with a lowercase ASCII letter or digit and can contain lowercase ASCII letters, digits and hyphens. Avoid reserved device names. Keep the ID unchanged between versions of the same app. |
-| `name` | Required display string, 1–160 UTF-8 bytes. No surrounding whitespace, control characters or bidirectional override or isolate characters. |
+| `name` | Required display string, 1–160 UTF-8 bytes. No surrounding whitespace, repeated spaces, control characters, line separators or text direction characters. |
 | `version` | Required semantic version string, up to 100 bytes. Use `1.0.0` or `1.1.0-beta.1`. Tags such as `v1.0.0` and labels such as `latest` are invalid. |
 | `mode` | Required string. Use exactly `"run"` or `"install"`. |
 | `update` | Optional string or `null`. Omit it or use `null` for no update source. A source must be a stable HTTPS URL with a host and without credentials or a fragment, or an absolute local path ending in `.ewz` or `.ewiz`. Maximum 2,048 bytes. Use a local path to test updates with the same publisher profile. A nonempty source enables signing at build time. Users still control automatic updates on opening. |

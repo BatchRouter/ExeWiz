@@ -31,9 +31,15 @@ pub(super) fn manifest_for_digest(path: &Path, expected: &str) -> Result<Manifes
     Ok(manifest)
 }
 
+pub(super) enum Mode<'a> {
+    Inspect,
+    Extract(&'a str, &'a str, &'a Path),
+    Test(&'a str, &'a mut dyn FnMut(&Path, Entry) -> Result<()>),
+}
+
 pub(super) fn verify(
     path: &Path,
-    extraction: Option<(&str, &str, &Path)>,
+    mut mode: Mode<'_>,
 ) -> Result<(Manifest, String, Option<String>)> {
     let file = open_regular(path)?;
     let size = file.metadata()?.len();
@@ -42,8 +48,8 @@ pub(super) fn verify(
     let layout = layout::preflight(&mut reader, size)?;
     reader.rewind()?;
     let digest = stream(&mut reader, size, &mut io::sink()).context("Hash package")?;
-    if let Some((expected, _, _)) = extraction {
-        ensure!(digest == expected, "Package digest changed since review");
+    if let Mode::Extract(expected, ..) | Mode::Test(expected, _) = &mode {
+        ensure!(digest == *expected, "Package digest changed since review");
     }
 
     let mut zip = ZipArchive::new(reader).context("Open ExeWiz ZIP")?;
@@ -103,9 +109,27 @@ pub(super) fn verify(
     let mut entry = None;
     let mut verified = BTreeSet::new();
     for build in &manifest.builds {
-        let destination = extraction
-            .filter(|(_, target, _)| *target == build.target)
-            .map(|(_, _, dest)| dest);
+        // The test visits every build, keeping only one private staging tree on disk.
+        let temporary = if matches!(mode, Mode::Test(..)) {
+            let mut builder = tempfile::Builder::new();
+            builder.prefix("ewiz-test-");
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                builder.permissions(fs::Permissions::from_mode(0o700));
+            }
+            Some(
+                builder
+                    .tempdir()
+                    .context("Create a private temporary test directory")?,
+            )
+        } else {
+            None
+        };
+        let destination = match &mode {
+            Mode::Extract(_, target, dest) if *target == build.target => Some(*dest),
+            _ => temporary.as_ref().map(|directory| directory.path()),
+        };
         let binary = native::check_entry(
             &build.target,
             &build.entry,
@@ -133,6 +157,11 @@ pub(super) fn verify(
                     .is_some_and(|record| record.executable),
             "Native entry must be marked executable in the manifest"
         );
+        if let Some(dest) = destination
+            && let Ok(free) = crate::platform::free_space(dest)
+        {
+            enough_room(build, free)?;
+        }
         for record in &build.files {
             let name = record.archive_name(&build.target);
             let actual = if let Some(dest) = destination {
@@ -162,11 +191,19 @@ pub(super) fn verify(
                 verified.insert(name);
             }
         }
-        if destination.is_some() {
+        if let Mode::Test(_, visit) = &mut mode {
+            let temporary = temporary.context("Missing temporary directory")?;
+            let checked = checked_build(build, temporary.path())
+                .and_then(|entry| visit(temporary.path(), entry))
+                .with_context(|| format!("Test {} payload", build.target));
+            let cleanup = temporary.close().context("Remove temporary test files");
+            checked?;
+            cleanup?;
+        } else if destination.is_some() {
             entry = Some(build.entry.clone());
         }
     }
-    if extraction.is_some() {
+    if matches!(mode, Mode::Extract(..)) {
         ensure!(
             entry.is_some(),
             "No compatible payload for the requested target"
@@ -179,6 +216,18 @@ pub(super) fn verify(
         "Package changed while it was being verified"
     );
     Ok((manifest, digest, entry))
+}
+
+/// A small package can hold files that unpack to far more than the disk has.
+fn enough_room(build: &Build, free: u64) -> Result<()> {
+    let size: u64 = build.files.iter().map(|file| file.size).sum();
+    ensure!(
+        size <= free,
+        "This app needs {} MB of disk space, and {} MB is free",
+        size.div_ceil(1_000_000),
+        free / 1_000_000
+    );
+    Ok(())
 }
 
 fn validate_format(
@@ -369,4 +418,24 @@ fn parse_hex<const N: usize>(text: &str) -> Result<[u8; N]> {
     let mut value = [0; N];
     hex::decode_to_slice(text, &mut value)?;
     Ok(value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_app_larger_than_the_free_space_is_not_unpacked() {
+        let file = |path: &str| serde_json::json!({"path": path, "size": 1_500_000_000_u64, "sha256": "", "executable": false});
+        let build: Build = serde_json::from_value(serde_json::json!({
+            "target": "web", "entry": "a", "files": [file("a"), file("b")]
+        }))
+        .unwrap();
+        enough_room(&build, 3_000_000_000).unwrap();
+        let error = enough_room(&build, 2_000_000_000).unwrap_err().to_string();
+        assert!(
+            error.contains("3000 MB") && error.contains("2000 MB"),
+            "{error}"
+        );
+    }
 }
