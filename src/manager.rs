@@ -5,10 +5,10 @@ use anyhow::{Context, Result, ensure};
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::fs::{self, File};
+use std::fs::{self, File, TryLockError};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tempfile::NamedTempFile;
 
 // An opt-in network update must not inherit the full local ZIP64 limit.
@@ -95,16 +95,31 @@ fn save(path: &Path, info: &Info, approved: bool, updates: bool) -> Result<()> {
     Ok(())
 }
 
+/// Wait for another ExeWiz to finish, for example when several packages are
+/// opened at once.
 fn lock() -> Result<File> {
+    lock_within(Duration::from_secs(60))
+}
+
+fn lock_within(wait: Duration) -> Result<File> {
     let file = File::options()
         .create(true)
         .truncate(false)
         .write(true)
         .read(true)
         .open(home()?.join("manager.lock"))?;
-    file.try_lock()
-        .context("Another ExeWiz operation is in progress. Try again shortly.")?;
-    Ok(file)
+    let end = Instant::now() + wait;
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(file),
+            Err(TryLockError::WouldBlock) if Instant::now() < end => {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            result => {
+                result.context("Another ExeWiz operation is in progress. Try again shortly.")?;
+            }
+        }
+    }
 }
 
 fn publisher_key() -> Result<[u8; 32]> {
@@ -295,13 +310,17 @@ pub fn register_launcher() -> Result<String> {
 }
 
 fn unchanged(app: &App) -> Result<()> {
-    let fresh = review(&app.path)?;
+    let path = fs::canonicalize(&app.path)
+        .with_context(|| format!("Cannot open {}", app.path.display()))?;
     ensure!(
-        fresh.path == app.path && fresh.info == app.info && fresh.installed == app.installed,
+        path == app.path
+            && package::unchanged(&path, &app.info.digest).is_ok_and(|info| info == app.info)
+            && app.installed == (path == installed_path(&app.info.id)?),
         "Package changed after review. Open it again."
     );
+    let flags = receipt(&path, &app.info.digest)?;
     ensure!(
-        fresh.approved == app.approved && fresh.updates == app.updates,
+        flags.approved == app.approved && flags.updates == app.updates,
         "Permissions changed after review. Open it again."
     );
     Ok(())
@@ -448,10 +467,10 @@ pub fn remove(app: &App) -> Result<String> {
     );
     unchanged(app)?;
     clear_incoming()?;
-    let runtime = runtime_path(&app.path, &app.info.digest)?;
+    let platform = target(&app.info).unwrap_or_default();
+    let runtime = runtime_path(&app.path, &app.info.digest, &platform)?;
     let clean = runtime.is_dir()
-        && package::checked_runtime(&app.path, &app.info.digest, &target(&app.info)?, &runtime)
-            .is_ok();
+        && package::checked_runtime(&app.path, &app.info.digest, &platform, &runtime).is_ok();
     platform::remove_shortcut(&app.info.id)?;
     let path = receipt_path(&app.path)?;
     if path.try_exists()? {
@@ -471,13 +490,25 @@ pub fn remove(app: &App) -> Result<String> {
     ))
 }
 
-fn fetch(source: &str, temp: &mut NamedTempFile) -> Result<bool> {
+/// How long an update may take. Someone who opens an app waits for it, and
+/// someone who asks for the update can wait for a large one.
+#[derive(Clone, Copy)]
+enum Patience {
+    Opening,
+    Updating,
+}
+
+fn fetch(source: &str, temp: &mut NamedTempFile, patience: Patience) -> Result<bool> {
     if source.starts_with("https://") {
         let config = ureq::Agent::config_builder()
             .https_only(true)
             .max_redirects(4)
             .timeout_connect(Some(Duration::from_secs(8)))
-            .timeout_global(Some(Duration::from_secs(90)))
+            .timeout_recv_response(Some(Duration::from_secs(30)))
+            .timeout_recv_body(Some(match patience {
+                Patience::Opening => Duration::from_secs(60),
+                Patience::Updating => Duration::from_secs(60 * 60),
+            }))
             .build();
         let mut response = ureq::Agent::new_with_config(config)
             .get(source)
@@ -487,7 +518,12 @@ fn fetch(source: &str, temp: &mut NamedTempFile) -> Result<bool> {
             response.status() == 200,
             "Update source did not return a file"
         );
-        copy_bounded(response.body_mut().as_reader(), temp, MAX_UPDATE)?;
+        copy_bounded(response.body_mut().as_reader(), temp, MAX_UPDATE).with_context(|| {
+            match patience {
+                Patience::Opening => "The update did not arrive in time. To wait for it, use Check and update in ExeWiz.",
+                Patience::Updating => "The update did not arrive completely",
+            }
+        })?;
         Ok(true)
     } else {
         let path = Path::new(source);
@@ -502,7 +538,7 @@ fn fetch(source: &str, temp: &mut NamedTempFile) -> Result<bool> {
 
 /// A download never replaces the only copy until it passes the same package
 /// verification as a hand-opened file and the stricter channel checks above.
-fn refresh(app: &App, approved: bool, updates: bool) -> Result<Option<Info>> {
+fn refresh(app: &App, approved: bool, updates: bool, patience: Patience) -> Result<Option<Info>> {
     check_opt_in(&app.info, true)?;
     let source = app.info.update.as_deref().context("No update source")?;
     let mut temp = if app.installed {
@@ -511,7 +547,7 @@ fn refresh(app: &App, approved: bool, updates: bool) -> Result<Option<Info>> {
         NamedTempFile::new_in(app.path.parent().context("Invalid package path")?)
             .context("Cannot write next to the package. Move it to a writable folder.")?
     };
-    let remote = fetch(source, &mut temp)?;
+    let remote = fetch(source, &mut temp, patience)?;
     let next = package::inspect(temp.path()).context("Update did not pass verification")?;
     if !newer(&app.info, &next)? {
         return Ok(None);
@@ -521,6 +557,9 @@ fn refresh(app: &App, approved: bool, updates: bool) -> Result<Option<Info>> {
         platform::copy_origin(Path::new(source), temp.path(), false)?;
     }
     unchanged(app)?;
+    // The new file is as readable as the one it replaces.
+    #[cfg(unix)]
+    fs::set_permissions(temp.path(), fs::metadata(&app.path)?.permissions())?;
     // Prepare the grant first. The old file cannot acquire the new grant
     // because each record contains the exact package digest.
     save(&app.path, &next, approved, updates)?;
@@ -535,36 +574,67 @@ fn refresh(app: &App, approved: bool, updates: bool) -> Result<Option<Info>> {
 pub fn update(app: &App) -> Result<String> {
     let _guard = lock()?;
     unchanged(app)?;
-    match refresh(app, app.approved, app.updates)? {
+    match refresh(app, app.approved, app.updates, Patience::Updating)? {
         Some(next) => Ok(format!("Updated {} to {}.", next.name, next.version)),
         None => Ok(format!("{} is up to date.", app.info.name)),
     }
 }
 
-fn runtime_path(path: &Path, digest: &str) -> Result<PathBuf> {
+fn runtime_folder(target: &str) -> Result<PathBuf> {
+    #[cfg(target_os = "linux")]
+    if target == "web"
+        && let Some(path) = platform::browser_folder()
+    {
+        fs::create_dir_all(&path)?;
+        return Ok(fs::canonicalize(path)?);
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = target;
+    folder("runtime")
+}
+
+fn runtime_path(path: &Path, digest: &str, target: &str) -> Result<PathBuf> {
     // An update must not replace a reviewed entry while the OS opens it.
     let mut key = path.as_os_str().as_encoded_bytes().to_vec();
     key.push(0);
     key.extend_from_slice(digest.as_bytes());
-    Ok(folder("runtime")?.join(hash(&key)))
+    Ok(runtime_folder(target)?.join(hash(&key)))
+}
+
+/// Whether a program from this folder runs. Unix lets a folder be moved away
+/// from under it, and Windows does not.
+fn running(runtime: &Path) -> bool {
+    cfg!(unix)
+        && runtime.file_name().is_some_and(|name| {
+            std::process::Command::new("pgrep")
+                .arg("-f")
+                .arg(name)
+                .stdout(std::process::Stdio::null())
+                .status()
+                .is_ok_and(|status| status.success())
+        })
 }
 
 /// Reuse verified, unmodified files at a stable path across launches.
 /// Keep changed files out of the verified tree, without discarding app data.
 fn stage(path: &Path, info: &Info) -> Result<(crate::Entry, Option<PathBuf>)> {
-    let runtime = runtime_path(path, &info.digest)?;
     let platform = target(info)?;
+    let runtime = runtime_path(path, &info.digest, &platform)?;
     if let Ok(entry) = package::checked_runtime(path, &info.digest, &platform, &runtime) {
         platform::propagate_origin(path, &entry, false)?;
         return Ok((entry, None));
     }
-    let stage = tempfile::tempdir_in(folder("runtime")?)?;
+    let stage = tempfile::tempdir_in(runtime_folder(&platform)?)?;
     let tree = stage.path().join("app");
     let mut entry = package::extract(path, &info.digest, &platform, &tree)?;
     platform::propagate_origin(path, &entry, false)?;
     entry.path = runtime.join(entry.path.strip_prefix(&tree)?);
     let mut preserved = None;
     if runtime.try_exists()? {
+        ensure!(
+            platform == "web" || !running(&runtime),
+            "Close the previous app and try again. Files in use were not replaced."
+        );
         let archive = tempfile::Builder::new()
             .prefix("previous-")
             .tempdir_in(folder("saved")?)?;
@@ -614,7 +684,7 @@ pub(crate) fn launch_parts(
     let mut info = app.info.clone();
     let mut note = String::new();
     if updates {
-        match refresh(app, remember, updates) {
+        match refresh(app, remember, updates, Patience::Opening) {
             Ok(Some(next)) => info = next,
             Ok(None) => (),
             Err(e) => note = format!(" Update unavailable. Kept the verified local copy. {e:#}"),

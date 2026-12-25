@@ -4,7 +4,7 @@ Use **ewiz.exe** on Windows or **ewiz** on Linux and macOS. The same binary offe
 
 ## Run a native app in the foreground
 
-With the source build, use `ewiz Tool.ewz -- --help` or `ewiz exec Tool.ewz -- --help`. Double-click the same file to open the desktop entry. The 0.5.1 release only has the older `ewiz run` launch command.
+Use `ewiz Tool.ewz -- --help` or `ewiz exec Tool.ewz -- --help`. Double-click the same file to open the desktop entry. ExeWiz 0.5.1 and older only have the `ewiz run` launch command.
 
 The child inherits your working directory and standard streams. ExeWiz waits for it and returns its exit status. Arguments after `--` go directly to the program. A new or changed package needs approval at a terminal. To run a trusted package with redirected input, use `ewiz exec --yes Tool.ewz -- args`. Approval here lasts one run. This command uses the exact local version and leaves update and approval preferences alone.
 

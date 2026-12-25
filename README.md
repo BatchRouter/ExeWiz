@@ -1,32 +1,32 @@
-<p align="center"><img src="site/assets/exewiz.svg" width="96" height="96" alt=""></p>
+<p align="center"><img src=".github/wiz-mark.svg" width="96" height="96" alt=""></p>
 <h1 align="center">ExeWiz</h1>
 <p align="center">Open, install and build portable .ewz applications and games.</p>
 
-**One file to play a game, run an app or keep an installed copy.** ExeWiz combines your existing desktop builds, runs portable Lua and WebAssembly commands, or opens a browser game from one `.ewz` file. Recipients install ExeWiz once, then double-click an `.ewz` file to run it like any program. Authors keep their own interface, engine and build tools.
+ExeWiz combines your existing desktop builds, runs portable Lua and WebAssembly commands, or opens a browser game from one `.ewz` file. Recipients install ExeWiz once, then double-click an `.ewz` file to run it like any program. Authors keep their own interface, engine and build tools.
 
-**[Download the 0.5.1 developer preview](https://github.com/BatchRouter/ExeWiz/releases/tag/v0.5.1)** · [Website](https://batchrouter.github.io/ExeWiz/) · [BatchRouter](https://batchrouter.com)
+**[Download the 0.5.2 developer preview](https://github.com/BatchRouter/ExeWiz/releases/tag/v0.5.2)** · [Website](https://batchrouter.github.io/ExeWiz/) · [BatchRouter](https://batchrouter.com)
 
 ## Install
 
-Choose the kit for your computer. Each download contains only the desktop launcher, the terminal builder, this README and the licence notices. The offline handbook is a separate download on the release page. You can try it without administrator rights or a background service. Windows and Linux preview binaries are unsigned. The macOS apps are ad-hoc signed, and Gatekeeper may block the downloads. Interactive Finder launch and file association still need review on both Mac architectures. Check the [release checksums](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/SHA256SUMS) before opening any kit and keep your system's security checks enabled.
+Choose the kit for your computer. Each download contains only the desktop launcher, the terminal builder, this README and the licence notices. The offline handbook is a separate download on the release page. You can try it without administrator rights or a background service. Windows and Linux preview binaries are unsigned. The macOS apps are ad-hoc signed, and Gatekeeper may block the downloads. Interactive Finder launch and file association still need review on both Mac architectures. Check the [release checksums](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.2/SHA256SUMS) before opening any kit and keep your system's security checks enabled.
 
 | Operating system | Preview downloads |
 |---|---|
-| Windows | [x64 ZIP](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-windows-x64.zip) · [ARM64 ZIP](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-windows-arm64.zip) |
-| Linux | [x64 tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-linux-x64.tar.gz) · [ARM64 tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-linux-arm64.tar.gz) |
-| macOS 13 or later | [Intel tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-macos-x64.tar.gz) · [Apple silicon tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.1/ExeWiz-0.5.1-macos-arm64.tar.gz) |
+| Windows | [x64 ZIP](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.2/ExeWiz-0.5.2-windows-x64.zip) · [ARM64 ZIP](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.2/ExeWiz-0.5.2-windows-arm64.zip) |
+| Linux | [x64 tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.2/ExeWiz-0.5.2-linux-x64.tar.gz) · [ARM64 tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.2/ExeWiz-0.5.2-linux-arm64.tar.gz) |
+| macOS 13 or later | [Intel tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.2/ExeWiz-0.5.2-macos-x64.tar.gz) · [Apple silicon tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.2/ExeWiz-0.5.2-macos-arm64.tar.gz) |
 
 **Windows**. Open PowerShell in your download folder. Substitute your archive name in the commands if you downloaded the ARM64 kit. Compare the hash with its entry in `SHA256SUMS`.
 
 ```powershell
-Get-FileHash .\ExeWiz-0.5.1-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\ExeWiz-0.5.2-windows-x64.zip -Algorithm SHA256
 ```
 
 Extract the ZIP to a new folder and launch the desktop app.
 
 ```powershell
-Expand-Archive .\ExeWiz-0.5.1-windows-x64.zip -DestinationPath .\ExeWiz-0.5.1
-Set-Location .\ExeWiz-0.5.1
+Expand-Archive .\ExeWiz-0.5.2-windows-x64.zip -DestinationPath .\ExeWiz-0.5.2
+Set-Location .\ExeWiz-0.5.2
 .\ewiz.exe --version
 .\ExeWiz.exe
 ```
@@ -34,10 +34,10 @@ Set-Location .\ExeWiz-0.5.1
 **Linux**. In Bash, download the tarball and `SHA256SUMS` to the same folder. Substitute your archive name in the commands if you downloaded the ARM64 kit. The desktop launcher requires a graphical session.
 
 ```sh
-grep -F '  ExeWiz-0.5.1-linux-x64.tar.gz' SHA256SUMS | sha256sum --check - &&
-  mkdir ExeWiz-0.5.1 &&
-  tar -xzf ExeWiz-0.5.1-linux-x64.tar.gz -C ExeWiz-0.5.1 &&
-  cd ExeWiz-0.5.1 &&
+grep -F '  ExeWiz-0.5.2-linux-x64.tar.gz' SHA256SUMS | sha256sum --check - &&
+  mkdir ExeWiz-0.5.2 &&
+  tar -xzf ExeWiz-0.5.2-linux-x64.tar.gz -C ExeWiz-0.5.2 &&
+  cd ExeWiz-0.5.2 &&
   ./ewiz --version &&
   ./ExeWiz
 ```
@@ -217,7 +217,7 @@ For publishers, an update source enables signing with a key stored in your ExeWi
 | Linux | `$XDG_DATA_HOME/ExeWiz` or `~/.local/share/ExeWiz` |
 | macOS | `~/Library/Application Support/ExeWiz` |
 
-The profile contains `apps` for managed copies, `receipts` for approval and update choices, and `runtime` for extracted working folders. When ExeWiz detects a changed working folder, it can move that tree into `saved` before recreating clean files. It does not merge changes into the next version. Authors should keep lasting data in their app's normal user-data folder. Browser storage belongs to the browser.
+The profile contains `apps` for managed copies, `receipts` for approval and update choices, and `runtime` for extracted working folders. On Linux, a browser installed as a Snap or Flatpak cannot read the profile, so browser apps are extracted into an `ExeWiz` folder among that browser's own files. When ExeWiz detects a changed working folder, it can move that tree into `saved` before recreating clean files. It does not merge changes into the next version. Authors should keep lasting data in their app's normal user-data folder. Browser storage belongs to the browser.
 
 If a game seems to have lost a save, check the app's own data, the original browser profile, `saved` and any retained `runtime` folder before clearing anything. Publishers must also protect `publisher.ewiz-key`. See [storage and troubleshooting](docs/troubleshooting.md).
 
@@ -255,7 +255,7 @@ The Mac workflow is manually triggered. It is designed to build separate Intel a
 
 ## The Wiz family
 
-Browse the [Wiz catalog](https://batchrouter.github.io/StartWiz/) or explore the shared [CoreWiz](https://github.com/BatchRouter/CoreWiz) desktop components. ExeWiz uses [ZipWiz](https://github.com/BatchRouter/ZipWiz) for optional compression. Read the [compression comparison](docs/compression.md) and [shared storage guide](docs/storage.md) for what the size measurements cover.
+[StoreWiz](https://batchrouter.github.io/StoreWiz/) installs and updates `.ewz` apps from a public library. Browse the [Wiz catalog](https://batchrouter.github.io/StartWiz/) or explore the shared [CoreWiz](https://github.com/BatchRouter/CoreWiz) desktop components. ExeWiz uses [ZipWiz](https://github.com/BatchRouter/ZipWiz) for optional compression. Read the [compression comparison](docs/compression.md) and [shared storage guide](docs/storage.md) for what the size measurements cover.
 
 ## License
 

@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 APP = "org.exewiz.menu-fixture"
+NAME = "Menu Fixture"
 
 
 def require(condition, message):
@@ -34,9 +35,9 @@ def shortcut():
     if sys.platform == "win32":
         programs = powershell("[Environment]::GetFolderPath('Programs')")
         require(programs, "Missing Programs folder")
-        return Path(programs) / "ExeWiz" / f"app-{APP}.lnk"
+        return Path(programs) / "ExeWiz" / f"{NAME}.lnk"
     if sys.platform == "darwin":
-        return Path.home() / "Applications" / "ExeWiz Apps" / f"{APP}.ewiz"
+        return Path.home() / "Applications" / "ExeWiz Apps" / f"{NAME}.ewiz"
     return (
         Path(os.environ["XDG_DATA_HOME"])
         / "applications"
@@ -104,7 +105,7 @@ def exercise(cli, root):
             "quick",
             "game",
             "--name",
-            "Menu Fixture",
+            NAME,
             "--id",
             APP,
             "--install",
@@ -149,7 +150,7 @@ def exercise(cli, root):
     (root / "game/index.html").write_text(
         "<!doctype html><title>Menu fixture</title>Ready"
     )
-    first = root / "Menu Fixture.ewz"
+    first = root / f"{NAME}.ewz"
     latest = root / "latest.ewz"
     original = build("1.0.0", first)
     ewiz("install", first, reject="Cancelled")

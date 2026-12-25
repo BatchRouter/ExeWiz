@@ -9,7 +9,7 @@ use std::{
 
 use anyhow::{Context, Result, ensure};
 
-use super::ignore_missing;
+use super::menu::Menu;
 use crate::Entry;
 
 const BUNDLE_ID: &str = "com.batchrouter.ExeWiz";
@@ -194,7 +194,7 @@ fn applications() -> Result<PathBuf> {
         .join("Applications"))
 }
 
-pub(super) fn shortcut(id: &str, _name: &str, package: &Path) -> Result<()> {
+pub(super) fn shortcut(id: &str, name: &str, package: &Path) -> Result<()> {
     require_real_profile()?;
     // The disk image directs users to /Applications. Explicit registration
     // also supports a bundle in the user's own Applications directory.
@@ -206,11 +206,9 @@ pub(super) fn shortcut(id: &str, _name: &str, package: &Path) -> Result<()> {
         }),
         "Enable ExeWiz file integration before creating Applications shortcuts"
     );
-    let path = shortcut_path(id)?;
-    let parent = path
-        .parent()
-        .context("The Applications shortcuts folder is invalid")?;
-    fs::create_dir_all(parent)?;
+    let menu = menu()?;
+    fs::create_dir_all(&menu.folder)?;
+    let path = menu.choose(id, name)?;
     match fs::symlink_metadata(&path) {
         Ok(info) => {
             ensure!(
@@ -218,31 +216,24 @@ pub(super) fn shortcut(id: &str, _name: &str, package: &Path) -> Result<()> {
                 "An existing file uses this ExeWiz shortcut name"
             );
             if fs::read_link(&path)? == package {
-                return Ok(());
+                return menu.keep(id, &path);
             }
         }
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
         Err(err) => return Err(err.into()),
     }
-    let staging = tempfile::tempdir_in(parent)?;
+    let staging = tempfile::tempdir_in(&menu.folder)?;
     let replacement = staging.path().join("app.ewiz");
     symlink(package, &replacement)?;
-    fs::rename(replacement, path)?;
-    Ok(())
+    fs::rename(replacement, &path)?;
+    menu.keep(id, &path)
 }
 
 pub(super) fn remove_shortcut(id: &str) -> Result<()> {
     if std::env::var_os("EXEWIZ_HOME").is_some() {
         return Ok(());
     }
-    let path = shortcut_path(id)?;
-    if let Ok(info) = fs::symlink_metadata(&path) {
-        ensure!(
-            info.file_type().is_symlink(),
-            "An existing file uses this ExeWiz shortcut name"
-        );
-    }
-    ignore_missing(fs::remove_file(path))
+    menu()?.remove(id)
 }
 
 fn require_real_profile() -> Result<()> {
@@ -253,10 +244,13 @@ fn require_real_profile() -> Result<()> {
     Ok(())
 }
 
-fn shortcut_path(id: &str) -> Result<PathBuf> {
-    Ok(applications()?
-        .join("ExeWiz Apps")
-        .join(format!("{id}.ewiz")))
+fn menu() -> Result<Menu> {
+    Ok(Menu {
+        folder: applications()?.join("ExeWiz Apps"),
+        names: crate::home()?.join("menu"),
+        extension: "ewiz",
+        id_prefix: "",
+    })
 }
 
 pub(super) fn copy_origin(from: &Path, to: &Path, downloaded: bool) -> Result<()> {

@@ -58,7 +58,7 @@ pub(super) fn open(app: App, auto: bool, report: Option<PathBuf>) -> Result<()> 
     let done = Arc::new(AtomicBool::new(false));
     let outcome = done.clone();
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
+        viewport: wiz_ui::frameless(egui::ViewportBuilder::default())
             .with_inner_size([1120., 804.])
             .with_min_inner_size([820., 630.]),
         renderer: eframe::Renderer::Glow,
@@ -499,57 +499,59 @@ impl eframe::App for Lab {
         if root.input(|i| i.key_pressed(Key::Escape)) {
             root.ctx().send_viewport_cmd(ViewportCommand::Close);
         }
-        wiz_ui::Header::new(Product::ExeWiz).show_inside(root, |bar| {
-            bar.leading(|ui| {
-                ui.label(
-                    wiz_ui::fonts::weight(ui.ctx(), "Platform tests", wiz_ui::fonts::HEADING)
-                        .size(17.),
-                );
-                ui.add_space(12.);
-                ui.label(
-                    RichText::new(format!(
-                        "{}  /  {}  /  {}",
-                        self.app.language, self.app.engine, self.result.platform
-                    ))
-                    .color(p.muted),
-                );
+        wiz_ui::Header::new(Product::ExeWiz)
+            .window()
+            .show_inside(root, |bar| {
+                bar.leading(|ui| {
+                    ui.label(
+                        wiz_ui::fonts::weight(ui.ctx(), "Platform tests", wiz_ui::fonts::HEADING)
+                            .size(17.),
+                    );
+                    ui.add_space(12.);
+                    ui.label(
+                        RichText::new(format!(
+                            "{}  /  {}  /  {}",
+                            self.app.language, self.app.engine, self.result.platform
+                        ))
+                        .color(p.muted),
+                    );
+                });
+                bar.trailing(|ui| {
+                    start |= ui
+                        .add_enabled(
+                            !running,
+                            Button::primary(
+                                Icon::Play,
+                                if running {
+                                    "Running…"
+                                } else {
+                                    "Run all tests"
+                                },
+                            ),
+                        )
+                        .clicked();
+                    if ui
+                        .add_enabled(
+                            !running,
+                            Button::quiet(
+                                Icon::View,
+                                if self.pause.is_some() {
+                                    "Resume"
+                                } else {
+                                    "Pause motion"
+                                },
+                            ),
+                        )
+                        .clicked()
+                    {
+                        self.pause = if self.pause.is_none() {
+                            Some(self.opened.elapsed().as_secs_f32())
+                        } else {
+                            None
+                        };
+                    }
+                });
             });
-            bar.trailing(|ui| {
-                start |= ui
-                    .add_enabled(
-                        !running,
-                        Button::primary(
-                            Icon::Play,
-                            if running {
-                                "Running…"
-                            } else {
-                                "Run all tests"
-                            },
-                        ),
-                    )
-                    .clicked();
-                if ui
-                    .add_enabled(
-                        !running,
-                        Button::quiet(
-                            Icon::View,
-                            if self.pause.is_some() {
-                                "Resume"
-                            } else {
-                                "Pause motion"
-                            },
-                        ),
-                    )
-                    .clicked()
-                {
-                    self.pause = if self.pause.is_none() {
-                        Some(self.opened.elapsed().as_secs_f32())
-                    } else {
-                        None
-                    };
-                }
-            });
-        });
         if start && let Err(e) = self.start() {
             self.message = e.to_string();
         }

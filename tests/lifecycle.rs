@@ -334,6 +334,45 @@ fn opted_in_launch_upgrades_then_hands_off_the_checked_html_to_desktop() {
 }
 
 #[test]
+fn a_second_operation_waits_for_the_first() {
+    let lab = Lab::new();
+    lab.ok(&["quick", "game", "-o", "demo.ewiz"]);
+    fs::create_dir_all(lab.path().join("user")).unwrap();
+    let busy = fs::File::create(lab.path().join("user/manager.lock")).unwrap();
+    busy.lock().unwrap();
+    let other = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        busy.unlock().unwrap();
+    });
+    lab.ok(&["install", "demo.ewiz", "--yes"]);
+    assert!(other.is_finished());
+    assert_eq!(lab.library().len(), 1);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_package_is_as_readable_as_other_files() {
+    use std::os::unix::fs::PermissionsExt;
+    let lab = Lab::new();
+    let mode = |name: &str| {
+        let meta = fs::metadata(lab.path().join(name)).unwrap();
+        meta.permissions().mode() & 0o777
+    };
+    lab.release("publisher", "1.0.0", "first.ewiz");
+    fs::write(lab.path().join("ordinary"), "").unwrap();
+    assert_eq!(mode("first.ewiz"), mode("ordinary"));
+    fs::set_permissions(
+        lab.path().join("first.ewiz"),
+        fs::Permissions::from_mode(0o640),
+    )
+    .unwrap();
+    lab.release("publisher", "1.1.0", "latest.ewiz");
+    lab.ok(&["update", "first.ewiz"]);
+    assert_eq!(lab.version("first.ewiz"), "1.1.0");
+    assert_eq!(mode("first.ewiz"), 0o640);
+}
+
+#[test]
 fn corrupt_copy_does_not_hide_healthy_apps() {
     let lab = Lab::new();
     lab.ok(&["quick", "game", "-o", "demo.ewiz"]);

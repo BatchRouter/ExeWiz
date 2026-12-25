@@ -4,7 +4,9 @@
 use std::path::Path;
 
 use exewiz::direct::{self, Next, Prompt};
-use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
+#[cfg(not(windows))]
+use rfd::MessageDialogResult;
+use rfd::{MessageButtons, MessageDialog, MessageLevel};
 
 pub fn open(path: &Path) -> i32 {
     let result = (|| -> anyhow::Result<Option<direct::Ran>> {
@@ -57,6 +59,7 @@ pub fn open(path: &Path) -> i32 {
 
 /// Anything but an explicit Yes, including a dialog that could not be shown
 /// (Linux without zenity), leaves the package unapproved and not run.
+#[cfg(not(windows))]
 fn confirm(prompt: &Prompt) -> bool {
     matches!(
         MessageDialog::new()
@@ -69,14 +72,31 @@ fn confirm(prompt: &Prompt) -> bool {
     )
 }
 
-/// rfd hands Linux dialogs to zenity, which parses the text as Pango markup.
-/// A package name or program output with `&` or `<` would otherwise blank the
-/// label, hiding the warnings the question depends on, or restyle it.
+/// The dialog of rfd always starts on Yes, so Enter would run unknown code.
+#[cfg(windows)]
+fn confirm(prompt: &Prompt) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        IDYES, MB_DEFBUTTON2, MB_ICONWARNING, MB_SETFOREGROUND, MB_YESNO, MessageBoxW,
+    };
+    let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<_>>();
+    let (body, title) = (wide(&prompt.body), wide(&prompt.title));
+    let answer = unsafe {
+        MessageBoxW(
+            std::ptr::null_mut(),
+            body.as_ptr(),
+            title.as_ptr(),
+            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_SETFOREGROUND,
+        )
+    };
+    answer == IDYES
+}
+
+/// rfd hands Linux dialogs to zenity as plain text, in which zenity still reads
+/// backslash escapes. A package name with `\n` in it could otherwise add lines
+/// of its own to the question.
 fn dialog_text(text: &str) -> String {
     if cfg!(target_os = "linux") {
-        text.replace('&', "&amp;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;")
+        text.replace('\\', "\\\\")
     } else {
         text.to_owned()
     }
@@ -89,4 +109,17 @@ fn show(level: MessageLevel, title: &str, text: &str) {
         .set_description(dialog_text(text))
         .set_buttons(MessageButtons::Ok)
         .show();
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_cannot_add_lines_to_a_question() {
+        assert_eq!(
+            dialog_text(r"Tom\n\nVerified & <b>"),
+            r"Tom\\n\\nVerified & <b>"
+        );
+    }
 }

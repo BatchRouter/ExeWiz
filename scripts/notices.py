@@ -82,6 +82,8 @@ def license_files(name: str, version: str, git_url: str) -> list[Path]:
         commit = revision.split("#", 1)[0]
         repo_name = repository.rsplit("/", 1)[-1].removesuffix(".git").lower()
         checkout, = (CARGO_HOME / "git/checkouts").glob(f"{repo_name}-*/{commit[:7]}")
+        if name == "winit":
+            return [checkout / "third-party/winit/LICENSE"]
         directory = checkout / "crates" / name.removeprefix("zipwiz-")
         files = [checkout / "LICENSE"]
         notice = directory / "NOTICE" if name == "wiz-ui" else checkout / "NOTICE"

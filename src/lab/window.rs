@@ -12,7 +12,7 @@ struct Tally {
 pub(super) fn open(app: App) -> Result<()> {
     let count = app.count()?;
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
+        viewport: wiz_ui::frameless(egui::ViewportBuilder::default())
             .with_inner_size([430.0, 340.0])
             .with_min_inner_size([380.0, 320.0]),
         ..Default::default()
@@ -45,22 +45,12 @@ impl eframe::App for Tally {
         if root.input(|i| i.key_pressed(Key::Escape)) {
             root.ctx().send_viewport_cmd(ViewportCommand::Close);
         }
-        egui::Panel::top("tally-header")
-            .exact_size(54.0)
-            .frame(
-                Frame::new()
-                    .fill(palette.panel)
-                    .inner_margin(Margin::symmetric(18, 0)),
-            )
-            .show_inside(root, |ui| {
-                ui.horizontal_centered(|ui| {
-                    wiz_ui::mark::show(ui, Product::ExeWiz, 32.0);
-                    ui.label(
-                        wiz_ui::fonts::weight(ui.ctx(), "Tally", wiz_ui::fonts::BRAND).size(18.0),
-                    );
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(RichText::new("ExeWiz SDK").color(palette.muted));
-                    });
+        wiz_ui::Header::new(Product::ExeWiz)
+            .title("Tally")
+            .window()
+            .show_inside(root, |bar| {
+                bar.trailing(|ui| {
+                    ui.label(RichText::new("ExeWiz SDK").color(palette.muted));
                 });
             });
         egui::CentralPanel::default()
