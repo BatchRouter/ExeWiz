@@ -253,6 +253,8 @@ The executables are in `target/release` unless you override the target directory
 
 The Mac workflow is manually triggered. It is designed to build separate Intel and Apple silicon kits, verify each bundle and exercise the CLI on macOS. A Finder double-click, the user-facing trust prompts and real app behavior still need an interactive Mac session. The [Mac testing guide](docs/macos-testing.md) explains how to record each result separately.
 
+To see changes in the window while you write them, use [live mode](https://github.com/BatchRouter/CoreWiz/blob/dev/AI/instructions/live.md) from CoreWiz.
+
 ## The Wiz family
 
 [StoreWiz](https://batchrouter.github.io/StoreWiz/) installs and updates `.ewz` apps from a public library. Browse the [Wiz catalog](https://batchrouter.github.io/StartWiz/) or explore the shared [CoreWiz](https://github.com/BatchRouter/CoreWiz) desktop components. ExeWiz uses [ZipWiz](https://github.com/BatchRouter/ZipWiz) for optional compression. Read the [compression comparison](docs/compression.md) and [shared storage guide](docs/storage.md) for what the size measurements cover.
