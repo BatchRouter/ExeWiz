@@ -10,9 +10,9 @@ Start from the source checkout or extracted source archive. A binary kit already
 
 | Host | Build prerequisites | Package command | Expected artifact |
 |---|---|---|---|
-| Windows | Git, stable Rust, native C++ build tools and Windows SDK for the chosen toolchain, PowerShell and `tar.exe` | `./packaging/preview.ps1` | `dist/ExeWiz-0.5.3-windows-x64.zip` on x64 |
-| Linux | Git, stable Rust, C/C++ toolchain, linker, development headers for the desktop build, Bash and tar | `bash packaging/preview.sh` | `dist/ExeWiz-0.5.3-linux-x64.tar.gz` on x64 |
-| macOS | Git, stable Rust, Apple's Command Line Tools with Swift, macOS SDK and signing tools | `bash packaging/preview.sh` | One `dist/ExeWiz-0.5.3-macos-*.tar.gz` for the current host |
+| Windows | Git, stable Rust, native C++ build tools and Windows SDK for the chosen toolchain, PowerShell and `tar.exe` | `./packaging/preview.ps1` | `dist/ExeWiz-0.5.4-windows-x64.zip` on x64 |
+| Linux | Git, stable Rust, C/C++ toolchain, linker, development headers for the desktop build, Bash and tar | `bash packaging/preview.sh` | `dist/ExeWiz-0.5.4-linux-x64.tar.gz` on x64 |
+| macOS | Git, stable Rust, Apple's Command Line Tools with Swift, macOS SDK and signing tools | `bash packaging/preview.sh` | One `dist/ExeWiz-0.5.4-macos-*.tar.gz` for the current host |
 
 Use a native Rust toolchain for the machine doing the build. Avoid cross-compilation overrides for these scripts. A first build needs access to the locked crates and the pinned [CoreWiz](https://github.com/BatchRouter/CoreWiz) and [ZipWiz](https://github.com/BatchRouter/ZipWiz) sources. Use `cargo build --release --locked` if you only need binaries. For terminal-only development, add `--no-default-features --bin ewiz`. The default executable is the desktop GUI. Its Windows executable and macOS app bundle include the ExeWiz icon. Run `cargo run --release --locked --bin ewiz -- --help` for the terminal interface.
 

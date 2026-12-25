@@ -1,0 +1,4 @@
+# A fresh Windows has no Visual C++ runtime, so the programs carry it themselves.
+# ci.yml and extra-kits.yml set their own flags, which replace these, so they name this flag too.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-Ctarget-feature=+crt-static"]

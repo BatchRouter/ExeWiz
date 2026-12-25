@@ -73,6 +73,7 @@ jobs:
             "--remap-path-prefix=$($cargoHome.Replace('\', '/'))=/src/cargo"
             "--remap-path-prefix=$env:GITHUB_WORKSPACE=/src/ExeWiz"
             "--remap-path-prefix=$($env:GITHUB_WORKSPACE.Replace('\', '/'))=/src/ExeWiz"
+            if ($IsWindows) { '-Ctarget-feature=+crt-static' } # see .cargo/config.toml
           ) | Select-Object -Unique
           "CARGO_ENCODED_RUSTFLAGS=$($rustFlags -join [char]31)" >> $env:GITHUB_ENV
 

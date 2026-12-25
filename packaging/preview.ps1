@@ -36,6 +36,12 @@ try {
     $cli = Join-Path $bin 'ewiz.exe'
     $version = ((& $cli --version) -split ' ')[-1]
     if ($LASTEXITCODE -or $version -notmatch '^\d+\.\d+\.\d+[-+.\w]*$') { throw 'Unexpected CLI version' }
+    foreach ($exe in 'ExeWiz.exe', 'ewiz.exe') {
+        $path = Join-Path $bin $exe
+        if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($path)) -match 'vcruntime') {
+            throw "$exe needs the Visual C++ runtime, which a fresh Windows does not have. See .cargo/config.toml."
+        }
+    }
     if (-not $OutputDirectory) { $OutputDirectory = 'dist' }
     $output = (New-Item -ItemType Directory -Force -Path $OutputDirectory).FullName
     $destination = Join-Path $output "ExeWiz-$version-windows-$arch.zip"
