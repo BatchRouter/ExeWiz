@@ -13,7 +13,7 @@ licenses and attribution found outside the crate license files.
 ## Code and assets
 
 - **CoreWiz Wiz UI** is used at revision
-  [4e139bf5e407676036b5a8597fd3d7a1aa93e11d](https://github.com/BatchRouter/CoreWiz/tree/4e139bf5e407676036b5a8597fd3d7a1aa93e11d).
+  [9498a7c296a7e24be325511460eaaaef43cf908c](https://github.com/BatchRouter/CoreWiz/tree/9498a7c296a7e24be325511460eaaaef43cf908c).
   The ExeWiz mark and the other product marks come from [DesignWiz](https://github.com/BatchRouter/DesignWiz).
   The desktop includes its Inter 4.1 Latin subset under the SIL Open Font
   License 1.1. The license text is recorded under Wiz UI.
