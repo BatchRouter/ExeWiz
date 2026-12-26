@@ -35,6 +35,8 @@ REQUIRED_ASSETS = {
     "assets/launcher.png",
     "assets/site.css",
     "assets/social-card.png",
+    "assets/wiz-analytics.css",
+    "assets/wiz-analytics.js",
     "assets/wiz-shell.css",
     "assets/wiz-inter.woff2",
     "sitemap.xml",
