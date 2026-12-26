@@ -64,7 +64,7 @@ const DOCS: &[(&str, &str)] = &[
     ),
 ];
 
-fn main() -> eframe::Result {
+fn main() -> Result<(), String> {
     exewiz::worker_entry();
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     // `--manage` keeps the review window for authors and for changing a
@@ -88,7 +88,7 @@ fn main() -> eframe::Result {
             }),
         ..Default::default()
     };
-    eframe::run_native(
+    wiz_ui::start::run(
         "ExeWiz",
         options,
         Box::new(move |cc| {
