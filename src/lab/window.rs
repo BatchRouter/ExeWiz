@@ -17,7 +17,7 @@ pub(super) fn open(app: App) -> Result<()> {
             .with_min_inner_size([380.0, 320.0]),
         ..Default::default()
     };
-    eframe::run_native(
+    wiz_ui::start::run(
         "Tally",
         options,
         Box::new(move |cc| {
@@ -29,7 +29,7 @@ pub(super) fn open(app: App) -> Result<()> {
             }))
         }),
     )
-    .map_err(|e| anyhow::anyhow!("Could not open Tally: {e}"))
+    .map_err(anyhow::Error::msg)
 }
 
 impl Tally {
