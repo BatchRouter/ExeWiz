@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail, ensure};
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
+use ring::digest::{Context as DigestContext, SHA256};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, DateTime, System, ZipWriter};
 
@@ -53,6 +53,45 @@ pub const NATIVE_TARGETS: [&str; 6] = [
     "linux-x64",
     "linux-arm64",
 ];
+/// Select the native target for this launcher.
+pub fn host_target() -> Result<String> {
+    let arch = match std::env::consts::ARCH {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        other => bail!("Unsupported host CPU {other}"),
+    };
+    let name = format!("{}-{arch}", std::env::consts::OS);
+    ensure!(
+        NATIVE_TARGETS.contains(&name.as_str()),
+        "Unsupported host {name}"
+    );
+    Ok(name)
+}
+
+pub(crate) fn check_compiler_output(path: &Path) -> Result<()> {
+    let mut file = open_regular(path)?;
+    let len = file.metadata()?.len();
+    native::check_executable(
+        &host_target()?,
+        path.file_name()
+            .and_then(OsStr::to_str)
+            .context("Missing program name")?,
+        len,
+        |offset, size| {
+            ensure!(
+                offset
+                    .checked_add(size as u64)
+                    .is_some_and(|end| end <= len),
+                "Truncated compiler output"
+            );
+            file.seek(SeekFrom::Start(offset))?;
+            let mut bytes = vec![0; size];
+            file.read_exact(&mut bytes)?;
+            Ok(bytes)
+        },
+    )
+}
+
 /// Default extension for new packages, without the dot.
 pub const PRIMARY_EXTENSION: &str = "ewz";
 /// Supported extensions, with the preferred extension first.
@@ -266,8 +305,7 @@ pub fn pack_for_platforms(
         "Output package already exists: {}",
         output.display()
     );
-    let mut temporary =
-        tempfile::NamedTempFile::new_in(&parent).context("Create staging package")?;
+    let mut temporary = staging_package(&parent).context("Create staging package")?;
     let shared = storage::source_sharing(&trees, seed)?;
     let key = seed.map(SigningKey::from_bytes);
     let mut manifest = Manifest {
@@ -365,6 +403,18 @@ pub fn pack_for_platforms(
     Ok((info, standard_size))
 }
 
+/// A new package may be read by whoever may read other new files, for example
+/// a web server. Temporary files are private unless they say otherwise.
+fn staging_package(parent: &Path) -> io::Result<tempfile::NamedTempFile> {
+    let mut builder = tempfile::Builder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        builder.permissions(fs::Permissions::from_mode(0o666));
+    }
+    builder.tempfile_in(parent)
+}
+
 fn write_options(method: CompressionMethod) -> SimpleFileOptions {
     SimpleFileOptions::default()
         .system(System::Unix)
@@ -395,8 +445,14 @@ fn write_manifest<W: Write + Seek>(
 
 /// Verify the manifest, signature if present, and every payload file.
 pub fn inspect(path: &Path) -> Result<Info> {
-    let (manifest, digest, _) = container::verify(path, None)?;
+    let (manifest, digest, _) = container::verify(path, container::Mode::Inspect)?;
     Ok(manifest.into_info(digest))
+}
+
+/// The details of a package that was inspected before, if its bytes are still
+/// the same. Saves unpacking every file again.
+pub(crate) fn unchanged(path: &Path, digest: &str) -> Result<Info> {
+    Ok(container::manifest_for_digest(path, digest)?.into_info(digest.to_owned()))
 }
 
 /// Compare an existing working tree against the exact approved archive.
@@ -407,19 +463,37 @@ pub(crate) fn checked_runtime(
     target: &str,
     root: &Path,
 ) -> Result<Entry> {
-    let metadata = fs::symlink_metadata(root)?;
-    ensure!(
-        metadata.is_dir() && !is_link(&metadata),
-        "Runtime location was redirected"
-    );
     let manifest = container::manifest_for_digest(path, digest)?;
     let build = manifest
         .builds
         .iter()
         .find(|b| b.target == target)
         .context("Missing installed build")?;
+    checked_build(build, root)
+}
+
+/// Stage a previously inspected archive and verify each private tree against
+/// the same manifest. A digest check brackets the complete staging pass.
+pub(crate) fn test_builds(
+    path: &Path,
+    digest: &str,
+    mut visit: impl FnMut(&Path, Entry) -> Result<()>,
+) -> Result<()> {
+    container::verify(path, container::Mode::Test(digest, &mut visit))?;
+    // Reopen the path once as well. A rename can replace a file while the
+    // original descriptor and all of its contents remain unchanged.
+    container::manifest_for_digest(path, digest)?;
+    Ok(())
+}
+
+fn checked_build(build: &Build, root: &Path) -> Result<Entry> {
+    let metadata = fs::symlink_metadata(root)?;
+    ensure!(
+        metadata.is_dir() && !is_link(&metadata),
+        "Runtime location was redirected"
+    );
     let mut files = BTreeMap::new();
-    collect(root, root, &mut files, &mut Budget::new(), 0)?;
+    collect(root, root, &mut files, &mut Budget::new(), 0, false)?;
     ensure!(
         files.len() == build.files.len(),
         "Files in the app folder changed"
@@ -446,7 +520,7 @@ pub(crate) fn checked_runtime(
     }
     Ok(Entry {
         path: root.join(&build.entry),
-        target: target.to_owned(),
+        target: build.target.clone(),
     })
 }
 
@@ -464,7 +538,10 @@ pub fn extract(path: &Path, expected_digest: &str, target: &str, dest: &Path) ->
     let staging = tempfile::Builder::new()
         .prefix(".ewiz-extract-")
         .tempdir_in(&parent)?;
-    let (_, _, entry) = container::verify(path, Some((expected_digest, target, staging.path())))?;
+    let (_, _, entry) = container::verify(
+        path,
+        container::Mode::Extract(expected_digest, target, staging.path()),
+    )?;
     let entry = entry.context("Package has no requested target")?;
     match fs::symlink_metadata(&destination) {
         Ok(metadata) => {
@@ -482,6 +559,50 @@ pub fn extract(path: &Path, expected_digest: &str, target: &str, dest: &Path) ->
         path: destination.join(entry),
         target: target.to_owned(),
     })
+}
+
+/// Characters that can add lines, reorder text or drive a terminal when shown
+/// in a prompt: controls, Unicode line separators and direction characters.
+pub fn misleading(c: char) -> bool {
+    c.is_control()
+        || matches!(
+            c,
+            '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
+        )
+}
+
+/// Characters that show as empty space.
+fn blank(c: char) -> bool {
+    c.is_whitespace()
+        || matches!(
+            c,
+            '\u{115f}' | '\u{1160}' | '\u{2800}' | '\u{3164}' | '\u{ffa0}'
+        )
+}
+
+/// Whether publisher text can be shown in a prompt as it is. A long run of
+/// blanks would push the rest to a line of its own.
+fn plain(text: &str) -> bool {
+    !text.contains(misleading)
+        && !text
+            .chars()
+            .zip(text.chars().skip(1))
+            .any(|(a, b)| blank(a) && blank(b))
+}
+
+/// A path for a prompt. The sender chooses a downloaded file's name, so replace
+/// anything that could pass for the prompt's own text.
+pub fn shown_path(path: &Path) -> String {
+    let mut shown = String::new();
+    let mut after_blank = false;
+    for c in path.display().to_string().chars() {
+        let c = if misleading(c) { '\u{fffd}' } else { c };
+        if !(blank(c) && after_blank) {
+            shown.push(if blank(c) { ' ' } else { c });
+        }
+        after_blank = blank(c);
+    }
+    shown
 }
 
 /// Validate publisher-provided identity, version, mode and update source.
@@ -506,12 +627,8 @@ pub fn validate_metadata(
         "Application ID must use lowercase letters, digits, hyphens and dots, such as org.example.game"
     );
     ensure!(
-        !name.is_empty()
-            && name.len() <= 160
-            && name.trim() == name
-            && !name.chars().any(|c| c.is_control()
-                || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')),
-        "Application name must be nonempty and contain no control characters"
+        !name.is_empty() && name.len() <= 160 && name.trim() == name && plain(name),
+        "Application name must be nonempty and contain no control characters or repeated spaces"
     );
     ensure!(
         version.len() <= 100 && semver::Version::parse(version).is_ok(),
@@ -523,9 +640,7 @@ pub fn validate_metadata(
     );
     if let Some(update) = update {
         ensure!(
-            update.len() <= 2048
-                && update.trim() == update
-                && !update.chars().any(char::is_control),
+            update.len() <= 2048 && update.trim() == update && plain(update),
             "Invalid update source"
         );
         if let Some(location) = update.strip_prefix("https://") {
@@ -635,7 +750,7 @@ fn plan_source(source: &Source, budget: &mut Budget) -> Result<SourceTree> {
     let root = fs::canonicalize(&source.root)?;
     portable_path(&source.entry)?;
     let mut files = BTreeMap::new();
-    collect(&root, &root, &mut files, budget, 0)?;
+    collect(&root, &root, &mut files, budget, 0, true)?;
     validate_paths(files.keys().map(String::as_str))?;
     let binary = native::check_entry(
         &source.target,
@@ -657,12 +772,15 @@ fn plan_source(source: &Source, budget: &mut Budget) -> Result<SourceTree> {
     })
 }
 
+/// List the files of a folder. A folder to pack may not hold private files. One
+/// that was unpacked holds what its publisher put there.
 fn collect(
     root: &Path,
     path: &Path,
     files: &mut BTreeMap<String, Metadata>,
     budget: &mut Budget,
     depth: usize,
+    packing: bool,
 ) -> Result<()> {
     ensure!(depth <= 32, "Build source exceeds 32 directory levels");
     for entry in fs::read_dir(path).with_context(|| format!("Read {}", path.display()))? {
@@ -684,26 +802,28 @@ fn collect(
             .next()
             .unwrap_or_default()
             .to_ascii_lowercase();
+        let private = matches!(
+            leaf.as_str(),
+            ".git"
+                | ".hg"
+                | ".svn"
+                | ".git-credentials"
+                | ".env"
+                | ".npmrc"
+                | ".netrc"
+                | "id_rsa"
+                | "id_ed25519"
+        ) || leaf.starts_with(".env.");
         ensure!(
-            !matches!(
-                leaf.as_str(),
-                ".git"
-                    | ".hg"
-                    | ".svn"
-                    | ".git-credentials"
-                    | ".env"
-                    | ".npmrc"
-                    | ".netrc"
-                    | "id_rsa"
-                    | "id_ed25519"
-            ) && !leaf.starts_with(".env."),
+            !packing || !private,
             "Private or version-control file in package input: {name}. Select a clean export folder."
         );
         ensure!(
-            !is_package(&path)
-                && !["ewz-key", "ewz-seed", "ewiz-key", "ewiz-seed"]
-                    .iter()
-                    .any(|extension| has_extension(&path, extension)),
+            !packing
+                || !is_package(&path)
+                    && !["ewz-key", "ewz-seed", "ewiz-key", "ewiz-seed"]
+                        .iter()
+                        .any(|extension| has_extension(&path, extension)),
             "Move ExeWiz files and signing keys outside the build source: {name}"
         );
         let metadata = fs::symlink_metadata(&path)?;
@@ -712,7 +832,7 @@ fn collect(
             "Links are unsupported in build sources: {name}"
         );
         if metadata.is_dir() {
-            collect(root, &path, files, budget, depth + 1)?;
+            collect(root, &path, files, budget, depth + 1, packing)?;
         } else if metadata.is_file() {
             budget
                 .add(metadata.len())
@@ -725,7 +845,25 @@ fn collect(
     Ok(())
 }
 
-fn open_regular(path: &Path) -> Result<File> {
+pub(crate) fn project_files(directory: &Path) -> Result<Vec<(String, PathBuf)>> {
+    let meta = fs::symlink_metadata(directory)?;
+    ensure!(
+        meta.is_dir() && !is_link(&meta),
+        "Expected an ordinary project directory"
+    );
+    let root = fs::canonicalize(directory)?;
+    let mut files = BTreeMap::new();
+    collect(&root, &root, &mut files, &mut Budget::new(), 0, true)?;
+    Ok(files
+        .into_keys()
+        .map(|name| {
+            let path = root.join(&name);
+            (name, path)
+        })
+        .collect())
+}
+
+pub(crate) fn open_regular(path: &Path) -> Result<File> {
     let metadata =
         fs::symlink_metadata(path).with_context(|| format!("Open {}", path.display()))?;
     ensure!(
@@ -809,7 +947,7 @@ pub fn portable_path(path: &str) -> Result<()> {
     Ok(())
 }
 
-fn validate_paths<'a>(paths: impl IntoIterator<Item = &'a str>) -> Result<()> {
+pub(crate) fn validate_paths<'a>(paths: impl IntoIterator<Item = &'a str>) -> Result<()> {
     let mut found = BTreeMap::<String, (&str, bool)>::new();
     for path in paths {
         portable_path(path)?;
@@ -840,7 +978,7 @@ fn stream(
     expected_size: u64,
     writer: &mut impl Write,
 ) -> Result<String> {
-    let mut hasher = Sha256::new();
+    let mut hasher = DigestContext::new(&SHA256);
     let mut remaining = expected_size;
     let mut buffer = [0; 64 * 1024];
     while remaining > 0 {
@@ -854,7 +992,7 @@ fn stream(
         reader.read(&mut buffer[..1])? == 0,
         "File expanded beyond its declared length"
     );
-    Ok(hex::encode(hasher.finalize()))
+    Ok(hex::encode(hasher.finish().as_ref()))
 }
 
 struct CappedWriter<'a>(&'a mut File);
@@ -907,6 +1045,30 @@ mod extension_tests {
     }
 
     #[test]
+    fn an_unpacked_app_may_hold_any_file_its_package_lists() {
+        let temporary = tempfile::tempdir().unwrap();
+        let record = |path: &str| {
+            fs::write(temporary.path().join(path), "x").unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let mode = fs::Permissions::from_mode(0o644);
+                fs::set_permissions(temporary.path().join(path), mode).unwrap();
+            }
+            let sha256 = stream(&mut &b"x"[..], 1, &mut io::sink()).unwrap();
+            serde_json::json!({"path": path, "size": 1, "sha256": sha256, "executable": false})
+        };
+        let files = [record(".env"), record("index.html"), record("level.ewz")];
+        let build: Build = serde_json::from_value(serde_json::json!({
+            "target": "web", "entry": "index.html", "files": files
+        }))
+        .unwrap();
+        checked_build(&build, temporary.path()).unwrap();
+        fs::write(temporary.path().join("extra"), "").unwrap();
+        assert!(checked_build(&build, temporary.path()).is_err());
+    }
+
+    #[test]
     fn both_extensions_use_the_same_package_format() {
         let temporary = tempfile::tempdir().unwrap();
         let input = temporary.path().join("input");
@@ -945,5 +1107,30 @@ mod extension_tests {
         }
         fs::copy(new, input.join("already-packed.ewz")).unwrap();
         assert!(check(&recipe).is_err());
+    }
+}
+
+#[cfg(test)]
+mod stream_tests {
+    use super::*;
+    use sha2::{Digest, Sha256};
+
+    #[test]
+    fn copied_bytes_and_manifest_digests_are_unchanged_across_buffer_edges() {
+        for len in [0, 1, 65535, 65536, 65537, 131073] {
+            let input: Vec<_> = (0..len).map(|i| (i % 251) as u8).collect();
+            let mut output = Vec::new();
+            let digest = stream(&mut input.as_slice(), len as u64, &mut output).unwrap();
+            assert_eq!(output, input);
+            assert_eq!(digest, hex::encode(Sha256::digest(&input)));
+        }
+    }
+
+    #[test]
+    fn a_size_mismatch_is_never_an_accepted_digest() {
+        let input = vec![42; 65537];
+        for size in [0, 65536, 65538] {
+            assert!(stream(&mut input.as_slice(), size, &mut io::sink()).is_err());
+        }
     }
 }

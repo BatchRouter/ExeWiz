@@ -5,6 +5,7 @@ on:
     branches: [dev, test, main]
   push:
     branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -28,7 +29,7 @@ jobs:
             target: x86_64-pc-windows-msvc
             kit: windows-x64
           - name: Linux x64
-            runner: ubuntu-24.04
+            runner: ubuntu-22.04 # The oldest supported system, so the programs run on newer ones too.
             target: x86_64-unknown-linux-gnu
             kit: linux-x64
     env:
@@ -72,6 +73,7 @@ jobs:
             "--remap-path-prefix=$($cargoHome.Replace('\', '/'))=/src/cargo"
             "--remap-path-prefix=$env:GITHUB_WORKSPACE=/src/ExeWiz"
             "--remap-path-prefix=$($env:GITHUB_WORKSPACE.Replace('\', '/'))=/src/ExeWiz"
+            if ($IsWindows) { '-Ctarget-feature=+crt-static' } # see .cargo/config.toml
           ) | Select-Object -Unique
           "CARGO_ENCODED_RUSTFLAGS=$($rustFlags -join [char]31)" >> $env:GITHUB_ENV
 
@@ -81,7 +83,10 @@ jobs:
           python-version: "3.12"
 
       - name: Install the manual generator's dependency
-        run: python -m pip install markdown-it-py==4.0.0
+        run: python -m pip install --require-hashes -r packaging/requirements.txt
+
+      - name: Check the research archive and frame measurements
+        run: python -B -m unittest discover -s scripts
 
       - name: Restore Rust build cache
         id: rust-cache
@@ -111,6 +116,10 @@ jobs:
         if: runner.os == 'Linux'
         run: bash packaging/preview.sh
 
+      - name: Compare packaged and direct commands
+        if: runner.os == 'Linux'
+        run: python3 -IB scripts/check_cli_names.py target/release/ewiz target/release/ewiz
+
       - name: Verify the extracted kit and write its checksum
         shell: bash
         env:
@@ -136,7 +145,7 @@ jobs:
               shutil.unpack_archive(archive, kit)
               cli = kit / f"ewiz{binary_extension}"
               gui = kit / f"ExeWiz{binary_extension}"
-              manual = kit / "ExeWiz-Manual.html"
+              manual = dist / "ExeWiz-Manual.html"
               for file in (cli, gui, manual, kit / "LICENSE", kit / "NOTICE"):
                   if not file.stat().st_size:
                       raise SystemExit(f"Empty kit file: {file.name}")
@@ -148,14 +157,37 @@ jobs:
               actual_version = subprocess.check_output([cli, "--version"], cwd=kit, text=True).split()[-1]
               if actual_version != version:
                   raise SystemExit(f"Expected version {version}, got {actual_version}")
-              for example in ("Orbit.ewz", "Orbit-Setup.ewz", "VisitCounter.ewz", "HelloWasi.ewz"):
-                  subprocess.run([cli, "test", example], cwd=kit, check=True)
-              shutil.copyfile(manual, dist / manual.name)
+              # The kit ships no sample packages; prove its CLI by building one from the repository.
+              sample = kit / "Counter.ewz"
+              subprocess.run([cli, "build", "examples/portable/Counter", "--name", "Counter",
+                              "--id", "org.exewiz.counter", "-o", sample, "--test"], check=True)
+              sample.unlink()
           with archive.open("rb") as file:
               digest = hashlib.file_digest(file, "sha256").hexdigest()
           (dist / "SHA256SUMS").write_bytes(f"{digest}  {archive.name}\n".encode("ascii"))
           print(f"{digest}  {archive.name}")
           PY
+
+      - name: Compare all reviewed lab packages against their standalone projects
+        if: runner.os == 'Linux'
+        run: python3 -B scripts/build_test_apps.py target/release/ewiz
+
+      - name: Export the research, handbook and 16 source packages
+        if: runner.os == 'Linux'
+        run: |
+          python3 -B scripts/export_research.py target/release/ewiz dist/ExeWiz-Research.zip
+          python3 -IB scripts/stage_release.py --check-research
+
+      - name: Upload the offline research archive
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ExeWiz-Research
+          path: dist/ExeWiz-Research.zip
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 7
 
       - name: Upload the verified kit
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -99,7 +99,7 @@ Healthy apps can still appear in `list` while the terminal reports the damaged p
 | Publisher key differs or app identity changed | Stop and confirm the release through an independent publisher channel. A key change cannot continue the original update relationship. |
 | Same or older version rejected | Changed bytes require a new version with higher precedence. Build metadata alone cannot advance it. |
 | Package changed after review | Reopen and check the new version and digest. ExeWiz refused to act on an outdated review. |
-| Another operation is in progress | Let the other build, update or installation finish, then reopen the copy and retry. |
+| Another operation is in progress | ExeWiz waited a minute for another build, update or installation. Let it finish, then retry. |
 
 The [update guide](updates.md) includes a local rehearsal, key recovery limits and a deliberate rollback process.
 

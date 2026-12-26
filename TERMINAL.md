@@ -2,6 +2,20 @@
 
 Use **ewiz.exe** on Windows or **ewiz** on Linux and macOS. The same binary offers an interactive builder and commands for scripts. You can package a game without installing ExeWiz as your file handler. The short `.ewz` and original `.ewiz` extensions have the same contents.
 
+## Run a native app in the foreground
+
+Use `ewiz Tool.ewz -- --help` or `ewiz exec Tool.ewz -- --help`. Double-click the same file to open the desktop entry. ExeWiz 0.5.1 and older only have the `ewiz run` launch command.
+
+The child inherits your working directory and standard streams. ExeWiz waits for it and returns its exit status. Arguments after `--` go directly to the program. A new or changed package needs approval at a terminal. To run a trusted package with redirected input, use `ewiz exec --yes Tool.ewz -- args`. Approval here lasts one run. This command uses the exact local version and leaves update and approval preferences alone.
+
+For separate desktop and terminal programs, place an executable named `ewz-cli` (`ewz-cli.exe` on Windows) beside the desktop entry in each native build folder. On macOS place it alongside the `.app` bundle. ExeWiz verifies the whole tree before launch. Without a companion, Windows and Linux use the native entry itself. For Lua, WASI and web packages use `ewiz run`.
+
+When packaging your own CLI, set its public name in the argument parser. Some programs derive usage instructions from the executable filename and display `ewz-cli` when packaged. The [command comparison](research/results/README.md#command-names-in-packaged-apps) checks both output streams and the exit code.
+
+## Compile a trusted source package
+
+The development build accepts one Rust, C, C++ or Go source file with `ewiz lab pack-source FILE App.ewz`. Use `ewiz lab compile-source App.ewz --sha256 DIGEST OUTPUT` to build a native program without launching it. Use `ewiz lab run-source App.ewz --sha256 DIGEST -- ARGS` to build and run it once. These commands require a local compiler and a reviewed package digest. Both compiler and app have your account permissions. See the [four-language example](research/native/sum/README.md) before use.
+
 ## Start a project
 
 Use a project you trust. The commands below create a starter, inspect its inputs, run a local preview and create a distribution. Only the local preview runs the example.
@@ -27,7 +41,7 @@ With no project argument, Doctor, Dev, Stage and Build use the working directory
 
 ## Try it with Orbit
 
-Open a terminal in the extracted kit. Run the following in PowerShell, Bash or Zsh.
+Open a terminal in the source checkout containing `examples/Orbit`. Use the path to your built `ewiz` executable in the following command.
 
 ```sh
 ./ewiz tui examples/Orbit
@@ -156,7 +170,7 @@ The syntax below uses `ewiz` for the executable. If the kit is outside your comm
 
 ## Automate a package test
 
-Use the exit code to stop a failed release. On success, check the reported app ID and version against the intended release as well. These examples test the included `Orbit.ewz` without launching or installing it.
+Use the exit code to stop a failed release. On success, check the reported app ID and version against the intended release as well. These examples test an `Orbit.ewz` built from this repository with `./ewiz pack examples/orbit.json -o Orbit.ewz`, without launching or installing it.
 
 ### PowerShell
 

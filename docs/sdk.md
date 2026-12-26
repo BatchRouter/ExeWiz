@@ -2,6 +2,10 @@
 
 The SDK gives an app durable files and local services when ExeWiz launches it. Use it when your app needs a stable settings or save directory. Existing apps and packages can continue using their own storage and launch normally. The SDK needs no network service.
 
+## Try the same app in eight languages
+
+In a desktop source build, run `ewiz lab pack samples` in a folder without an existing `samples` directory. Run `ewiz lab check samples/Tally-rust.ewz` to test the Rust version and `ewiz lab open samples/Tally-rust.ewz` to use its window. The [Tally guide](../sdk/conformance/README.md) lists the toolchains and explains which versions still use language runtimes. Only exact built-in samples work in this experiment.
+
 ## Read the native launch context
 
 Read **EXEWIZ_SDK_VERSION** at startup. Version **1** means the following variables are available to the native child process. An app launched outside ExeWiz can use its existing storage conventions when this variable is absent.

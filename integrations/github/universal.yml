@@ -1,6 +1,8 @@
 name: Build a universal ExeWiz package
 
 # Copy into .github/workflows/ in the game repository when the runners are ready.
+# Use a private repository. In a public one, a pull request from a fork can run
+# its own workflow on self-hosted runners. See docs/distributed.md.
 on:
   workflow_dispatch:
     inputs:

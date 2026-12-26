@@ -1,6 +1,6 @@
 # Install the latest ExeWiz on Windows (no administrator rights needed):
 #   irm https://github.com/BatchRouter/ExeWiz/releases/latest/download/install.ps1 | iex
-# Set $env:EXEWIZ_VERSION = '0.5.1' first to pick a version.
+# Set $env:EXEWIZ_VERSION = '0.5.4' first to pick a version.
 & {
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'

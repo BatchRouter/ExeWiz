@@ -21,7 +21,13 @@ $bin = (Resolve-Path -LiteralPath $BinaryDir).Path
 $out = (New-Item -ItemType Directory -Force -Path $OutputDir).FullName
 $payload = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('exewiz-setup-' + [guid]::NewGuid().ToString('N')))
 try {
-    foreach ($exe in 'ExeWiz.exe', 'ewiz.exe') { Copy-Item -LiteralPath (Join-Path $bin $exe) -Destination $payload }
+    foreach ($exe in 'ExeWiz.exe', 'ewiz.exe') {
+        $path = Join-Path $bin $exe
+        if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($path)) -match 'vcruntime') {
+            throw "$exe needs the Visual C++ runtime, which a fresh Windows does not have. See .cargo/config.toml."
+        }
+        Copy-Item -LiteralPath $path -Destination $payload
+    }
     foreach ($file in 'LICENSE', 'NOTICE', 'README.md') { Copy-Item -LiteralPath (Join-Path $root $file) -Destination $payload }
     Copy-Item -LiteralPath (Join-Path $root 'notices') -Destination (Join-Path $payload 'notices') -Recurse
     $native = if ($Arch -eq 'x64') { 'x64compatible' } else { 'arm64' }

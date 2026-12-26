@@ -33,6 +33,22 @@ jobs:
           PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
           ewiz --version
 
+  no-password:
+    name: Ubuntu x64, no terminal and no administrator rights
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run install.sh with a sudo that asks for a password
+        run: |
+          mkdir "$RUNNER_TEMP/bin"
+          printf '#!/bin/sh\nexit 1\n' > "$RUNNER_TEMP/bin/sudo"
+          chmod +x "$RUNNER_TEMP/bin/sudo"
+          PATH="$RUNNER_TEMP/bin:$PATH" setsid --wait sh install.sh < /dev/null
+      - name: Check ewiz works
+        run: '"$HOME/.local/bin/ewiz" --version'
+
   windows:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}

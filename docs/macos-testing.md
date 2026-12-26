@@ -42,7 +42,7 @@ The workflow uses a read-only repository token for checkout, installs stable Rus
 
 ### What the workflow runs
 
-The job checks `uname -m`, runs `bash packaging/preview.sh`, then calls `packaging/macos/smoke.sh` on the generated kit. The build script compiles both Rust executables, runs the release tests, compiles the Swift opener, constructs and signs `ExeWiz.app`, and builds and tests both Orbit packages, the Lua counter and the WebAssembly greeting.
+The job checks `uname -m`, runs `bash packaging/preview.sh`, then calls `packaging/macos/smoke.sh` on the generated kit. The build script compiles both Rust executables, runs the release tests, compiles the Swift opener, and constructs and signs `ExeWiz.app`. The kit ships no sample packages; the smoke script uses the kit's `ewiz` to build both Orbit packages, the Lua counter and the WebAssembly greeting from this checkout's `examples/`.
 
 The smoke script is for a trusted, locally built kit. It unpacks that archive and executes the included command-line tool. Do not feed it an untrusted archive.
 
@@ -50,7 +50,7 @@ The smoke script is for a trusted, locally built kit. It unpacks that archive an
 - Checks execute permissions and Mach-O architecture for `ewiz`, the Rust desktop binary and the Swift bridge.
 - Validates the bundle identifier, entry, document type, both filename extensions, signature and version agreement.
 - Tests Orbit under `.ewz` and `.ewiz` and compares the JSON reports. Tests the installer separately.
-- Runs the included Lua counter twice in the isolated profile to verify that the count persists, then checks the WASI greeting output.
+- Runs the Lua counter twice in the isolated profile to verify that the count persists, then checks the WASI greeting output.
 - Installs the sample into a temporary `EXEWIZ_HOME`, lists it, compares the managed copy with the original, removes it and verifies that the original survives. It leaves the GUI closed and avoids changing Finder associations.
 
 ## Repeat the checks on a Mac
@@ -64,8 +64,8 @@ bash packaging/preview.sh
 Run **one** of these lines to match the CPU reported by `uname -m`.
 
 ```sh
-bash packaging/macos/smoke.sh dist/ExeWiz-0.5.1-macos-arm64.tar.gz arm64
-bash packaging/macos/smoke.sh dist/ExeWiz-0.5.1-macos-x64.tar.gz x86_64
+bash packaging/macos/smoke.sh dist/ExeWiz-0.5.4-macos-arm64.tar.gz arm64
+bash packaging/macos/smoke.sh dist/ExeWiz-0.5.4-macos-x64.tar.gz x86_64
 ```
 
 If the build script reports an existing archive, move that archive to your evidence folder first. Never overwrite the previous test evidence by accident. For a hosted artifact, unpack the GitHub download, open the directory containing `SHA256SUMS` and run `shasum -a 256 -c SHA256SUMS`. This detects a mismatched archive. Confirm the originating repository, workflow run and commit separately.
@@ -76,12 +76,12 @@ Interactive Finder review is pending for both preview kits. Use a fresh test acc
 
 | Step | Expected result |
 |---|---|
-| Open `ExeWiz.app` from the extracted kit. Choose **Open package** and open `Orbit.ewz`. | The review shows Orbit, the selected browser target and the unsigned status. Nothing plays before approval. |
+| Build `Orbit.ewz` with `./ewiz pack examples/orbit.json -o Orbit.ewz` in this checkout. Open `ExeWiz.app` from the extracted kit, choose **Open package** and open it. | The review shows Orbit, the selected browser target and the unsigned status. Nothing plays before approval. |
 | Choose **Play** and switch tracks in Orbit. | The browser opens the game, controls work and the source package stays intact. |
 | Choose **Enable double-click**. Check **Open With** for both extensions. | A per-user copy appears under `~/Applications`. Finder can route both types to ExeWiz. Record any default-app prompt. |
 | Quit the launcher. Double-click a fresh `.ewz` file. Repeat with a copy named `Orbit legacy.ewiz` and with a launcher window already open. | Each open request reaches the correct package once, including a path with spaces. The new path requests review. |
 | Enable **Remember permission for this package**, launch and reopen it. Replace the test copy with a different valid package. | The unchanged file can launch directly. The replaced file needs review. |
-| Install `Orbit-Setup.ewz` and reopen it from the library and `~/Applications/ExeWiz Apps`. Remove it from the library. | Both entry points launch the managed copy. Removal clears the managed package and its shortcut while retaining the original installer. |
+| Build `Orbit-Setup.ewz` with `./ewiz quick examples/Orbit --install -o Orbit-Setup.ewz`. Install it and reopen it from the library and `~/Applications/ExeWiz Apps`. Remove it from the library. | Both entry points launch the managed copy. Removal clears the managed package and its shortcut while retaining the original installer. |
 | Test a trusted native package containing an app you control. | The correct architecture starts. Check its resources, save location, network needs, restart and uninstall. |
 | Rehearse a signed update and an unavailable update source. | The correct version is selected and an unavailable update leaves a usable local copy. Follow the [update walkthrough](updates.md). |
 | Choose **Remove association**. | Record what Finder offers next. Finder may rediscover a bundle still present in Applications. Check that the library was preserved. |
