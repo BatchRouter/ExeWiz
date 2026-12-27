@@ -18,7 +18,7 @@ use job::{Action, Job, Outcome};
 use packager::Packager;
 use sha2::{Digest, Sha256};
 use wiz_ui::settings::{SettingsPage, SettingsState, settings_card, settings_view};
-use wiz_ui::{Button, Icon, Product};
+use wiz_ui::{Button, Dialog, Empty, Icon, Notice, Product};
 
 const PRODUCT: Product = Product::ExeWiz;
 const ICON_SIZE: usize = 64;
@@ -382,21 +382,18 @@ impl Desktop {
             "Installed copies. Each one also has a menu shortcut that runs it directly.",
         );
         if self.apps.is_empty() {
-            settings_card(
-                ui,
+            let empty = Empty::new(
+                Icon::Application,
                 "Nothing installed",
-                Some(
-                    "Open a package and choose Install to keep a copy here. Most packages need no install: double-click them to run.",
-                ),
-                |ui| {
-                    if ui
-                        .add(Button::secondary(Icon::Open, "Open package"))
-                        .clicked()
-                    {
-                        self.open_picker(ui.ctx().clone(), window);
-                    }
-                },
+                "Open a package and choose Install to keep a copy here. Most packages need no install: double-click them to run.",
             );
+            if empty
+                .button("Open package")
+                .show(ui)
+                .is_some_and(|button| button.clicked())
+            {
+                self.open_picker(ui.ctx().clone(), window);
+            }
             return;
         }
 
@@ -497,11 +494,12 @@ impl Desktop {
 
     fn review(&mut self, ui: &mut Ui) {
         let Some(review) = self.review.as_mut() else {
-            heading(
-                ui,
+            let _ = Empty::new(
+                Icon::Open,
                 "Open a package",
                 "Choose an .ewz or .ewiz file from your computer.",
-            );
+            )
+            .show(ui);
             return;
         };
 
@@ -642,34 +640,34 @@ impl Desktop {
         });
         if review.app.installed {
             ui.add_space(12.0);
-            if review.removing {
-                settings_card(
-                    ui,
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .add(Button::quiet(Icon::Back, "Back to library"))
+                    .clicked()
+                {
+                    back = true;
+                }
+                if ui.add(Button::quiet(Icon::Trash, "Remove…")).clicked() {
+                    review.removing = true;
+                }
+            });
+            // A running job disables the page, and the question waits with it.
+            if review.removing && ui.is_enabled() {
+                let answer = Dialog::new(
                     "Remove this installation?",
-                    Some("ExeWiz removes the installed copy and its launcher."),
-                    |ui| {
-                        ui.horizontal_wrapped(|ui| {
-                            if ui.add(Button::secondary(Icon::Trash, "Remove")).clicked() {
-                                action = Some(Action::Remove(review.app.clone()));
-                            }
-                            if ui.add(Button::quiet(Icon::Close, "Cancel")).clicked() {
-                                review.removing = false;
-                            }
-                        });
-                    },
-                );
-            } else {
-                ui.horizontal_wrapped(|ui| {
-                    if ui
-                        .add(Button::quiet(Icon::Back, "Back to library"))
-                        .clicked()
-                    {
-                        back = true;
+                    "ExeWiz removes the installed copy and its launcher.",
+                )
+                .yes("Remove")
+                .no("Cancel")
+                .icon(Icon::Trash)
+                .danger()
+                .show(ui.ctx());
+                if let Some(remove) = answer {
+                    review.removing = false;
+                    if remove {
+                        action = Some(Action::Remove(review.app.clone()));
                     }
-                    if ui.add(Button::quiet(Icon::Trash, "Remove…")).clicked() {
-                        review.removing = true;
-                    }
-                });
+                }
             }
         }
         if let Some(action) = action {
@@ -780,15 +778,15 @@ impl eframe::App for Desktop {
                     }
                 }
                 if let Some((error, notice)) = &self.notice {
-                    let color = if *error {
-                        ui.visuals().error_fg_color
+                    let message = if *error {
+                        Notice::error(notice)
                     } else {
-                        palette.accent
+                        Notice::info(notice)
                     };
                     egui::ScrollArea::vertical()
                         .id_salt("activity-output")
                         .max_height(136.0)
-                        .show(ui, |ui| ui.label(RichText::new(notice).color(color)));
+                        .show(ui, |ui| message.show(ui));
                     ui.add_space(12.0);
                 }
                 if self.page == Page::Settings {
