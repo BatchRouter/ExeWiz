@@ -18,7 +18,7 @@ licenses and attribution found outside the crate license files.
   The desktop includes its Inter 4.1 Latin subset under the SIL Open Font
   License 1.1. The license text is recorded under Wiz UI.
 - **CoreWiz** supplies small shared helpers (`wiz-base`) at revision
-  [c95513783b680f57a2d8120c5a9b3333e6ae7446](https://github.com/BatchRouter/CoreWiz/tree/c95513783b680f57a2d8120c5a9b3333e6ae7446).
+  [11f8056e75755732e04341b75e6b49dd59f92f39](https://github.com/BatchRouter/CoreWiz/tree/11f8056e75755732e04341b75e6b49dd59f92f39).
 - **egui** supplies Hack, Noto Emoji, Ubuntu Light and an emoji icon font.
   Their licenses accompany the `epaint_default_fonts` entry.
 - **Lua 5.4.9** is embedded through `mlua` and the vendored `lua-src`

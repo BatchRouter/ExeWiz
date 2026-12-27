@@ -50,7 +50,7 @@ ring = "0.17.14"
 tempfile = "3.27"
 ureq = {version = "=3.4.2", default-features = false, features = ["rustls"]}
 url = "2.5"
-wiz-base = {git = "https://github.com/BatchRouter/CoreWiz.git", rev = "c95513783b680f57a2d8120c5a9b3333e6ae7446"}
+wiz-base = {git = "https://github.com/BatchRouter/CoreWiz.git", rev = "11f8056e75755732e04341b75e6b49dd59f92f39", default-features = false}
 zip = {version = "9.9", default-features = false, features = ["deflate"]}
 zipwiz-formats = {git = "https://github.com/BatchRouter/ZipWiz.git", rev = "c41ae4f9ee885712022229186eebfcd24fe8ca02"}
 zipwiz-model = {git = "https://github.com/BatchRouter/ZipWiz.git", rev = "c41ae4f9ee885712022229186eebfcd24fe8ca02"}

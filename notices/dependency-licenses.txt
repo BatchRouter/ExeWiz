@@ -17320,6 +17320,28 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ========================================================================
+wiz-base 0.4.0 (NOTICE)
+
+Wiz Base
+Copyright (c) the contributors of the Wiz projects
+
+The initial source consolidates helpers from these Wiz projects:
+
+- reveal: SpaceWiz, SearchWiz and GrepWiz
+  https://github.com/BatchRouter/SpaceWiz/blob/e3c63fa/src/file_manager.rs
+  https://github.com/BatchRouter/SearchWiz/blob/d44859c/src/bin/searchwiz/shell.rs
+  https://github.com/BatchRouter/GrepWiz/blob/88f38b4/src/desktop.rs
+- windows_apps: FileWiz, ShellWiz and SearchWiz
+  https://github.com/BatchRouter/FileWiz/blob/5dea374/src/catalog.rs
+  https://github.com/BatchRouter/ShellWiz/blob/908c91e/src/catalog.rs
+- folders: KeyWiz, SpaceWiz, TaskWiz, FileWiz, SortWiz and StoreWiz
+- save: SearchWiz, ShellWiz and HashWiz
+- size: ShellWiz
+- json_text: HashWiz, TaskWiz and WatchWiz
+
+The CoreWiz distribution of Wiz Base is licensed under Apache License 2.0.
+
+========================================================================
 wiz-ui 0.8.0 (NOTICE)
 
 Wiz UI

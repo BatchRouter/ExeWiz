@@ -86,10 +86,8 @@ def license_files(name: str, version: str, git_url: str) -> list[Path]:
             return [checkout / "third-party/winit/LICENSE"]
         directory = checkout / "crates" / name.removeprefix("zipwiz-")
         files = [checkout / "LICENSE"]
-        notice = directory / "NOTICE" if name == "wiz-ui" else checkout / "NOTICE"
-        # CoreWiz has no NOTICE file for wiz-base to carry along.
-        if name != "wiz-base":
-            files.append(notice)
+        notice = directory / "NOTICE" if name in ("wiz-base", "wiz-ui") else checkout / "NOTICE"
+        files.append(notice)
     else:
         directory, = (CARGO_HOME / "registry/src").glob(f"*/{name}-{version}")
         files = sorted(
