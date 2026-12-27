@@ -397,8 +397,7 @@ pub fn pack_for_platforms(
         .sync_all()
         .context("Write staging package")?;
     let info = inspect(temporary.path()).context("Verify generated package")?;
-    temporary
-        .persist_noclobber(&output)
+    wiz_base::save::persist_new(temporary.into_temp_path(), &output)
         .context("Publish package without overwriting existing files")?;
     Ok((info, standard_size))
 }
@@ -563,13 +562,7 @@ pub fn extract(path: &Path, expected_digest: &str, target: &str, dest: &Path) ->
 
 /// Characters that can add lines, reorder text or drive a terminal when shown
 /// in a prompt: controls, Unicode line separators and direction characters.
-pub fn misleading(c: char) -> bool {
-    c.is_control()
-        || matches!(
-            c,
-            '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
-        )
-}
+pub use wiz_base::terminal::misleading;
 
 /// Characters that show as empty space.
 fn blank(c: char) -> bool {

@@ -266,7 +266,7 @@ pub(super) fn compile(package: &Path, expected: &str, output: &Path, go_only: bo
         .unwrap_or(Path::new("."));
     let tmp = tempfile::NamedTempFile::new_in(parent)?;
     fs::copy(&binary, tmp.path())?;
-    tmp.persist_noclobber(output)?;
+    wiz_base::save::persist_new(tmp.into_temp_path(), output)?;
     println!(
         "Built {} for {}. Inspect it before running.",
         output.display(),
