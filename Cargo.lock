@@ -1560,7 +1560,7 @@ dependencies = [
 
 [[package]]
 name = "exewiz"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "anyhow",
  "arboard",
