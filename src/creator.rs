@@ -174,7 +174,7 @@ pub(super) fn assemble(source: &Path, output: &Path) -> Result<()> {
     )?;
     file.write_all(&bytes)?;
     exewiz::verify_portable("wasi", file.path())?;
-    file.persist_noclobber(output)?;
+    wiz_base::save::persist_new(file.into_temp_path(), output)?;
     println!("Assembled {} ({} bytes).", output.display(), bytes.len());
     Ok(())
 }
