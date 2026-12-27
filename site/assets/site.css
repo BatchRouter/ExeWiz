@@ -23,9 +23,9 @@ body {
 
 .frame {
   width: 100%;
-  max-width: var(--wiz-width);
+  max-width: var(--wiz-width, 76rem);
   margin-inline: auto;
-  padding-inline: var(--wiz-gutter);
+  padding-inline: var(--wiz-gutter, clamp(1.125rem, 3.8vw, 3.5rem));
 }
 
 main :focus-visible {
@@ -50,8 +50,8 @@ h1, h2, h3 {
 }
 
 h2 {
-  font-size: clamp(1.9rem, 3.6vw, 2.7rem);
-  letter-spacing: -.042em;
+  font-size: var(--wiz-h2, clamp(1.75rem, 3.25vw, 2.65rem));
+  letter-spacing: var(--wiz-h2-spacing, -.045em);
 }
 
 h3 {
@@ -97,30 +97,14 @@ pre {
   padding-block: clamp(2.5rem, 5.2vw, 5.25rem);
 }
 
-.hero-product {
-  display: flex;
-  align-items: center;
-  gap: .75rem;
-  margin-block-end: 1.15rem;
-  font-size: 1.25rem;
-  font-weight: 740;
-  letter-spacing: -.03em;
-}
-
-.hero-product img {
-  display: block;
-  width: 2.7rem;
-  height: auto;
-}
-
 .hero h1 {
   max-width: 13ch;
-  font-size: clamp(2.55rem, 5.25vw, 4.65rem);
-  letter-spacing: -.059em;
+  font-size: var(--wiz-h1, clamp(2.4rem, 5.3vw, 4.5rem));
+  letter-spacing: var(--wiz-h1-spacing, -.055em);
   text-wrap: initial;
 }
 
-.hero-copy > p:not(.hero-release) {
+.hero-copy > p {
   max-width: 41ch;
   margin-block-start: 1.3rem;
   font-size: clamp(1rem, 1.65vw, 1.16rem);
@@ -134,7 +118,8 @@ pre {
 }
 
 .hero-actions {
-  margin-block-start: 1.6rem;
+  column-gap: 1.1rem;
+  margin-block-start: .75rem;
 }
 
 .button {
@@ -142,22 +127,22 @@ pre {
   align-items: center;
   justify-content: center;
   gap: .65rem;
-  min-height: 2.8rem;
-  padding: .55rem .9rem;
+  min-height: var(--wiz-button-height, 2.75rem);
+  padding: .55rem .95rem;
   border: 1px solid transparent;
-  border-radius: .45rem;
-  font-weight: 700;
+  border-radius: var(--wiz-button-radius, .45rem);
+  font-weight: 680;
   line-height: 1.25;
   text-align: center;
   text-decoration: none;
 }
 
-.button.primary {
+.button.primary, .button-primary {
   background: var(--accent);
   color: var(--ink);
 }
 
-.button.primary:hover {
+.button.primary:hover, main .button-primary:hover {
   background: #a1f2e7;
   color: var(--ink);
 }
@@ -173,12 +158,7 @@ pre {
   color: var(--accent);
 }
 
-.hero-release {
-  color: var(--muted);
-  font-size: .9rem;
-}
-
-.hero-release span, figcaption span {
+figcaption span {
   padding-inline: .2rem;
   color: var(--accent);
 }
@@ -228,13 +208,13 @@ figcaption {
   max-width: 65ch;
 }
 
-.download-grid, .quick-grid, .source-grid {
+.quick-grid, .source-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(1rem, 3vw, 2rem);
 }
 
-.download-grid, .feature-grid {
+.feature-grid {
   margin-block-start: 1.6rem;
 }
 
@@ -245,51 +225,59 @@ figcaption {
   background: var(--raised);
 }
 
-.download-card {
-  display: grid;
-  grid-template-rows: auto 1fr auto auto;
-  justify-items: start;
-  gap: .75rem;
-  align-items: start;
+.install-group {
+  margin-block-start: 1.6rem;
 }
 
-.card-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .55rem .8rem;
-}
-
-.file-type {
-  padding: .16rem .45rem;
-  border: 1px solid var(--line);
-  border-radius: .25rem;
-  color: var(--muted);
-  font: .78rem/1.2 var(--wiz-mono);
-}
-
-.download-card p {
-  margin: 0;
-}
-
-.download-card pre {
-  width: 100%;
+.install-group pre {
+  margin-block-start: .8rem;
 }
 
 .version-check {
   font-size: .88rem;
 }
 
-.download-links {
-  display: flex;
-  flex-wrap: wrap;
+.ewz-panel {
+  display: grid;
+  justify-items: start;
   gap: .55rem;
+  margin-block-start: 1.15rem;
+  padding: clamp(.85rem, 2vw, 1.2rem);
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: .55rem;
+  background: color-mix(in srgb, var(--raised), var(--accent) 4%);
 }
 
-@media (min-width: 62rem) {
-  .download-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+.ewz-extension {
+  padding: .08rem .36rem;
+  border-radius: .24rem;
+  background: #0002;
+  font: 650 .77rem/1.35 var(--wiz-mono);
+}
+
+.ewz-panel p {
+  margin: 0;
+  font-size: .88rem;
+  line-height: 1.5;
+}
+
+.ewz-panel .ewz-platforms {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.next-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .8rem;
+  margin-block: 1.3rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.next-grid a {
+  font-weight: 680;
 }
 
 .resource-list {
@@ -366,7 +354,7 @@ figcaption {
 }
 
 @media (max-width: 42rem) {
-  .download-grid, .quick-grid, .feature-grid, .source-grid {
+  .quick-grid, .feature-grid, .next-grid, .source-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 1.4rem;
   }

@@ -88,10 +88,7 @@ fn save(path: &Path, info: &Info, approved: bool, updates: bool) -> Result<()> {
         approved,
         updates,
     };
-    let mut temp = NamedTempFile::new_in(folder("receipts")?)?;
-    temp.write_all(&serde_json::to_vec(&record)?)?;
-    temp.as_file().sync_all()?;
-    temp.persist(receipt_path(path)?)?;
+    wiz_base::save::replace(&receipt_path(path)?, &serde_json::to_vec(&record)?)?;
     Ok(())
 }
 

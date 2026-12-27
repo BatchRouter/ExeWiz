@@ -1,0 +1,141 @@
+name: EWZ installer checks
+on:
+  pull_request:
+    paths:
+      - scripts/ewz/*.py
+      - scripts/ewz/desktop.ps1
+      - scripts/ewz/desktop.swift
+      - scripts/ewz/releases.json
+      - scripts/ewz/history.tsv
+      - scripts/ewz/*SHA256SUMS
+      - scripts/ewz/terminal/**
+      - .github/workflows/ewz-check.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ewz-check-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.0'
+          cache: false
+      - name: Verify the packager and build all pinned installers once
+        run: |
+          python3 -B -m unittest discover -s scripts/ewz
+          python3 -B - <<'PY'
+          import json, sys
+          from pathlib import Path
+          sys.path.insert(0, "scripts/ewz")
+          import package_apps as apps
+          pin = json.loads((apps.BASE / "releases.json").read_bytes())["ExeWiz"]
+          archive = apps.fetch("ExeWiz", pin["version"], pin["targets"]["linux-x64"], Path.cwd())
+          apps.extract(archive, Path("kit"))
+          PY
+          python3 -B scripts/ewz/package_apps.py --ewiz "$PWD/kit/ewiz" --output dist
+          curl --fail --location --retry 3 --max-time 180 --output dist/StartWiz-Setup.ewz \
+            https://github.com/BatchRouter/StartWiz/releases/download/v0.2.14/StartWiz-Setup.ewz
+          (cd scripts/ewz/terminal && go test main.go main_test.go)
+          (cd dist && sha256sum -- *.ewz | tee SHA256SUMS && sha256sum -c ../scripts/ewz/candidate-SHA256SUMS)
+          python3 -B - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "scripts/ewz")
+          from check_install import digest, STARTWIZ_SHA256
+          if digest(Path("dist/StartWiz-Setup.ewz")) != STARTWIZ_SHA256:
+              raise SystemExit("Incorrect StartWiz setup checksum")
+          PY
+          python3 -B scripts/ewz/history.py --ewiz "$PWD/kit/ewiz" --output dist/history \
+            GrepWiz/v0.1.0 StartWiz/v0.2.0 ShellWiz/v0.1.0 DocWiz/v0.2.1
+          python3 -B scripts/ewz/check_history.py dist/history \
+            GrepWiz/v0.1.0 StartWiz/v0.2.0 ShellWiz/v0.1.0 DocWiz/v0.2.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: suite-candidates
+          path: dist/
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  install:
+    needs: package
+    name: Install and remove on ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, target: linux-x64}
+          - {runner: ubuntu-24.04-arm, target: linux-arm64}
+          - {runner: windows-latest, target: windows-x64}
+          - {runner: windows-11-arm, target: windows-arm64}
+          - {runner: macos-26-intel, target: macos-x64}
+          - {runner: macos-26, target: macos-arm64}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: BatchRouter/ExeWiz
+          ref: a97c49e8a00aa4e9731249d572f21c8bbcb5a2d5
+          path: runner
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: suite-candidates
+          path: dist
+      - name: Install Linux window test dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth python3-xlib dbus-daemon \
+            libxkbcommon-x11-0 libgl1 libgl1-mesa-dri libegl1 libxcursor1 libxi6 libxrandr2
+      - name: Check install, CLI, two desktop launches and removal in disposable profiles
+        shell: pwsh
+        env:
+          EXPECTED_TARGET: ${{ matrix.target }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $cpu = if ($env:EXPECTED_TARGET.EndsWith('-arm64')) { 'aarch64' } else { 'x86_64' }
+          $platform = if ($IsWindows) { 'pc-windows-msvc' } elseif ($IsMacOS) { 'apple-darwin' } else { 'unknown-linux-gnu' }
+          $env:RUSTUP_TOOLCHAIN = "stable-$cpu-$platform"
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal
+          cargo build --manifest-path runner/Cargo.toml --locked --release --no-default-features --bin ewiz
+          $python = if ($IsWindows) { 'python' } else { 'python3' }
+          $runner = if ($IsWindows) { 'runner/target/release/ewiz.exe' } else { 'runner/target/release/ewiz' }
+          $tests = @('-B', 'scripts/ewz/check_install.py', $runner, 'dist', '--target', $env:EXPECTED_TARGET,
+                     '--startwiz', 'dist/StartWiz-Setup.ewz')
+          if ($IsWindows) {
+            # No host graphics changes. Test an additional EWZ that declares Mesa as a dependency.
+            $arch = $env:EXPECTED_TARGET.Split('-')[-1]
+            $hashes = @{
+              arm64 = 'b71d3817287eb3ef0f4306b777f68a11e3674e9c1e869e5c83717b60adc15576'
+              x64 = '904093888e5ddd8a07388929341a75499f45ff6c5c2927fe2ad071a6ad004de8'
+            }
+            $archive = Join-Path $env:RUNNER_TEMP 'llvmpipe.7z'
+            curl.exe -fsSL --retry 3 --max-time 300 -o $archive "https://github.com/mmozeiko/build-mesa/releases/download/26.3.2/mesa-llvmpipe-$arch-26.3.2.7z"
+            if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $hashes[$arch]) { throw 'Incorrect Mesa archive' }
+            $graphics = Join-Path $env:RUNNER_TEMP 'ci-graphics'
+            7z e $archive opengl32.dll "-o$graphics" -y
+            & $python @tests --mesa (Join-Path $graphics 'opengl32.dll')
+          } elseif ($IsLinux) {
+            $env:LIBGL_ALWAYS_SOFTWARE = '1'
+            xvfb-run -a -s '-screen 0 1280x920x24 -noreset -nolisten tcp' dbus-run-session -- /usr/bin/python3 @tests --desktop
+          } else {
+            & $python @tests --desktop
+          }
+          & $python -B scripts/ewz/check_history.py dist/history GrepWiz/v0.1.0 StartWiz/v0.2.0 ShellWiz/v0.1.0 DocWiz/v0.2.1 --install $runner
