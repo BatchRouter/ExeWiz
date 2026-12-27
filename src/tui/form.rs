@@ -1,5 +1,4 @@
 use super::*;
-use std::io::Write;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Field {
@@ -246,10 +245,8 @@ impl Project {
                 .to_path_buf();
         }
         let bytes = serde_json::to_vec_pretty(&recipe)?;
-        let mut file = fs::File::create_new(path)
+        wiz_base::save::create(path, &bytes)
             .with_context(|| format!("Cannot create {}. Choose a new filename.", path.display()))?;
-        file.write_all(&bytes)?;
-        file.sync_all()?;
         Ok(())
     }
 }

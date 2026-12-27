@@ -68,7 +68,7 @@ def sources() -> dict[tuple[str, str, str, str], list[int]]:
             if not match:
                 raise ValueError(f"Unrecognized dependency from Cargo: {package}")
             name, version, git_url = match.groups()
-            if name == "wiz-ui":
+            if name in ("wiz-base", "wiz-ui"):
                 license_id = "Apache-2.0"
             key = name, version, git_url or "", license_id
             if number not in packages[key]:
@@ -86,7 +86,7 @@ def license_files(name: str, version: str, git_url: str) -> list[Path]:
             return [checkout / "third-party/winit/LICENSE"]
         directory = checkout / "crates" / name.removeprefix("zipwiz-")
         files = [checkout / "LICENSE"]
-        notice = directory / "NOTICE" if name == "wiz-ui" else checkout / "NOTICE"
+        notice = directory / "NOTICE" if name in ("wiz-base", "wiz-ui") else checkout / "NOTICE"
         files.append(notice)
     else:
         directory, = (CARGO_HOME / "registry/src").glob(f"*/{name}-{version}")

@@ -211,13 +211,7 @@ fn read_bounded(path: &Path, limit: usize) -> Result<Option<Vec<u8>>> {
 fn write_atomic(path: &Path, bytes: &[u8], limit: usize) -> Result<()> {
     ensure!(bytes.len() <= limit, "SDK data exceeds {limit} bytes");
     regular(path)?;
-    let mut temporary =
-        tempfile::NamedTempFile::new_in(path.parent().context("Missing SDK directory")?)?;
-    temporary.write_all(bytes)?;
-    temporary.as_file().sync_all()?;
-    temporary
-        .persist(path)
-        .with_context(|| format!("Replace {}", path.display()))?;
+    wiz_base::save::replace(path, bytes).with_context(|| format!("Replace {}", path.display()))?;
     Ok(())
 }
 
