@@ -36,7 +36,7 @@ jobs:
       - name: Check six kits, matching manuals, research archive and eight platform installers
         run: python3 -IB scripts/stage_release.py
       - name: Build and verify the EWZ from the six kits
-        uses: BatchRouter/CoreWiz/scripts/ewz@3eca081ae260a37f1a6bd9cb9a574eb87c074085
+        uses: ./scripts/ewz
         with:
           product: ExeWiz
       - id: manifest
