@@ -1,6 +1,6 @@
 # Contribute to ExeWiz
 
-Create a feature branch from the latest `dev` and open a pull request back to `dev`. Changes reach `test` and then `main` through separate pull requests. The Windows and Linux builds and website checks must pass. Release tags are reserved for maintainers.
+Create a feature branch from the latest `dev` and open a pull request back to `dev`. Changes reach `test` and then `main` through separate pull requests. The Windows and Linux builds and website checks must pass. [BuildWiz](https://github.com/BatchRouter/BuildWiz) builds the website from `site/` and adds the shared header, footer and styles. Release tags are reserved for maintainers.
 
 Use a current stable Rust toolchain. Follow the [build instructions](packaging/README.md) for native dependencies. Run these checks in the checkout.
 
