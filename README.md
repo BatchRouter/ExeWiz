@@ -239,7 +239,7 @@ A prebuilt native executable was fastest in our [Linux launch test](research/lau
 
 ## Build from source
 
-Use current stable Rust, Git and native build tools. The desktop uses a pinned revision of [CoreWiz](https://github.com/BatchRouter/CoreWiz). The package builder uses pinned [ZipWiz](https://github.com/BatchRouter/ZipWiz) libraries. A first build needs access to these dependencies. From the source root, run the following.
+Use current stable Rust, Git and native build tools. The desktop uses a pinned revision of the Wiz UI from [DesignWiz](https://github.com/BatchRouter/DesignWiz), and ExeWiz takes small shared helpers from [CoreWiz](https://github.com/BatchRouter/CoreWiz). The package builder uses pinned [ZipWiz](https://github.com/BatchRouter/ZipWiz) libraries. A first build needs access to these dependencies. From the source root, run the following.
 
 ```sh
 cargo build --release --locked

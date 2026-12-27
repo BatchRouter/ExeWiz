@@ -12,11 +12,13 @@ licenses and attribution found outside the crate license files.
 
 ## Code and assets
 
-- **CoreWiz Wiz UI** is used at revision
-  [9498a7c296a7e24be325511460eaaaef43cf908c](https://github.com/BatchRouter/CoreWiz/tree/9498a7c296a7e24be325511460eaaaef43cf908c).
+- **DesignWiz Wiz UI** is used at revision
+  [ae26ad803e9abc98a6f7986a2c3ecfc7e645e44d](https://github.com/BatchRouter/DesignWiz/tree/ae26ad803e9abc98a6f7986a2c3ecfc7e645e44d).
   The ExeWiz mark and the other product marks come from [DesignWiz](https://github.com/BatchRouter/DesignWiz).
   The desktop includes its Inter 4.1 Latin subset under the SIL Open Font
   License 1.1. The license text is recorded under Wiz UI.
+- **CoreWiz** supplies small shared helpers (`wiz-base`) at revision
+  [c95513783b680f57a2d8120c5a9b3333e6ae7446](https://github.com/BatchRouter/CoreWiz/tree/c95513783b680f57a2d8120c5a9b3333e6ae7446).
 - **egui** supplies Hack, Noto Emoji, Ubuntu Light and an emoji icon font.
   Their licenses accompany the `epaint_default_fonts` entry.
 - **Lua 5.4.9** is embedded through `mlua` and the vendored `lua-src`
