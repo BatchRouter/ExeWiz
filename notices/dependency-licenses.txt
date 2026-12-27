@@ -693,7 +693,8 @@ wasm-encoder 0.264.0 (LICENSE-APACHE)
 wast 264.0.0 (LICENSE-APACHE)
 wat 1.264.0 (LICENSE-APACHE)
 weezl 0.1.12 (LICENSE-APACHE)
-wiz-ui 0.4.0 (LICENSE)
+wiz-base 0.4.0 (LICENSE)
+wiz-ui 0.8.0 (LICENSE)
 zipwiz-formats 0.3.6 (LICENSE)
 zipwiz-model 0.3.6 (LICENSE)
 
@@ -17319,7 +17320,29 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ========================================================================
-wiz-ui 0.4.0 (NOTICE)
+wiz-base 0.4.0 (NOTICE)
+
+Wiz Base
+Copyright (c) the contributors of the Wiz projects
+
+The initial source consolidates helpers from these Wiz projects:
+
+- reveal: SpaceWiz, SearchWiz and GrepWiz
+  https://github.com/BatchRouter/SpaceWiz/blob/e3c63fa/src/file_manager.rs
+  https://github.com/BatchRouter/SearchWiz/blob/d44859c/src/bin/searchwiz/shell.rs
+  https://github.com/BatchRouter/GrepWiz/blob/88f38b4/src/desktop.rs
+- windows_apps: FileWiz, ShellWiz and SearchWiz
+  https://github.com/BatchRouter/FileWiz/blob/5dea374/src/catalog.rs
+  https://github.com/BatchRouter/ShellWiz/blob/908c91e/src/catalog.rs
+- folders: KeyWiz, SpaceWiz, TaskWiz, FileWiz, SortWiz and StoreWiz
+- save: SearchWiz, ShellWiz and HashWiz
+- size: ShellWiz
+- json_text: HashWiz, TaskWiz and WatchWiz
+
+The CoreWiz distribution of Wiz Base is licensed under Apache License 2.0.
+
+========================================================================
+wiz-ui 0.8.0 (NOTICE)
 
 Wiz UI
 Copyright (c) SpaceWiz contributors
@@ -17328,11 +17351,14 @@ The initial source in src/lib.rs comes from SpaceWiz v0.4.0, revision
 b71f70d8eef5a3de4ddcf1528d63048d2cb50792.
 https://github.com/Linkek/SpaceWiz/tree/b71f70d8eef5a3de4ddcf1528d63048d2cb50792/crates/wiz-ui
 
-The CoreWiz distribution of Wiz UI is licensed under Apache License 2.0.
+It was developed in CoreWiz until December 2026, with its history kept here.
+https://github.com/BatchRouter/CoreWiz
+
+Wiz UI is licensed under Apache License 2.0.
 Dependencies are distributed separately under their own licenses.
 
 ========================================================================
-wiz-ui 0.4.0 (Inter-LICENSE.txt)
+wiz-ui 0.8.0 (Inter-LICENSE.txt)
 
 Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
 

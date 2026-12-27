@@ -1,0 +1,18 @@
+name: Build a Wiz EWZ installer
+description: Package the checked release archives and include the tested installer in the release checksums.
+inputs:
+  product:
+    description: Canonical Wiz product name
+    required: true
+  directory:
+    description: Release directory after assembly
+    default: dist
+runs:
+  using: composite
+  steps:
+    - name: Verify the release and build the EWZ
+      shell: bash
+      env:
+        PRODUCT: ${{ inputs.product }}
+        RELEASE_DIRECTORY: ${{ inputs.directory }}
+      run: python3 -IB "$GITHUB_ACTION_PATH/release/build.py" "$PRODUCT" "$RELEASE_DIRECTORY"

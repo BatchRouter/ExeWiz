@@ -181,15 +181,11 @@ fn install_launcher() -> Result<PathBuf> {
 }
 
 fn write(path: &Path, contents: &[u8]) -> Result<()> {
-    use std::io::Write;
     let parent = path
         .parent()
         .context("Integration file has no parent directory")?;
     fs::create_dir_all(parent)?;
-    let mut temp = tempfile::NamedTempFile::new_in(parent)?;
-    temp.write_all(contents)?;
-    temp.as_file().sync_all()?;
-    temp.persist(path)?;
+    wiz_base::save::replace(path, contents)?;
     Ok(())
 }
 

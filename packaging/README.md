@@ -14,7 +14,7 @@ Start from the source checkout or extracted source archive. A binary kit already
 | Linux | Git, stable Rust, C/C++ toolchain, linker, development headers for the desktop build, Bash and tar | `bash packaging/preview.sh` | `dist/ExeWiz-0.5.4-linux-x64.tar.gz` on x64 |
 | macOS | Git, stable Rust, Apple's Command Line Tools with Swift, macOS SDK and signing tools | `bash packaging/preview.sh` | One `dist/ExeWiz-0.5.4-macos-*.tar.gz` for the current host |
 
-Use a native Rust toolchain for the machine doing the build. Avoid cross-compilation overrides for these scripts. A first build needs access to the locked crates and the pinned [CoreWiz](https://github.com/BatchRouter/CoreWiz) and [ZipWiz](https://github.com/BatchRouter/ZipWiz) sources. Use `cargo build --release --locked` if you only need binaries. For terminal-only development, add `--no-default-features --bin ewiz`. The default executable is the desktop GUI. Its Windows executable and macOS app bundle include the ExeWiz icon. Run `cargo run --release --locked --bin ewiz -- --help` for the terminal interface.
+Use a native Rust toolchain for the machine doing the build. Avoid cross-compilation overrides for these scripts. A first build needs access to the locked crates and the pinned [CoreWiz](https://github.com/BatchRouter/CoreWiz), [DesignWiz](https://github.com/BatchRouter/DesignWiz) and [ZipWiz](https://github.com/BatchRouter/ZipWiz) sources. Use `cargo build --release --locked` if you only need binaries. For terminal-only development, add `--no-default-features --bin ewiz`. The default executable is the desktop GUI. Its Windows executable and macOS app bundle include the ExeWiz icon. Run `cargo run --release --locked --bin ewiz -- --help` for the terminal interface.
 
 Both packaging scripts run the release tests and archive only the launcher, the terminal tool, `README.md` and the licence notices. Sample sources, SDK helpers, engine integrations and the guides stay in this repository so the kit stays small. They refuse to replace a kit with the same name. Set `EXEWIZ_PREVIEW_DIR` to a separate absolute output directory to keep multiple builds. Keep it outside `examples/Orbit`. The Windows script also accepts `-OutputDirectory`. The Mac script uses the architecture of the native shell. A translated terminal can select the wrong CPU.
 
@@ -92,13 +92,13 @@ The Linux desktop handler and macOS Finder association depend on the user's actu
 
 Run the [release workflow](../.github/workflows/release.yml) manually for a rehearsal. It assembles the current commit's two x64 kits, four additional kits and six platform installer jobs into one artifact. The platform installers remain available for first installation. Opening `ExeWiz-Setup.ewz` already requires a compatible launcher.
 
-The job keeps each artifact in its own directory. [Release staging](../scripts/stage_release.py) checks all six kit archives against their original manifests, compares the six handbook copies and requires eight native installers. It includes the two installation scripts from the checkout. The pinned CoreWiz action builds the EWZ from the six verified kits. The resulting `SHA256SUMS` covers 18 downloads. Test the actual files in disposable profiles and check platform signing and user prompts before promotion.
+The job keeps each artifact in its own directory. [Release staging](../scripts/stage_release.py) checks all six kit archives against their original manifests, compares the six handbook copies and requires eight native installers. It includes the two installation scripts from the checkout. The action in `scripts/ewz` builds the EWZ from the six verified kits. The resulting `SHA256SUMS` covers 18 downloads. Test the actual files in disposable profiles and check platform signing and user prompts before promotion.
 
-For a local rehearsal, unpack the twelve workflow artifacts under `incoming/`, each in its original artifact directory. Start with no `dist/` directory, use Python 3.11 or later and check out the CoreWiz revision pinned in the workflow alongside ExeWiz.
+For a local rehearsal, unpack the twelve workflow artifacts under `incoming/`, each in its original artifact directory. Start with no `dist/` directory and use Python 3.11 or later.
 
 ```sh
 python3 -IB scripts/stage_release.py
-python3 -IB ../CoreWiz/scripts/ewz/release/build.py ExeWiz dist
+python3 -IB scripts/ewz/release/build.py ExeWiz dist
 (cd dist && sha256sum --check --strict SHA256SUMS)
 ```
 

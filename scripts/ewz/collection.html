@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Wiz installers · Offline collection</title>
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iMCAwIDMyIDMyIj48cGF0aCBmaWxsPSIjMTQyOTRBIiBkPSJtMy4zIDIwLjkgMTEuMy01LjdhMyAzIDAgMCAxIDIuOCAwbDExLjMgNS43YzEuOC45IDEuOCAzIC4xIDRsLTExLjUgNS42YTMgMyAwIDAgMS0yLjYgMEwzLjIgMjQuOWMtMS43LTEtMS43LTMuMS4xLTRaIi8+PHBhdGggZmlsbD0iIzQyN0FFRCIgZD0ibTIuNSAyMS42IDEyLjEtNi40YTMgMyAwIDAgMSAyLjggMGwxMi4xIDYuNGMtLjIuNS0uNi45LTEuMiAxLjJsLTExIDUuNGEzIDMgMCAwIDEtMi42IDBsLTExLTUuNGMtLjYtLjMtMS0uNy0xLjItMS4yWiIvPjxwYXRoIGZpbGw9IiMxMDc2NzYiIGQ9Im0zLjIgMTAuMyAxMS41LTUuOGEzIDMgMCAwIDEgMi42IDBsMTEuNSA1LjhjMS41LjggMS41IDMuMSAwIDMuOXYyLjFhMi4xIDIuMSAwIDAgMS0xLjIgMS45bC0xMC4zIDUuMWEzIDMgMCAwIDEtMi42IDBMNC40IDE4LjJhMi4xIDIuMSAwIDAgMS0xLjItMS45di0yLjFjLTEuNS0uOC0xLjUtMy4xIDAtMy45WiIvPjxwYXRoIGZpbGw9IiMxNkFDQUIiIGQ9Im0zLjIgMTAuMyAxMS41LTUuOGEzIDMgMCAwIDEgMi42IDBsMTEuNSA1LjhjMS41LjggMS41IDIuOCAwIDMuNmwtMTEuNSA1LjhhMyAzIDAgMCAxLTIuNiAwTDMuMiAxMy45Yy0xLjUtLjgtMS41LTIuOCAwLTMuNloiLz48cGF0aCBmaWxsPSIjNkJFNEJEIiBkPSJtMy4yIDEwLjMgMTEuNS01LjhhMyAzIDAgMCAxIDIuNiAwbDEwLjggNS40LTEyLjEgNkwyLjQgMTIuMWMwLS44LjMtMS41LjgtMS44WiIvPjxwYXRoIGZpbGw9IiNGNzg5NDMiIGQ9Im0xNiAxLjUgNiA0LjF2NS43TDE2IDE1bC02LTMuN1Y1LjZaIi8+PHBhdGggZmlsbD0iI0ZGRTM3NSIgZD0iTTE2IDEuNSAyMiA1LjYgMTYgOWwtNi0zLjRaIi8+PHBhdGggZmlsbD0iI0ZGQkU0MSIgZD0iTTE2IDl2NmwtNi0zLjdWNS42WiIvPjwvc3ZnPgo=">
+<style>
+:root{color-scheme:light dark;--wiz-font:Inter,system-ui,sans-serif;--wiz-mono:ui-monospace,Consolas,monospace;--wiz-width:76rem;--wiz-gutter:clamp(1.125rem,3.8vw,3.5rem);--bg:#f4f7fb;--paper:#fff;--ink:#14294a;--sub:#435b77;--line:#cbd6e5;--link:#154fa8;--accent:#2474ce;--wash:#e6f0ff}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1828;--paper:#14233a;--ink:#f2f6fc;--sub:#b2c5e0;--line:#34506f;--link:#9dc8ff;--accent:#649ffc;--wash:#203858}}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:2rem var(--wiz-gutter) 4rem;max-width:calc(var(--wiz-width) + 2 * var(--wiz-gutter));background:var(--bg);color:var(--ink);font:1rem/1.6 var(--wiz-font)}
+header,nav,.filters,.brand{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:1.2rem}
+.brand{font-weight:750;gap:.65rem}
+nav{font-size:.925rem}
+h1{font-size:clamp(2rem,4vw,3rem);line-height:1.15;letter-spacing:-.035em;margin:2.2rem 0 .7rem}
+p{color:var(--sub);max-width:78ch;margin:.5rem 0}
+a{color:var(--link);text-underline-offset:.18em}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.filters{align-items:flex-end;margin-top:1.75rem}
+label{display:grid;font-size:.88rem;font-weight:650;gap:.3rem;flex:1}
+label:first-child{flex:2}
+input,select,button{font:1rem/1.4 var(--wiz-font);color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:.5rem;height:2.9rem;padding:.5rem .75rem;min-width:0}
+button,summary{cursor:pointer;color:var(--link)}
+button:hover,tr:hover{background:var(--wash)}
+output{display:block;color:var(--sub);margin:1rem 0 .65rem;font-variant-numeric:tabular-nums}
+table{width:100%;border-spacing:0;border:1px solid var(--line);border-radius:.7rem;overflow:hidden;background:var(--paper);font-size:.91rem;text-align:left}
+th,td{padding:1rem .85rem;vertical-align:top}
+thead{background:var(--wash)}
+td,tbody th{border-top:1px solid var(--line)}
+td:nth-child(5){color:var(--sub);max-width:18rem}
+td:last-child{width:36%;overflow-wrap:anywhere}
+td:last-child a{font-weight:620}
+summary{font-size:.85rem;margin-top:.3rem}
+code{font: .84rem/1.4 var(--wiz-mono);overflow-wrap:anywhere;display:block;max-width:33ch}
+footer{margin-top:2rem;border-top:1px solid var(--line);padding-top:1rem}
+[hidden]{display:none!important}
+@media(max-width:57rem){
+  .filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+  label:first-child,button{grid-column:1/-1}
+  header{gap:.65rem}nav{gap:.75rem}
+  thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  table,tbody{display:block;border:0;border-radius:0;background:none}
+  tr{display:flex;flex-wrap:wrap;gap:.25rem .8rem;border:1px solid var(--line);border-radius:.7rem;background:var(--paper);margin-bottom:.75rem;padding:1rem}
+  th,td{padding:0}td,tbody th{border:0}
+  tbody th{font-size:1.05rem}
+  td:nth-child(5),td:last-child{width:100%;max-width:none;display:block}
+  td:last-child{margin-top:.45rem}
+}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><img width="34" height="34" alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iMCAwIDMyIDMyIj48cGF0aCBmaWxsPSIjMTQyOTRBIiBkPSJtMy4zIDIwLjkgMTEuMy01LjdhMyAzIDAgMCAxIDIuOCAwbDExLjMgNS43YzEuOC45IDEuOCAzIC4xIDRsLTExLjUgNS42YTMgMyAwIDAgMS0yLjYgMEwzLjIgMjQuOWMtMS43LTEtMS43LTMuMS4xLTRaIi8+PHBhdGggZmlsbD0iIzQyN0FFRCIgZD0ibTIuNSAyMS42IDEyLjEtNi40YTMgMyAwIDAgMSAyLjggMGwxMi4xIDYuNGMtLjIuNS0uNi45LTEuMiAxLjJsLTExIDUuNGEzIDMgMCAwIDEtMi42IDBsLTExLTUuNGMtLjYtLjMtMS0uNy0xLjItMS4yWiIvPjxwYXRoIGZpbGw9IiMxMDc2NzYiIGQ9Im0zLjIgMTAuMyAxMS41LTUuOGEzIDMgMCAwIDEgMi42IDBsMTEuNSA1LjhjMS41LjggMS41IDMuMSAwIDMuOXYyLjFhMi4xIDIuMSAwIDAgMS0xLjIgMS45bC0xMC4zIDUuMWEzIDMgMCAwIDEtMi42IDBMNC40IDE4LjJhMi4xIDIuMSAwIDAgMS0xLjItMS45di0yLjFjLTEuNS0uOC0xLjUtMy4xIDAtMy45WiIvPjxwYXRoIGZpbGw9IiMxNkFDQUIiIGQ9Im0zLjIgMTAuMyAxMS41LTUuOGEzIDMgMCAwIDEgMi42IDBsMTEuNSA1LjhjMS41LjggMS41IDIuOCAwIDMuNmwtMTEuNSA1LjhhMyAzIDAgMCAxLTIuNiAwTDMuMiAxMy45Yy0xLjUtLjgtMS41LTIuOCAwLTMuNloiLz48cGF0aCBmaWxsPSIjNkJFNEJEIiBkPSJtMy4yIDEwLjMgMTEuNS01LjhhMyAzIDAgMCAxIDIuNiAwbDEwLjggNS40LTEyLjEgNkwyLjQgMTIuMWMwLS44LjMtMS41LjgtMS44WiIvPjxwYXRoIGZpbGw9IiNGNzg5NDMiIGQ9Im0xNiAxLjUgNiA0LjF2NS43TDE2IDE1bC02LTMuN1Y1LjZaIi8+PHBhdGggZmlsbD0iI0ZGRTM3NSIgZD0iTTE2IDEuNSAyMiA1LjYgMTYgOWwtNi0zLjRaIi8+PHBhdGggZmlsbD0iI0ZGQkU0MSIgZD0iTTE2IDl2NmwtNi0zLjdWNS42WiIvPjwvc3ZnPgo=">CoreWiz</div>
+<nav aria-label="Collection files"><a href="SHA256SUMS" download>Checksums</a><a href="installers.tsv" download>Installer list</a><a href="inputs.tsv" download>Source files</a></nav>
+</header>
+<main>
+<h1>Wiz installers</h1>
+<p>Choose a version and save its EWZ file. Open it with ExeWiz to review what will run. Version links open the original release on GitHub.</p>
+<p>App and Pages files are unsigned review copies. Setup files are original StartWiz downloads. Older versions can have known issues. Check the SHA-256 against a trusted copy before opening any file.</p>
+<div id="controls" hidden class="filters">
+<label>Find an app or version<input id="query" type="search" placeholder="GrepWiz or v0.2.0" autocomplete="off"></label>
+<label>Platform<select id="platform"><option value="">All platforms</option>
+<option value="linux-x64">Linux x64</option><option value="linux-arm64">Linux ARM64</option>
+<option value="macos-arm64">Mac · Apple silicon</option><option value="macos-x64">Mac · Intel</option>
+<option value="windows-x64">Windows x64</option><option value="windows-arm64">Windows ARM64</option>
+<option value="web">Browser pages</option></select></label>
+<label>Channel<select id="channel"><option value="">All releases</option><option>Stable</option><option>Preview</option></select></label>
+<button id="reset" type="button">Clear filters</button>
+</div>
+<output id="count" aria-live="polite"></output>
+<table aria-label="Available installers"><thead><tr><th scope="col">Product</th><th scope="col">Release</th><th scope="col">Channel</th><th scope="col">Kind</th><th scope="col">Targets</th><th scope="col">Download</th></tr></thead>
+<tbody><!-- entries --></tbody></table>
+</main>
+<footer>
+<p><strong>App</strong> installs the software for the selected release. Earlier SearchWiz releases appear as FindWiz inside ExeWiz. Some command-line tools open a terminal.</p>
+<p><strong>Pages</strong> opens offline resources in a browser. <strong>Setup</strong> runs the original StartWiz installer and may download software or change your system.</p>
+<p>Extraction checks cover the listed targets. They cannot establish that every interface, feature or device works.</p>
+</footer>
+<script>
+const byId = id => document.getElementById(id);
+const query = byId('query'), platform = byId('platform'), channel = byId('channel');
+const rows = Array.from(document.querySelectorAll('tbody tr'));
+function filter() {
+  let total = 0;
+  for (const row of rows) {
+    const product = row.cells[0].textContent, version = row.cells[1].textContent;
+    const alias = product === 'SearchWiz' && /^v0\.[12]\./.test(version) ? ' FindWiz' : '';
+    const name = product + ' ' + version + alias;
+    row.hidden = !name.toLowerCase().includes(query.value.trim().toLowerCase())
+      || (platform.value && !row.dataset.targets.split(',').includes(platform.value))
+      || (channel.value && channel.value !== row.cells[2].textContent);
+    if (!row.hidden) total++;
+  }
+  byId('count').textContent = total ? total + ' of ' + rows.length + ' releases' : 'No matches. Clear filters or choose another platform.';
+}
+byId('controls').hidden = false;
+byId('controls').addEventListener('input', filter);
+byId('reset').addEventListener('click', () => {
+  query.value = platform.value = channel.value = '';
+  filter();
+  query.focus();
+});
+filter();
+</script>
+</body>
+</html>
