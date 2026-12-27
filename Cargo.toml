@@ -57,7 +57,7 @@ zipwiz-model = {git = "https://github.com/BatchRouter/ZipWiz.git", rev = "c41ae4
 zstd = {version = "0.14", default-features = false}
 eframe = {version = "0.34.3", optional = true, default-features = false, features = ["default_fonts", "glow", "wayland", "x11", "accesskit"]}
 rfd = {version = "0.17.2", optional = true}
-wiz-ui = {git = "https://github.com/BatchRouter/DesignWiz.git", rev = "ae26ad803e9abc98a6f7986a2c3ecfc7e645e44d", features = ["window"], optional = true}
+wiz-ui = {git = "https://github.com/BatchRouter/DesignWiz.git", rev = "b00504cd3deda33c8efdb2a5f45af72f492a37a1", features = ["window"], optional = true}
 
 [target.'cfg(unix)'.dependencies]
 rustix = {version = "1", features = ["fs"]}
@@ -79,4 +79,4 @@ debug = 0
 
 # Keeps the scale of the screen on Linux. See third-party/README.md in DesignWiz.
 [patch.crates-io]
-winit = { git = "https://github.com/BatchRouter/DesignWiz.git", rev = "ae26ad803e9abc98a6f7986a2c3ecfc7e645e44d" }
+winit = { git = "https://github.com/BatchRouter/DesignWiz.git", rev = "b00504cd3deda33c8efdb2a5f45af72f492a37a1" }
