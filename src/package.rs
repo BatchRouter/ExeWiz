@@ -405,13 +405,16 @@ pub fn pack_for_platforms(
 /// A new package may be read by whoever may read other new files, for example
 /// a web server. Temporary files are private unless they say otherwise.
 fn staging_package(parent: &Path) -> io::Result<tempfile::NamedTempFile> {
-    let mut builder = tempfile::Builder::new();
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        builder.permissions(fs::Permissions::from_mode(0o666));
+        let open = fs::Permissions::from_mode(0o666);
+        tempfile::Builder::new()
+            .permissions(open)
+            .tempfile_in(parent)
     }
-    builder.tempfile_in(parent)
+    #[cfg(not(unix))]
+    tempfile::NamedTempFile::new_in(parent)
 }
 
 fn write_options(method: CompressionMethod) -> SimpleFileOptions {
