@@ -124,7 +124,7 @@ impl Report {
         let mut file = tempfile::NamedTempFile::new_in(parent)?;
         serde_json::to_writer_pretty(&mut file, self)?;
         file.flush()?;
-        file.persist_noclobber(&path)
+        wiz_base::save::persist_new(file.into_temp_path(), &path)
             .context("Choose a new report filename")?;
         println!(
             "{} {} • {} passed, {} failed, {} outstanding • {}",
