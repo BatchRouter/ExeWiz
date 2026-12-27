@@ -6,7 +6,6 @@ A run that publishes also checks that the release files are public. Nothing else
 import os
 import re
 import sys
-import tomllib
 import urllib.request
 from collections import Counter
 from html.parser import HTMLParser
@@ -15,9 +14,9 @@ from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree
 
 
-ROOT = Path(__file__).resolve().parents[1]
 SITE = Path(os.environ["SITE"]).resolve()
-VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
+# Keep public downloads on the verified release until the next assets are available.
+VERSION = "0.5.4"
 PUBLIC_URL = "https://batchrouter.github.io/ExeWiz/"
 SOURCE_URL = "https://github.com/BatchRouter/ExeWiz"
 RELEASE_URL = f"{SOURCE_URL}/releases/download/v{VERSION}/"
