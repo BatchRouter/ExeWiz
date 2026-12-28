@@ -16,7 +16,7 @@ from xml.etree import ElementTree
 
 SITE = Path(os.environ["SITE"]).resolve()
 # Keep public downloads on the verified release until the next assets are available.
-VERSION = "0.5.4"
+VERSION = "0.5.5"
 PUBLIC_URL = "https://batchrouter.github.io/ExeWiz/"
 SOURCE_URL = "https://github.com/BatchRouter/ExeWiz"
 RELEASE_URL = f"{SOURCE_URL}/releases/download/v{VERSION}/"
