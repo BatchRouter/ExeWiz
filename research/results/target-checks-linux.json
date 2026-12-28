@@ -1,0 +1,268 @@
+{
+  "system": "Linux",
+  "machine": "x86_64",
+  "warmups_per_binary": 1,
+  "binary_sha256": {
+    "before": "66f37d1ff62d1dd8bb39d4d2db496a7c6beafdc63f6bb2e4b52e206052fb9e5e",
+    "after": "351e550647cfd7e262af59343c1fc048d6c9f4f04b5be5520cb99a59e80b4934"
+  },
+  "cases": [
+    {
+      "repository": "BenchWiz",
+      "release": "v0.1.0",
+      "targets": [
+        "linux-x64",
+        "macos-arm64",
+        "macos-x64",
+        "windows-x64"
+      ],
+      "sha256": "656713c1eef5a7a25fff82eab48b15762c0a43af4c26783151e6998a807f0b2d",
+      "stdout_sha256": "ddf557d3b3141afc262ac6b994c881d01169a29b181663d872ff607b8aa8861d",
+      "samples": [
+        {
+          "round": 1,
+          "binary": "after",
+          "wall_ns": 1512355900,
+          "cpu_ns": 1417352000
+        },
+        {
+          "round": 1,
+          "binary": "before",
+          "wall_ns": 3704412061,
+          "cpu_ns": 3185242000
+        },
+        {
+          "round": 2,
+          "binary": "before",
+          "wall_ns": 3395332769,
+          "cpu_ns": 3193434000
+        },
+        {
+          "round": 2,
+          "binary": "after",
+          "wall_ns": 1554480023,
+          "cpu_ns": 1433368000
+        },
+        {
+          "round": 3,
+          "binary": "after",
+          "wall_ns": 1486858888,
+          "cpu_ns": 1449031000
+        },
+        {
+          "round": 3,
+          "binary": "before",
+          "wall_ns": 3342737726,
+          "cpu_ns": 3217638000
+        },
+        {
+          "round": 4,
+          "binary": "before",
+          "wall_ns": 3281886533,
+          "cpu_ns": 3201732000
+        },
+        {
+          "round": 4,
+          "binary": "after",
+          "wall_ns": 1459833772,
+          "cpu_ns": 1426982000
+        },
+        {
+          "round": 5,
+          "binary": "after",
+          "wall_ns": 1516909369,
+          "cpu_ns": 1444971000
+        },
+        {
+          "round": 5,
+          "binary": "before",
+          "wall_ns": 3553833228,
+          "cpu_ns": 3168394000
+        },
+        {
+          "round": 6,
+          "binary": "before",
+          "wall_ns": 3570557578,
+          "cpu_ns": 3211885000
+        },
+        {
+          "round": 6,
+          "binary": "after",
+          "wall_ns": 1431043376,
+          "cpu_ns": 1400918000
+        }
+      ]
+    },
+    {
+      "repository": "FileWiz",
+      "release": "v0.1.0",
+      "targets": [
+        "windows-x64"
+      ],
+      "sha256": "54bedd23a98f14f7f2ac73ef5e18f17c8075a164fa25206d6e5c8bb7f262c3b1",
+      "stdout_sha256": "5edff863be7a8b8727b275eb195f9459b706b4a02375a4948f1aaf17627ab766",
+      "samples": [
+        {
+          "round": 1,
+          "binary": "after",
+          "wall_ns": 969770063,
+          "cpu_ns": 862777000
+        },
+        {
+          "round": 1,
+          "binary": "before",
+          "wall_ns": 883997741,
+          "cpu_ns": 829678000
+        },
+        {
+          "round": 2,
+          "binary": "before",
+          "wall_ns": 934632928,
+          "cpu_ns": 831554000
+        },
+        {
+          "round": 2,
+          "binary": "after",
+          "wall_ns": 880617872,
+          "cpu_ns": 869020000
+        },
+        {
+          "round": 3,
+          "binary": "after",
+          "wall_ns": 913012283,
+          "cpu_ns": 856931000
+        },
+        {
+          "round": 3,
+          "binary": "before",
+          "wall_ns": 966686900,
+          "cpu_ns": 808148000
+        },
+        {
+          "round": 4,
+          "binary": "before",
+          "wall_ns": 1071923157,
+          "cpu_ns": 849537000
+        },
+        {
+          "round": 4,
+          "binary": "after",
+          "wall_ns": 1071700156,
+          "cpu_ns": 849054000
+        },
+        {
+          "round": 5,
+          "binary": "after",
+          "wall_ns": 1507392442,
+          "cpu_ns": 827958000
+        },
+        {
+          "round": 5,
+          "binary": "before",
+          "wall_ns": 1020862873,
+          "cpu_ns": 850424000
+        },
+        {
+          "round": 6,
+          "binary": "before",
+          "wall_ns": 970024978,
+          "cpu_ns": 852568000
+        },
+        {
+          "round": 6,
+          "binary": "after",
+          "wall_ns": 860441065,
+          "cpu_ns": 844189000
+        }
+      ]
+    },
+    {
+      "repository": "StartWiz",
+      "release": "v0.2.0",
+      "targets": [
+        "linux-arm64",
+        "linux-x64",
+        "macos-arm64",
+        "macos-x64",
+        "windows-arm64",
+        "windows-x64"
+      ],
+      "sha256": "b37c58df225ae03dbc0f2953327ae1ffdb8ec5fae23e47983f92e130b7ddf0de",
+      "stdout_sha256": "9bcb83c23e94e43b78179b6c1b81a2d8480dbecbfb85bd55740d0318e1c94145",
+      "samples": [
+        {
+          "round": 1,
+          "binary": "after",
+          "wall_ns": 1166907722,
+          "cpu_ns": 1140473000
+        },
+        {
+          "round": 1,
+          "binary": "before",
+          "wall_ns": 4035728891,
+          "cpu_ns": 3722009000
+        },
+        {
+          "round": 2,
+          "binary": "before",
+          "wall_ns": 3817461546,
+          "cpu_ns": 3707194000
+        },
+        {
+          "round": 2,
+          "binary": "after",
+          "wall_ns": 1187827140,
+          "cpu_ns": 1157675000
+        },
+        {
+          "round": 3,
+          "binary": "after",
+          "wall_ns": 1166052317,
+          "cpu_ns": 1151681000
+        },
+        {
+          "round": 3,
+          "binary": "before",
+          "wall_ns": 3827801049,
+          "cpu_ns": 3722238000
+        },
+        {
+          "round": 4,
+          "binary": "before",
+          "wall_ns": 4561187533,
+          "cpu_ns": 3731252000
+        },
+        {
+          "round": 4,
+          "binary": "after",
+          "wall_ns": 1187950763,
+          "cpu_ns": 1143269000
+        },
+        {
+          "round": 5,
+          "binary": "after",
+          "wall_ns": 1300505424,
+          "cpu_ns": 1166203000
+        },
+        {
+          "round": 5,
+          "binary": "before",
+          "wall_ns": 3820099411,
+          "cpu_ns": 3716306000
+        },
+        {
+          "round": 6,
+          "binary": "before",
+          "wall_ns": 3939417317,
+          "cpu_ns": 3707827000
+        },
+        {
+          "round": 6,
+          "binary": "after",
+          "wall_ns": 1202047453,
+          "cpu_ns": 1174564000
+        }
+      ]
+    }
+  ]
+}

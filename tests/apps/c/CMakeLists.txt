@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.16)
+project(Tally LANGUAGES C)
+add_executable(tally src/main.c)
+set_target_properties(tally PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED ON)
+if(WIN32)
+    target_link_libraries(tally PRIVATE ws2_32)
+endif()

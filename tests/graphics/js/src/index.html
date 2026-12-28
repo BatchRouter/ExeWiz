@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'">
+  <title>Orbit Lab</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <header><h1>Orbit Lab</h1><span>JavaScript / Electron</span><button id="run" disabled>Run all tests</button></header>
+  <main>
+    <section id="shape"><h2>Shape <span id="phase"></span></h2><div id="view"><canvas id="scene" width="500" height="500"></canvas></div></section>
+    <section><h2>Tally</h2><output id="count">0</output>
+      <nav><button id="add">Add →</button><button id="undo">Undo ←</button><button id="reset">Reset R</button></nav>
+    </section>
+    <section id="image"><h2>Image motion</h2><canvas id="track"></canvas></section>
+  </main>
+  <footer>
+    <div><span id="time"></span> <span id="metrics"></span></div>
+    <div id="status" role="status">Loading resources…</div>
+    <small id="renderer"></small>
+  </footer>
+</body>
+</html>

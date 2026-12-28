@@ -1,0 +1,8 @@
+// Apply the comparison profile to both clean builds before the Android DSL is finalized.
+beforeProject { project ->
+    project.pluginManager.withPlugin('com.android.application') {
+        def profile = project.providers.gradleProperty('orbitCmakeProfile').get()
+        project.android.defaultConfig.externalNativeBuild.cmake.arguments(
+            "-DCMAKE_PROJECT_orbit_INCLUDE:FILEPATH=${profile}".toString())
+    }
+}

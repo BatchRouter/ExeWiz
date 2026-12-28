@@ -1,0 +1,6 @@
+target	product	version	sha256	executable	first_width	first_height	repeat_width	repeat_height	removed
+linux-arm64	CopyWiz	0.5.0	c074f5f535cee74a3eb2bf8570213f4b706e2a307903d03b27ad84710c1125b3	copywiz-desktop	780	658	780	658	yes
+linux-arm64	ExeWiz	0.5.1	c8da26ca1c04d4a34a082d6419c0cb486e9b67bdaeebdf4e2f6e62b78da80d11	ExeWiz	740	730	740	730	yes
+linux-arm64	McpWiz	0.3.0	1a33ec1f35ffc0db90f4a5fe5c9a663275770618bd0665b837151817cc8a62fa	mcpwiz-desktop	1050	775	1050	775	yes
+linux-arm64	StartWiz	0.2.14	22f6d513c21e9c3507d1ab4d4b4ae939136881eadc643a0a2095e7f43b0417d2	StartWiz-Setup	500	530	500	530	yes
+linux-arm64	ZipWiz	0.3.7	b4a199ace123fc5c4874fb25060cc4aab96f792d969bc98e00e4820f8f7f9229	zipwiz-desktop	1110	710	1110	710	yes

@@ -1,0 +1,8 @@
+ExeWiz
+Copyright 2026 BatchRouter contributors
+https://batchrouter.com
+
+ExeWiz includes CoreWiz's Wiz UI and product marks derived from DesignWiz,
+ZipWiz format and model libraries, the Lua 5.4 interpreter, and other
+third-party components. See notices/README.md for the bundled font credits,
+dependency licenses and corresponding source links.

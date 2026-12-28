@@ -1,8 +1,12 @@
-"""Check the static Pages artifact and its pinned release URLs without network access."""
+"""Check what only the ExeWiz website needs, in the website that BuildWiz built in SITE.
 
+A run that publishes also checks that the release files are public. Nothing else uses the network.
+"""
+
+import os
 import re
 import sys
-import tomllib
+import urllib.request
 from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
@@ -10,16 +14,19 @@ from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree
 
 
-ROOT = Path(__file__).resolve().parents[1]
-SITE = ROOT / "site"
-VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
+SITE = Path(os.environ["SITE"]).resolve()
+# Keep public downloads on the verified release until the next assets are available.
+VERSION = "0.5.5"
 PUBLIC_URL = "https://batchrouter.github.io/ExeWiz/"
 SOURCE_URL = "https://github.com/BatchRouter/ExeWiz"
 RELEASE_URL = f"{SOURCE_URL}/releases/download/v{VERSION}/"
 REQUIRED_LINKS = {
-    f"{RELEASE_URL}ExeWiz-{VERSION}-{system}-{arch}.{extension}"
-    for system, extension in (("windows", "zip"), ("linux", "tar.gz"), ("macos", "tar.gz"))
-    for arch in ("x64", "arm64")
+    f"{RELEASE_URL}ExeWiz-{VERSION}-{name}"
+    for name in (
+        "windows-x64-setup.exe", "windows-arm64-setup.exe",
+        "macos-arm64.dmg", "macos-x64.dmg",
+        "linux-x64.deb", "linux-arm64.deb", "linux-x64.rpm", "linux-arm64.rpm",
+    )
 } | {
     f"{SOURCE_URL}/releases/tag/v{VERSION}",
     f"{RELEASE_URL}SHA256SUMS",
@@ -32,6 +39,8 @@ REQUIRED_ASSETS = {
     "assets/launcher.png",
     "assets/site.css",
     "assets/social-card.png",
+    "assets/wiz-analytics.css",
+    "assets/wiz-analytics.js",
     "assets/wiz-shell.css",
     "assets/wiz-inter.woff2",
     "sitemap.xml",
@@ -66,8 +75,10 @@ class Page(HTMLParser):
 
 
 def local_target(reference, parent):
-    if reference.startswith(PUBLIC_URL):
-        reference = reference.removeprefix(PUBLIC_URL)
+    # The missing page links from the main folder, since it can show at any depth.
+    for root in (PUBLIC_URL, urlsplit(PUBLIC_URL).path):
+        if reference.startswith(root):
+            reference, parent = reference.removeprefix(root), SITE
     url = urlsplit(reference)
     if url.scheme or url.netloc:
         return None
@@ -77,6 +88,16 @@ def local_target(reference, parent):
     if not target.is_relative_to(SITE):
         raise ValueError(f"reference leaves the site: {reference}")
     return target, unquote(url.fragment)
+
+
+def check_downloads():
+    errors = []
+    for link in sorted(link for link in REQUIRED_LINKS if link.startswith(RELEASE_URL)):
+        try:
+            urllib.request.urlopen(urllib.request.Request(link, method="HEAD"), timeout=30).close()
+        except OSError as error:
+            errors.append(f"{link} is not public: {error}")
+    return errors
 
 
 def check_site():
@@ -126,6 +147,8 @@ def check_site():
 if __name__ == "__main__":
     try:
         errors = check_site()
+        if os.environ.get("PUBLISH") == "true":
+            errors += check_downloads()
     except (OSError, ValueError, ElementTree.ParseError) as error:
         errors = [str(error)]
     if errors:

@@ -29,7 +29,7 @@ pub(super) fn candidate(
         .tempdir_in(parent)?;
     let raw = scratch.path().join("payload");
     let compressed = scratch.path().join("payload.zst");
-    let mut output = NamedTempFile::new_in(parent)?;
+    let mut output = staging_package(parent)?;
     let mut writer = ZipWriter::new(CappedWriter(output.as_file_mut()));
     let mut zip = ZipArchive::new(BufReader::new(standard.reopen()?))?;
     let options = Options {

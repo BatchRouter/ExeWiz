@@ -32,40 +32,17 @@ pub struct TestTarget {
 pub fn test_package(path: &Path) -> Result<TestReport> {
     let info =
         package::inspect(path).with_context(|| format!("Verify package {}", path.display()))?;
-    let results = info
-        .targets
-        .iter()
-        .map(|target| {
-            test_target(path, &info.digest, target)
-                .with_context(|| format!("Test {target} payload"))
-        })
-        .collect::<Result<_>>()?;
-
+    let mut results = Vec::with_capacity(info.targets.len());
+    package::test_builds(path, &info.digest, |directory, entry| {
+        results.push(test_staged(directory, entry)?);
+        Ok(())
+    })?;
     Ok(TestReport { info, results })
 }
 
-fn test_target(path: &Path, digest: &str, target: &str) -> Result<TestTarget> {
-    let temporary = tempfile::Builder::new()
-        .prefix("ewiz-test-")
-        .tempdir()
-        .context("Create a private temporary test directory")?;
-    let staged = test_staged(path, digest, target, &temporary.path().join("payload"));
-    let cleanup = temporary.close().context("Remove temporary test files");
-
-    match (staged, cleanup) {
-        (Ok(result), Ok(())) => Ok(result),
-        (Ok(_), Err(error)) | (Err(error), Ok(())) => Err(error),
-        (Err(error), Err(cleanup_error)) => Err(error.context(format!(
-            "Temporary file cleanup also failed: {cleanup_error:#}"
-        ))),
-    }
-}
-
-fn test_staged(path: &Path, digest: &str, target: &str, directory: &Path) -> Result<TestTarget> {
-    package::extract(path, digest, target, directory).context("Stage the verified build")?;
-    let entry = package::checked_runtime(path, digest, target, directory)
-        .context("Compare the staged files against the verified manifest")?;
-    crate::verify_portable(target, &entry.path)?;
+fn test_staged(directory: &Path, entry: crate::Entry) -> Result<TestTarget> {
+    crate::verify_portable(&entry.target, &entry.path)?;
+    let target = entry.target;
     let relative = entry
         .path
         .strip_prefix(directory)
@@ -81,7 +58,7 @@ fn test_staged(path: &Path, digest: &str, target: &str, directory: &Path) -> Res
     let (files, bytes) = count_files(directory).context("Measure the staged files")?;
 
     Ok(TestTarget {
-        target: target.to_owned(),
+        target,
         entry,
         files,
         bytes,
@@ -105,4 +82,64 @@ fn count_files(directory: &Path) -> Result<(usize, u64)> {
         }
     }
     Ok((files, bytes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Recipe, Source};
+
+    #[test]
+    fn staging_is_bound_to_the_inspected_path_and_always_cleans_up() {
+        let home = tempfile::tempdir().unwrap();
+        let root = home.path().join("input");
+        fs::create_dir(&root).unwrap();
+        fs::write(root.join("index.html"), "<h1>fixture</h1>").unwrap();
+        let mut recipe = Recipe {
+            id: "org.test.web".into(),
+            name: "Fixture".into(),
+            version: "1.0.0".into(),
+            mode: "run".into(),
+            update: None,
+            sources: vec![Source {
+                target: "web".into(),
+                root,
+                entry: "index.html".into(),
+            }],
+        };
+        let path = home.path().join("app.ewz");
+        let digest = package::pack(&recipe, &path, None).unwrap().digest;
+        let mut staged = None;
+        let failed = package::test_builds(&path, &digest, |dir, entry| {
+            assert_eq!(fs::read(entry.path)?, b"<h1>fixture</h1>");
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                assert_eq!(dir.metadata()?.permissions().mode() & 0o077, 0);
+            }
+            staged = Some(dir.to_owned());
+            anyhow::bail!("fixture check failed")
+        });
+        assert!(format!("{:#}", failed.unwrap_err()).contains("fixture check failed"));
+        assert!(!staged.unwrap().exists());
+
+        let replacement = home.path().join("replacement.ewz");
+        recipe.version = "1.0.1".into();
+        package::pack(&recipe, &replacement, None).unwrap();
+        let mut visited = false;
+        let changed = package::test_builds(&path, &digest, |_, _| {
+            fs::rename(&path, home.path().join("previous.ewz"))?;
+            fs::rename(&replacement, &path)?;
+            visited = true;
+            Ok(())
+        });
+        assert!(visited);
+        assert!(
+            changed
+                .unwrap_err()
+                .to_string()
+                .contains("changed since review")
+        );
+        assert!(package::test_builds(&path, &digest, |_, _| panic!("unapproved build")).is_err());
+    }
 }

@@ -1,0 +1,9 @@
+/target/
+/build/
+/out/
+/obj/
+/bin/
+/tally
+/tally.exe
+*.class
+__pycache__/

@@ -1,0 +1,102 @@
+{
+  "run": "https://github.com/BatchRouter/ExeWiz/actions/runs/50813590065",
+  "revision": "290bf7b042a0c40a1b659dbeebdbada59f35bdbf",
+  "hosts": [
+    {
+      "compiler": "go1.27.0",
+      "host": "darwin/amd64",
+      "package_bytes": 631,
+      "package_sha256": "183fecfe277a19f1e02405d2082d720921062e4c5855d5225e734fa431bdf9a2",
+      "targets": [
+        {
+          "Target": "darwin/amd64",
+          "Format": "Mach-O",
+          "Bytes": 2521600,
+          "BuildMS": 15750,
+          "Executed": true,
+          "Output": "darwin/amd64 literal argument native input"
+        }
+      ]
+    },
+    {
+      "compiler": "go1.27.0",
+      "host": "darwin/arm64",
+      "package_bytes": 631,
+      "package_sha256": "183fecfe277a19f1e02405d2082d720921062e4c5855d5225e734fa431bdf9a2",
+      "targets": [
+        {
+          "Target": "darwin/arm64",
+          "Format": "Mach-O",
+          "Bytes": 2430402,
+          "BuildMS": 4495,
+          "Executed": true,
+          "Output": "darwin/arm64 literal argument native input"
+        }
+      ]
+    },
+    {
+      "compiler": "go1.27.0",
+      "host": "linux/amd64",
+      "package_bytes": 631,
+      "package_sha256": "183fecfe277a19f1e02405d2082d720921062e4c5855d5225e734fa431bdf9a2",
+      "targets": [
+        {
+          "Target": "linux/amd64",
+          "Format": "ELF64",
+          "Bytes": 2367943,
+          "BuildMS": 4749,
+          "Executed": true,
+          "Output": "linux/amd64 literal argument native input"
+        }
+      ]
+    },
+    {
+      "compiler": "go1.27.0",
+      "host": "linux/arm64",
+      "package_bytes": 631,
+      "package_sha256": "183fecfe277a19f1e02405d2082d720921062e4c5855d5225e734fa431bdf9a2",
+      "targets": [
+        {
+          "Target": "linux/arm64",
+          "Format": "ELF64",
+          "Bytes": 2349579,
+          "BuildMS": 3364,
+          "Executed": true,
+          "Output": "linux/arm64 literal argument native input"
+        }
+      ]
+    },
+    {
+      "compiler": "go1.27.0",
+      "host": "windows/amd64",
+      "package_bytes": 631,
+      "package_sha256": "183fecfe277a19f1e02405d2082d720921062e4c5855d5225e734fa431bdf9a2",
+      "targets": [
+        {
+          "Target": "windows/amd64",
+          "Format": "PE",
+          "Bytes": 2522112,
+          "BuildMS": 6456,
+          "Executed": true,
+          "Output": "windows/amd64 literal argument native input"
+        }
+      ]
+    },
+    {
+      "compiler": "go1.27.0",
+      "host": "windows/arm64",
+      "package_bytes": 631,
+      "package_sha256": "183fecfe277a19f1e02405d2082d720921062e4c5855d5225e734fa431bdf9a2",
+      "targets": [
+        {
+          "Target": "windows/arm64",
+          "Format": "PE",
+          "Bytes": 2365440,
+          "BuildMS": 5582,
+          "Executed": true,
+          "Output": "windows/arm64 literal argument native input"
+        }
+      ]
+    }
+  ]
+}

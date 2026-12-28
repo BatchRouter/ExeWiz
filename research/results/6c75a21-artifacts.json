@@ -1,0 +1,24 @@
+{
+  "revision": "6c75a21b0cd2e70051c9dfe6f216a4e21d49756b",
+  "run": 50866869827,
+  "archive_digests": {
+    "independent-ubuntu-24.04": "sha256:40862824490fa944b0b409aea7826f5b8d41c2bb1d11262cb9563b837b3dd911",
+    "platform-tests-ubuntu-24.04": "sha256:00866b44f20f9798c5a52c9efaa3b7b3786c3ab9e0ed93bf905aeee039267e91",
+    "desktop-ubuntu-24.04": "sha256:5eaa19eb2df40601793e7ff4c0a629b119871a3c0b80023534b8302974da321d",
+    "independent-ubuntu-24.04-arm": "sha256:056bbf944ca0363a4d0ca299816920d07fe86cc900fb20b9de6ed1ddf6d960ff",
+    "platform-tests-ubuntu-24.04-arm": "sha256:50da967dd3d90a9866712b4f73f2f81822d66ee635986b3e6c91ae0016a28cc5",
+    "desktop-ubuntu-24.04-arm": "sha256:60e2f579f7cb7e74bdac367ef146fe1ef607f77535d4868cd3c00828d0873577",
+    "independent-windows-latest": "sha256:d34a353b0971df999de11820d0e35d23bfca2b928693be7a725e8eea857cc934",
+    "platform-tests-windows-latest": "sha256:882f01895cd29a6cfbb58380752ba7e47b254b91b9be3506edc3b462c8706c65",
+    "desktop-windows-latest": "sha256:63b357d941f60988992deb30b7b6347f05c65c7b4d609a31b89a28aa294a2909",
+    "independent-windows-11-arm": "sha256:b1fe4a5977286e7c1ca1a5b23c8103354a134369007685cb371f80f2cd9528a5",
+    "platform-tests-windows-11-arm": "sha256:26b158ccff534f6aab4e1387d109224f6b8097d07afabc6e1701ef79a94ca0c7",
+    "desktop-windows-11-arm": "sha256:6c4515f9e80faa8b5083f31385f021cd606e1ef6c636d3d6dcdc1568693a3672",
+    "independent-macos-26-intel": "sha256:fc4d5bdc5041c4934d32a9ec70313d42168385bc5b073c2eed3a2f29d77cc234",
+    "platform-tests-macos-26-intel": "sha256:f3c986096b2607441f722274005659b757e2e5a2de99159672585ad8706e200b",
+    "desktop-macos-26-intel": "sha256:395be9ebd61cc191f4de61fce7398846891de7e30710efa42ab5def452014bfd",
+    "independent-macos-26": "sha256:6959939b661e4e376089efe899e8500ce5ee661f53309112ac49b7243715c566",
+    "platform-tests-macos-26": "sha256:a0f39cb2deada2bb389c8721d8acc6dc3ce3ae40e1983d86cad2c926031d025d",
+    "desktop-macos-26": "sha256:1da58bc7fb523f24ec01e87bac69c0f202814e1dbe4114537f5624233679b0c9"
+  }
+}

@@ -363,19 +363,7 @@ fn check_export_location(source: &Path, destination: &Path) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn host_target() -> Result<String> {
-    let arch = match std::env::consts::ARCH {
-        "x86_64" => "x64",
-        "aarch64" => "arm64",
-        other => bail!("Unsupported host CPU {other}"),
-    };
-    let name = format!("{}-{arch}", std::env::consts::OS);
-    ensure!(
-        NATIVE_TARGETS.contains(&name.as_str()),
-        "Unsupported host {name}"
-    );
-    Ok(name)
-}
+pub(super) use exewiz::package::host_target;
 
 fn known_target(target: &str) -> bool {
     NATIVE_TARGETS.contains(&target) || format::is_portable_target(target)

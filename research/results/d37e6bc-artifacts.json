@@ -1,0 +1,24 @@
+{
+  "revision": "d37e6bc747eb8c98e89233ee6d8ee703c38df00e",
+  "run": 50861716140,
+  "archive_digests": {
+    "independent-ubuntu-24.04": "sha256:5869d0b206e68548d8aeecffdca512bb057306087abc51d83d7ff5b94f99ab64",
+    "platform-tests-ubuntu-24.04": "sha256:8eb489d620c931222b8f2e6eb1b5b935c9e712c510b655697037a96cc8ffd22b",
+    "desktop-ubuntu-24.04": "sha256:899bc86ffba2141fea2260fdeae0272eb974139535ecee3dd3780dd65c56120f",
+    "independent-ubuntu-24.04-arm": "sha256:1ded53818a4a8c913fcfe2a5d921bcf27e8a97fe09bd0810c02017ac96ad0309",
+    "platform-tests-ubuntu-24.04-arm": "sha256:80009ae6666cba5ef1799db1a8de9b835c72b6c90778f0570297f8d2cbfd7758",
+    "desktop-ubuntu-24.04-arm": "sha256:b6c225b501444e2deaea876d31b424245abd24d59c01b2772b38b127d2ebb1cd",
+    "independent-windows-latest": "sha256:19c7948db3dc7a3046debdbc4bdcde0a24ee6d576d804ccb48248caed7e61a8b",
+    "platform-tests-windows-latest": "sha256:f73b21524f3f354202536acaf6ea4c1b068fa5c94772d48a6d03f11120370d15",
+    "desktop-windows-latest": "sha256:951d7f7722c52d29d2df370d1b18d69445ce69ef3788227620cb9c158558b2ef",
+    "independent-windows-11-arm": "sha256:f55f821c9ebd4c1f66daec7a0cd44cb16938b031ac001fe4f08cde1900ffcc27",
+    "platform-tests-windows-11-arm": "sha256:f1f17fa444cfa11b1240be23aba354c1f099860b8127dd228f2a141186845754",
+    "desktop-windows-11-arm": "sha256:b8d76dd6521bc76cebd13e9f6f0d4e058675ebecc6c275f4e706a4c8172a497f",
+    "independent-macos-26-intel": "sha256:0a60c76f3aa5c50615bae19b2f73bde5cce892bb06e9cbcbc561cb075adb0439",
+    "platform-tests-macos-26-intel": "sha256:8eadda9d4b5a8a9f709b6943a4c8644970f1ad22e4c42142ad200e0dd38df923",
+    "desktop-macos-26-intel": "sha256:c14461117ef07fc15f840792b1b242b086f404d4a5313fa4b77675bdd5e6ccc4",
+    "independent-macos-26": "sha256:afdd05fff13c9ea4c5e240cfbf2c764ab57384efb431338ef38f4375b02fc6a0",
+    "platform-tests-macos-26": "sha256:274d300b05136a89e6b2947b5c1caa23a5153bd0ee00f550b7760c38f220f9c7",
+    "desktop-macos-26": "sha256:32b2403b6c14033c24442bea3723f733a44b133bc99df1dc54d4fbc68a0bbbe5"
+  }
+}

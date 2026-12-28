@@ -1,0 +1,922 @@
+{
+  "schema": "ewz-qualification-1",
+  "platform": "linux-x64",
+  "language": "js",
+  "execution": "Node compatibility",
+  "package_sha256": "258f488772c096fbdbbe60cba20a2adf1e82caa526ef9e23a3b5b8bf27498ecc",
+  "build_ms": 2.6181669999999997,
+  "started_unix_ms": 1797868575370,
+  "sdk": "1",
+  "cases": [
+    {
+      "id": "B01",
+      "area": "Build",
+      "name": "Package identity",
+      "evidence": "Host",
+      "expected": "Match every source byte and manifest against the reviewed fixture before invoking a compiler.",
+      "status": "pass",
+      "ms": 0.006528,
+      "detail": "258f488772c096fbdbbe60cba20a2adf1e82caa526ef9e23a3b5b8bf27498ecc"
+    },
+    {
+      "id": "B02",
+      "area": "Build",
+      "name": "Native executable",
+      "evidence": "Host",
+      "expected": "Verify executable format and CPU match the actual host. Mark interpreted and runtime profiles separately.",
+      "status": "runtime",
+      "ms": null,
+      "detail": "Node compatibility"
+    },
+    {
+      "id": "B03",
+      "area": "Build",
+      "name": "Reproducible input",
+      "evidence": "Lab",
+      "expected": "Repack on every OS and compare the complete digest, path case, modes, line endings and archive metadata.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "B04",
+      "area": "Build",
+      "name": "Independent program",
+      "evidence": "Lab",
+      "expected": "Package a new program without editing ExeWiz. Compare output, files and exits against a direct build.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "B05",
+      "area": "Build",
+      "name": "Toolchain bootstrap",
+      "evidence": "Lab",
+      "expected": "On a clean account install a pinned compiler pack, verify provenance, then build with no network and an empty cache.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "B06",
+      "area": "Build",
+      "name": "Dependencies",
+      "evidence": "Lab",
+      "expected": "Resolve exact versions, transitive licenses, target libraries and resources. Reject missing, conflicting or altered inputs.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "B07",
+      "area": "Build",
+      "name": "Cache invalidation",
+      "evidence": "Lab",
+      "expected": "Change source, SDK, target, compiler or feature flags. Rebuild only affected entries. Recover from corrupt or interrupted writes.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "B08",
+      "area": "Build",
+      "name": "Unsupported features",
+      "evidence": "Lab",
+      "expected": "Report absent SDK functions, missing CPU features and unsupported runtime behavior before launch. Never silently emulate.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "B09",
+      "area": "Build",
+      "name": "ABI and linking",
+      "evidence": "Lab",
+      "expected": "Check calling convention, integer widths, alignment, struct layout, callbacks, ownership, symbol visibility and dynamic library discovery.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "B10",
+      "area": "Build",
+      "name": "Language runtime",
+      "evidence": "Lab",
+      "expected": "Exercise reflection, generated code, exceptions, garbage collection, generics, async and native extensions with precise exclusions per adapter.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "B11",
+      "area": "Build",
+      "name": "Diagnostics",
+      "evidence": "Lab",
+      "expected": "Syntax and linker errors include original source locations and useful remedies. No partially built app is runnable.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "L01",
+      "area": "Logic",
+      "name": "Functions and state",
+      "evidence": "Language",
+      "expected": "Add twice, undo, reset and compare each result with the expected integer.",
+      "status": "pass",
+      "ms": 567.945814,
+      "detail": ""
+    },
+    {
+      "id": "L02",
+      "area": "Logic",
+      "name": "Numeric limits",
+      "evidence": "Language",
+      "expected": "Clamp decrement at zero and increment at 999. Reject invalid actions.",
+      "status": "pass",
+      "ms": 209.475738,
+      "detail": ""
+    },
+    {
+      "id": "L03",
+      "area": "Logic",
+      "name": "Signed arithmetic",
+      "evidence": "Language",
+      "expected": "Check 480 signed 16-bit divisions including both extrema and negative odd samples against independent reference bytes.",
+      "status": "pass",
+      "ms": 71.748689,
+      "detail": ""
+    },
+    {
+      "id": "L04",
+      "area": "Logic",
+      "name": "Integer and float oracles",
+      "evidence": "Lab",
+      "expected": "Test overflow policy, shifts, endian order, rounding, NaNs, infinity, signed zero, subnormals, conversions and allowed ULP errors.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "L05",
+      "area": "Logic",
+      "name": "Collections and control flow",
+      "evidence": "Lab",
+      "expected": "Compare recursion, branches, closures, sort order, duplicates, empty and large collections against golden answers.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "L06",
+      "area": "Logic",
+      "name": "Text semantics",
+      "evidence": "Lab",
+      "expected": "Round-trip combining marks, emoji, RTL and embedded zeros. Check normalization, indexing, invalid UTF-8 and Unicode case rules.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "L07",
+      "area": "Logic",
+      "name": "Serialization",
+      "evidence": "Host",
+      "expected": "Round-trip a nested JSON record containing Unicode, null and a large integer. Reject malformed JSON.",
+      "status": "pass",
+      "ms": 0.057794000000000005,
+      "detail": ""
+    },
+    {
+      "id": "L08",
+      "area": "Logic",
+      "name": "Time and locale",
+      "evidence": "Lab",
+      "expected": "Verify UTC, time zones, daylight transitions, leap dates, decimal separators, collation and a changed clock.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "L09",
+      "area": "Logic",
+      "name": "Cross-language parity",
+      "evidence": "Lab",
+      "expected": "Compare every language with independent golden vectors and a direct build using identical versioned inputs and tolerances.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "S01",
+      "area": "Storage",
+      "name": "SDK save and reload",
+      "evidence": "Host",
+      "expected": "Save and replace a record under an isolated test slot, then read the exact final value. Leave visible Tally data alone.",
+      "status": "pass",
+      "ms": 19.028418,
+      "detail": ""
+    },
+    {
+      "id": "S02",
+      "area": "Storage",
+      "name": "SDK boundaries",
+      "evidence": "Host",
+      "expected": "Reject traversal and invalid slot names. Keep writes in the private save directory.",
+      "status": "pass",
+      "ms": 0.011927,
+      "detail": ""
+    },
+    {
+      "id": "S03",
+      "area": "Storage",
+      "name": "Unicode paths",
+      "evidence": "Host",
+      "expected": "Create, rename, read and delete a file with spaces, accented characters and non-Latin text. Compare all bytes.",
+      "status": "pass",
+      "ms": 0.24191,
+      "detail": ""
+    },
+    {
+      "id": "S04",
+      "area": "Storage",
+      "name": "Binary I/O",
+      "evidence": "Language",
+      "expected": "Read a 2,000-byte fixture and return exactly the expected length and UTF-8 header.",
+      "status": "pass",
+      "ms": 152.189259,
+      "detail": ""
+    },
+    {
+      "id": "S05",
+      "area": "Storage",
+      "name": "Truncated input",
+      "evidence": "Language",
+      "expected": "Reject short input with exit 2 and no stale or partial result file.",
+      "status": "pass",
+      "ms": 188.23709399999998,
+      "detail": ""
+    },
+    {
+      "id": "S06",
+      "area": "Storage",
+      "name": "Filesystem semantics",
+      "evidence": "Lab",
+      "expected": "Test case and normalization collisions, long paths, reserved names, symlinks, hard links, hidden files, metadata and open-file locks.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "S07",
+      "area": "Storage",
+      "name": "Durability",
+      "evidence": "Lab",
+      "expected": "Interrupt a save, exhaust a quota and deny writes. Last valid data survives. Atomic replacement works across restarts.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "S08",
+      "area": "Storage",
+      "name": "Data migration",
+      "evidence": "Lab",
+      "expected": "Open real older save schemas, migrate once, roll back and recover corrupt saves. Separate user accounts and application IDs.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "S09",
+      "area": "Storage",
+      "name": "Large and remote data",
+      "evidence": "Lab",
+      "expected": "Verify sparse and over-4-GiB files, streaming memory bounds, removable media disconnect, remote share loss and retry.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "S10",
+      "area": "Storage",
+      "name": "Databases and archives",
+      "evidence": "Lab",
+      "expected": "Exercise transactions, locking, rollback, migration, compression, checksums and partial reads on declared formats.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "P01",
+      "area": "Process",
+      "name": "Invalid command",
+      "evidence": "Language",
+      "expected": "Unknown action returns 2 with empty standard output and preserves user data.",
+      "status": "pass",
+      "ms": 167.070933,
+      "detail": ""
+    },
+    {
+      "id": "P02",
+      "area": "Process",
+      "name": "Concurrent children",
+      "evidence": "Language",
+      "expected": "Run independent counts in parallel. Require each result to match its own request.",
+      "status": "pass",
+      "ms": 242.033435,
+      "detail": ""
+    },
+    {
+      "id": "P03",
+      "area": "Process",
+      "name": "Monotonic time",
+      "evidence": "Host",
+      "expected": "A short timer advances monotonically and records actual elapsed time.",
+      "status": "pass",
+      "ms": 13.867191,
+      "detail": "13.85 ms"
+    },
+    {
+      "id": "P04",
+      "area": "Process",
+      "name": "Worker synchronization",
+      "evidence": "Host",
+      "expected": "Deliver distinct worker messages through a bounded channel and join every worker without lost or duplicated work.",
+      "status": "pass",
+      "ms": 6.52445,
+      "detail": ""
+    },
+    {
+      "id": "P05",
+      "area": "Process",
+      "name": "Terminal contract",
+      "evidence": "Lab",
+      "expected": "Verify quoted Unicode arguments, working directory, pipes, EOF, stderr separation, binary stdin, nonzero exits, Ctrl+C and TTY detection.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "P06",
+      "area": "Process",
+      "name": "TUI",
+      "evidence": "Lab",
+      "expected": "Exercise terminal resize, small terminals, redirected output, color modes, keyboard navigation and terminal restoration on crash.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "P07",
+      "area": "Process",
+      "name": "Cancellation and timeout",
+      "evidence": "Lab",
+      "expected": "Cancel builds, transfers and workers while busy. Enforce deadlines, reap descendants and check cleanup.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "P08",
+      "area": "Process",
+      "name": "Load and memory",
+      "evidence": "Lab",
+      "expected": "Stress thread pools, atomics, reentrancy, allocations, recursion and bounded queues. Check races, leaks, deadlocks and backpressure.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "P09",
+      "area": "Process",
+      "name": "Lifecycle",
+      "evidence": "Device",
+      "expected": "Verify second launch, multiple windows, backgrounding, sleep, wake, logout, shutdown, crash restart and session recovery.",
+      "status": "device",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "N01",
+      "area": "Network",
+      "name": "TCP loopback",
+      "evidence": "Host",
+      "expected": "Send a framed binary request through a local socket. Read exactly the expected reply within a deadline.",
+      "status": "pass",
+      "ms": 0.27157899999999996,
+      "detail": "5 bytes sent, 4 received"
+    },
+    {
+      "id": "N02",
+      "area": "Network",
+      "name": "HTTP loopback",
+      "evidence": "Host",
+      "expected": "Fetch a local HTTP response with status, headers and a Unicode body. Verify exact bytes and content length.",
+      "status": "pass",
+      "ms": 0.152895,
+      "detail": "59 bytes sent, 62 received"
+    },
+    {
+      "id": "N03",
+      "area": "Network",
+      "name": "UDP loopback",
+      "evidence": "Host",
+      "expected": "Exchange a binary datagram and check sender address, length and payload.",
+      "status": "pass",
+      "ms": 0.07258300000000001,
+      "detail": "5 bytes via UDP"
+    },
+    {
+      "id": "N04",
+      "area": "Network",
+      "name": "Read timeout",
+      "evidence": "Host",
+      "expected": "Leave a local connection idle. Require a timeout instead of a hang or false success.",
+      "status": "pass",
+      "ms": 51.191994,
+      "detail": "Read timed out as expected"
+    },
+    {
+      "id": "N05",
+      "area": "Network",
+      "name": "IPv6 loopback",
+      "evidence": "Host",
+      "expected": "Connect over the IPv6 loopback interface and verify the peer. Record unavailable IPv6 explicitly.",
+      "status": "pass",
+      "ms": 0.165261,
+      "detail": "IPv6 loopback"
+    },
+    {
+      "id": "N06",
+      "area": "Network",
+      "name": "Name resolution",
+      "evidence": "Lab",
+      "expected": "Use a controlled resolver for IPv4, IPv6, IDNA, missing names, address changes and delayed responses.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "N07",
+      "area": "Network",
+      "name": "HTTPS and trust",
+      "evidence": "Lab",
+      "expected": "Use a local test CA. Verify success for the intended name and rejection of expired, untrusted or mismatched certificates.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "N08",
+      "area": "Network",
+      "name": "Real transport failures",
+      "evidence": "Lab",
+      "expected": "Inject offline mode, latency, throttling, packet loss, disconnect and reconnection. Verify retry limits, cancellation and idempotence.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "N09",
+      "area": "Network",
+      "name": "HTTP semantics",
+      "evidence": "Lab",
+      "expected": "Test redirects, pagination, status errors, compression, chunking, ranges, bounded uploads, resumption and rate limits.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "N10",
+      "area": "Network",
+      "name": "Streaming and IPC",
+      "evidence": "Lab",
+      "expected": "Exercise WebSockets, server events, local sockets or named pipes, message framing, split reads and orderly close where supported.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "N11",
+      "area": "Network",
+      "name": "Proxy and policy",
+      "evidence": "Permission",
+      "expected": "Test an authorized proxy, firewall denial, network change and restricted local-network access. Verify credential boundaries and no unexpected traffic.",
+      "status": "permission",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "N12",
+      "area": "Network",
+      "name": "Language bindings",
+      "evidence": "Lab",
+      "expected": "Run socket and HTTP fixtures through each adapter itself. Host loopback success alone gives no language binding credit.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "G01",
+      "area": "Graphics",
+      "name": "Shader compilation",
+      "evidence": "Window",
+      "expected": "Compile and link the actual vertex and fragment shaders. Record the graphics backend, renderer and version.",
+      "status": "pass",
+      "ms": 0.0,
+      "detail": "llvmpipe (LLVM 20.1.2, 256 bits) • 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5"
+    },
+    {
+      "id": "G02",
+      "area": "Graphics",
+      "name": "Cube to sphere",
+      "evidence": "Window",
+      "expected": "Sample rendered pixels across a complete rotating morph cycle. Require visible color variation and changed frames.",
+      "status": "pass",
+      "ms": 9933.771331,
+      "detail": "4 distinct framebuffer samples"
+    },
+    {
+      "id": "G03",
+      "area": "Graphics",
+      "name": "Moving images",
+      "evidence": "Window",
+      "expected": "Capture the moving image panel at separate times. Require distinct nonblank pixels.",
+      "status": "pass",
+      "ms": 9933.771331,
+      "detail": "4 distinct framebuffer samples"
+    },
+    {
+      "id": "G04",
+      "area": "Graphics",
+      "name": "Frame delivery",
+      "evidence": "Window",
+      "expected": "Record a complete timed window, frame count, FPS, median and p95 interval, slow frames and raw samples.",
+      "status": "pass",
+      "ms": 9933.771331,
+      "detail": "2.0 FPS • p95 210.0 ms"
+    },
+    {
+      "id": "G05",
+      "area": "Graphics",
+      "name": "RGBA math",
+      "evidence": "Language",
+      "expected": "Compare all 256 premultiplied pixels against an integer oracle across the entire alpha range.",
+      "status": "pass",
+      "ms": 80.112667,
+      "detail": ""
+    },
+    {
+      "id": "G06",
+      "area": "Graphics",
+      "name": "Image codec",
+      "evidence": "Host",
+      "expected": "Encode and decode known RGBA pixels as PNG and match dimensions and bytes. Reject a broken header.",
+      "status": "pass",
+      "ms": 1.5058,
+      "detail": ""
+    },
+    {
+      "id": "G07",
+      "area": "Graphics",
+      "name": "GPU correctness",
+      "evidence": "Lab",
+      "expected": "Verify shaders, buffers, texture sampling, depth, blending, clipping, render targets, resize and readback against reference images with tolerances.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "G08",
+      "area": "Graphics",
+      "name": "Displays and recovery",
+      "evidence": "Device",
+      "expected": "Test hardware and software renderers, DPI changes, multiple monitors, fullscreen, HDR, vsync, device loss and context recreation.",
+      "status": "device",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "G09",
+      "area": "Graphics",
+      "name": "Image formats",
+      "evidence": "Lab",
+      "expected": "Check orientation, metadata, color profiles, alpha, animated frames, huge images, corrupt input and resource limits for each supported codec.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "G10",
+      "area": "Graphics",
+      "name": "Language rendering",
+      "evidence": "Lab",
+      "expected": "Execute per-language native drawing and GPU bindings. A shared host renderer measures a different workload.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "A01",
+      "area": "Media",
+      "name": "PCM buffer",
+      "evidence": "Language",
+      "expected": "Verify little-endian mono PCM output against all 480 reference samples and preserve exact buffer size.",
+      "status": "pass",
+      "ms": 7585.633061,
+      "detail": ""
+    },
+    {
+      "id": "A02",
+      "area": "Media",
+      "name": "Audio output",
+      "evidence": "Device",
+      "expected": "Play a consented, volume-limited test tone. Measure sample rate, channels, drift, latency, clipping and dropped buffers with loopback capture.",
+      "status": "device",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "A03",
+      "area": "Media",
+      "name": "Input and routing",
+      "evidence": "Permission",
+      "expected": "Exercise microphone denial, consent and revocation, device changes, mute, Bluetooth and unplugging. Retain no recordings.",
+      "status": "permission",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "A04",
+      "area": "Media",
+      "name": "Video and sync",
+      "evidence": "Device",
+      "expected": "Decode reference clips, seek, pause, resize and loop. Measure dropped frames, hardware fallback and audio/video sync.",
+      "status": "device",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "A05",
+      "area": "Media",
+      "name": "Camera and capture",
+      "evidence": "Permission",
+      "expected": "Test mock and physical camera streams, denial, screen sharing indicators, exclusive devices and cleanup on close.",
+      "status": "permission",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "U01",
+      "area": "Desktop",
+      "name": "Tally interaction",
+      "evidence": "Device",
+      "expected": "Click and keyboard-test Add, Undo and Reset, verify focus, then close and reopen to check saved state.",
+      "status": "device",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "U02",
+      "area": "Desktop",
+      "name": "Input methods",
+      "evidence": "Device",
+      "expected": "Test pointer, keyboard layouts, IME composition, touch, stylus, wheel, drag and drop, controller and focus transitions.",
+      "status": "device",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "U03",
+      "area": "Desktop",
+      "name": "Accessibility",
+      "evidence": "Device",
+      "expected": "Verify names, roles, reading order, focus, shortcuts, zoom, contrast, screen readers and reduced motion on each OS.",
+      "status": "device",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "U04",
+      "area": "Desktop",
+      "name": "Layout and localization",
+      "evidence": "Device",
+      "expected": "Inspect narrow and high-DPI windows, long translations, bidirectional text, font fallback, theme changes and scaling.",
+      "status": "device",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "U05",
+      "area": "Desktop",
+      "name": "OS integration",
+      "evidence": "Permission",
+      "expected": "Exercise file picker cancellation, clipboard, notifications, links, printers, default handlers and recent files without changing unrelated settings.",
+      "status": "permission",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "U06",
+      "area": "Desktop",
+      "name": "Automation and agents",
+      "evidence": "Lab",
+      "expected": "Check typed MCP discovery, version negotiation, missing tools, workspace limits, denied writes, bounded output and cancellation.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "U07",
+      "area": "Desktop",
+      "name": "Input responsiveness",
+      "evidence": "Lab",
+      "expected": "Trace input to present while building, downloading, animating and cancelling. Account for dropped input and blocked UI time.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "R01",
+      "area": "Release",
+      "name": "First launch",
+      "evidence": "Lab",
+      "expected": "On a clean standard-user account test bootstrap, file association, double-click, CLI, menu icon, no developer tools and useful diagnostics.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "R02",
+      "area": "Release",
+      "name": "Install and removal",
+      "evidence": "Lab",
+      "expected": "Verify published digests, app identity, CLI companion, install, launch, clean removal, preserved originals, user settings and reinstall.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "R03",
+      "area": "Release",
+      "name": "Update and rollback",
+      "evidence": "Lab",
+      "expected": "Exercise signed upgrades, interrupted downloads, partial writes, previous release recovery and settings preservation.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "R04",
+      "area": "Release",
+      "name": "Package rejection",
+      "evidence": "Lab",
+      "expected": "Reject malformed manifests, wrong architectures, modified bytes, missing notices, duplicate paths and excessive decompressed size before launch.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "R05",
+      "area": "Release",
+      "name": "OS trust",
+      "evidence": "Permission",
+      "expected": "Verify origin metadata, signature identity, Windows prompts, Gatekeeper, notarization and Linux execution policy on clean machines.",
+      "status": "permission",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "R06",
+      "area": "Release",
+      "name": "Isolation and privacy",
+      "evidence": "Lab",
+      "expected": "Verify least privilege for compiler and app, offline policy, scoped files, no secret inheritance, opt-in telemetry and redacted reports.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "R07",
+      "area": "Release",
+      "name": "Resource budgets",
+      "evidence": "Lab",
+      "expected": "Measure cold and warm starts, build and launch latency, CPU, peak memory, disk, network, handles and long-run growth against agreed limits.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "R08",
+      "area": "Release",
+      "name": "Power and thermal",
+      "evidence": "Device",
+      "expected": "Run on battery and AC, log power mode and throttling, suspend mid-task and verify safe recovery.",
+      "status": "device",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "R09",
+      "area": "Release",
+      "name": "Compatibility matrix",
+      "evidence": "Lab",
+      "expected": "Test minimum and current OS versions on supported CPUs with clean, upgraded and restricted accounts. Track each missing cell.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    },
+    {
+      "id": "R10",
+      "area": "Release",
+      "name": "Recovery and evidence",
+      "evidence": "Lab",
+      "expected": "Crash a disposable test build. Require useful diagnostics, bounded logs, exportable reports, reproducible inputs and no private paths or secrets.",
+      "status": "planned",
+      "ms": null,
+      "detail": ""
+    }
+  ],
+  "graphics": {
+    "fps": 2.0135139276620375,
+    "frame_intervals_ms": [
+      176.276746,
+      209.99003,
+      153.434445,
+      169.44183700000002,
+      151.44212000000002,
+      133.826554,
+      100.942134,
+      88.015372,
+      93.122904,
+      88.60584200000001,
+      111.196349,
+      107.257976,
+      155.307552,
+      7636.9199229999995,
+      98.39097199999999,
+      106.37393900000001,
+      57.351574,
+      71.367274,
+      77.641821,
+      145.978499
+    ],
+    "frames": 20,
+    "median_ms": 107.257976,
+    "over_33_ms": 20,
+    "p95_ms": 209.99003,
+    "panel_points": [
+      331.34375,
+      166.0
+    ],
+    "pixels_per_point": 1.0,
+    "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+    "sample_fingerprints": [
+      [
+        [
+          13913450463300672646,
+          196
+        ],
+        [
+          14399437728710409052,
+          174
+        ]
+      ],
+      [
+        [
+          17442098056051107438,
+          213
+        ],
+        [
+          10357579737309557728,
+          174
+        ]
+      ],
+      [
+        [
+          8869916772732956259,
+          208
+        ],
+        [
+          2745548077681475249,
+          174
+        ]
+      ],
+      [
+        [
+          17682055694274517402,
+          198
+        ],
+        [
+          13739840110364690449,
+          174
+        ]
+      ]
+    ],
+    "seconds": 9.933771330999999,
+    "version": "4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5"
+  },
+  "qualified": false
+}

@@ -8,3 +8,10 @@
 *.yml text eol=lf
 *.lua text eol=lf
 *.wat text eol=lf
+
+# Preserve identical source bytes across Windows and Unix checkouts.
+tests/orbit/** text=auto eol=lf
+tests/orbit/**/*.png binary
+
+# Packages include some of these files, and the pinned digests cover their bytes.
+scripts/ewz/** text=auto eol=lf

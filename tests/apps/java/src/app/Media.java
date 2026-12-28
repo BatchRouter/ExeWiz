@@ -1,0 +1,20 @@
+package app;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+public final class Media {
+    public static void transform() throws java.io.IOException {
+        byte[] b = Files.readAllBytes(Path.of("input.bin"));
+        if (b.length != 2000) System.exit(2);
+        for (int i = 16; i < 1040; i += 4)
+            for (int j = i; j < i + 3; j++)
+                b[j] = (byte)(((b[j] & 255) * (b[i+3] & 255) + 127) / 255);
+        ByteBuffer pcm = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN);
+        for (int i = 1040; i < b.length; i += 2)
+            pcm.putShort(i, (short)(pcm.getShort(i) * 0.5));
+        Files.write(Path.of("output.bin"), b);
+    }
+}

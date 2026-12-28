@@ -1,0 +1,163 @@
+name: Native source experiment
+on:
+  pull_request:
+    paths:
+      - research/native/**
+      - sdk/**
+      - tests/apps/**
+      - src/main.rs
+      - src/package.rs
+      - src/package/native.rs
+      - src/lab.rs
+      - src/lab/**
+      - scripts/check_lab.py
+      - scripts/check_source_go.py
+      - scripts/check_source.py
+      - scripts/check_suite.py
+      - research/reports/EWZ platform qualification.md
+      - .github/workflows/native-source.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Native source on ${{ matrix.host }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, host: linux/amd64}
+          - {runner: ubuntu-24.04-arm, host: linux/arm64}
+          - {runner: windows-latest, host: windows/amd64}
+          - {runner: windows-11-arm, host: windows/arm64}
+          - {runner: macos-26-intel, host: darwin/amd64}
+          - {runner: macos-26, host: darwin/arm64}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.0'
+          cache: false
+      - name: Compile the same package and run the native program
+        working-directory: research/native
+        env:
+          GOTOOLCHAIN: local
+          GOPROXY: 'off'
+          EXPECTED_HOST: ${{ matrix.host }}
+        run: go run probe.go
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Provision Native Image where the JDK 25 community build is available
+        if: matrix.host != 'darwin/amd64' && matrix.host != 'windows/arm64'
+        shell: pwsh
+        env:
+          EXPECTED_HOST: ${{ matrix.host }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          # Community release graal-25.6.5.1. Check the archive before extraction.
+          $assets = @{
+            'linux/amd64' = @('linux-x64_bin.tar.gz', 'd792848db26f1602f0a5cf2cd9279d9a652d32ab450d891ce616c9ca67e359d0')
+            'linux/arm64' = @('linux-aarch64_bin.tar.gz', 'd8e6edf0009bb5d70c6a670eb030d36aa804795427306434c0f7f63c01435307')
+            'darwin/arm64' = @('macos-aarch64_bin.tar.gz', '19ef5175f18fe2a957a5ec4cc3dd263a164e88ae621cf80ee1c715ede72469f0')
+            'windows/amd64' = @('windows-x64_bin.zip', '1f534c46337f838880553c47f973a3d769b4058036288afcec930e2abddf06a1')
+          }
+          $suffix, $hash = $assets[$env:EXPECTED_HOST]
+          $archive = Join-Path $env:RUNNER_TEMP $suffix
+          $jdk = Join-Path $env:RUNNER_TEMP 'graal-ce'
+          curl -fsSL --retry 3 --max-time 300 -o $archive "https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.6.5.1/graalvm-community-jdk-25i6-25.0.5.1_$suffix"
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $hash) { throw 'Incorrect JDK digest' }
+          New-Item -ItemType Directory -Path $jdk | Out-Null
+          tar -xf $archive --strip-components=1 -C $jdk
+          if ($IsMacOS) { $jdk = Join-Path $jdk 'Contents/Home' }
+          (Join-Path $jdk 'bin') >> $env:GITHUB_PATH
+          "JAVA_HOME=$jdk" >> $env:GITHUB_ENV
+      - name: Set up a private Linux display
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libx11-dev libxcursor-dev libxi-dev libxrandr-dev libgl1-mesa-dev libegl-dev libgl1-mesa-dri xvfb xauth
+      - name: Build the native CLI and check the SDK samples
+        shell: pwsh
+        env:
+          EXPECTED_HOST: ${{ matrix.host }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $arch = if ($env:EXPECTED_HOST.EndsWith('/arm64')) { 'arm64' } else { 'x64' }
+          if ($IsWindows) {
+            $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+            $vs = & $vswhere -latest -products '*' -property installationPath
+            Import-Module "$vs/Common7/Tools/Microsoft.VisualStudio.DevShell.dll"
+            Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments "-arch=$arch -host_arch=$arch"
+          }
+          $cpu = if ($arch -eq 'arm64') { 'aarch64' } else { 'x86_64' }
+          $platform = if ($IsWindows) { 'pc-windows-msvc' } elseif ($IsMacOS) { 'apple-darwin' } else { 'unknown-linux-gnu' }
+          $env:RUSTUP_TOOLCHAIN = "stable-$cpu-$platform"
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal
+          cargo build --locked --bin ewiz
+          $samples = @('rust', 'go', 'c', 'cpp', 'csharp', 'python', 'js')
+          if ($env:EXPECTED_HOST -notin @('darwin/amd64', 'windows/arm64')) { $samples += 'java' }
+          if ($IsWindows) {
+            python scripts/check_lab.py target/debug/ewiz.exe @samples
+            python scripts/check_source_go.py target/debug/ewiz.exe
+            python scripts/check_source.py target/debug/ewiz.exe --profile all --expected-host $env:EXPECTED_HOST --report independent.json
+            python scripts/check_suite.py target/debug/ewiz.exe reports @samples
+            # This driver stays in this temporary job, beside the test executable only.
+            $hashes = @{
+              arm64 = 'b71d3817287eb3ef0f4306b777f68a11e3674e9c1e869e5c83717b60adc15576'
+              x64 = '904093888e5ddd8a07388929341a75499f45ff6c5c2927fe2ad071a6ad004de8'
+            }
+            $archive = Join-Path $env:RUNNER_TEMP 'llvmpipe.7z'
+            curl.exe -fsSL --retry 3 --max-time 300 -o $archive "https://github.com/mmozeiko/build-mesa/releases/download/26.3.2/mesa-llvmpipe-$arch-26.3.2.7z"
+            if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $hashes[$arch]) { throw 'Incorrect Mesa archive' }
+            7z e $archive opengl32.dll -otarget/debug -y
+            if (!(Test-Path target/debug/opengl32.dll)) { throw 'Missing OpenGL software driver' }
+            python scripts/check_suite.py target/debug/ewiz.exe desktop-reports @samples --window
+          } else {
+            python3 scripts/check_lab.py target/debug/ewiz @samples
+            python3 scripts/check_source_go.py target/debug/ewiz
+            python3 scripts/check_source.py target/debug/ewiz --profile all --expected-host $env:EXPECTED_HOST --report independent.json
+            python3 scripts/check_suite.py target/debug/ewiz reports @samples
+            if ($IsLinux) {
+              xvfb-run -a -s '-screen 0 1280x920x24 -noreset -nolisten tcp' python3 scripts/check_suite.py target/debug/ewiz desktop-reports @samples --window
+            } else {
+              python3 scripts/check_suite.py target/debug/ewiz desktop-reports @samples --window
+            }
+          }
+      - name: Keep the independent compiler comparison
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: independent-${{ matrix.runner }}
+          path: independent.json
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Keep the per-language reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: platform-tests-${{ matrix.runner }}
+          path: reports/*.json
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Keep the window reports separately
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: desktop-${{ matrix.runner }}
+          path: desktop-reports/*.json
+          retention-days: 7
+          if-no-files-found: warn

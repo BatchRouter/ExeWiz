@@ -83,6 +83,19 @@ pub(super) fn check_entry(
                 "Lua entry must be UTF-8 text without NUL bytes"
             );
         }
+        _ => check_executable(target, entry, length, read)?,
+    }
+    Ok(binary)
+}
+
+/// Also used to check the output of a lab compiler before running it.
+pub(super) fn check_executable(
+    target: &str,
+    entry: &str,
+    length: u64,
+    read: impl FnMut(u64, usize) -> Result<Vec<u8>>,
+) -> Result<()> {
+    match target {
         "windows-x64" => check_pe(entry, 0x8664, read)?,
         "windows-arm64" => check_pe(entry, 0xaa64, read)?,
         "linux-x64" => check_elf(62, length, read)?,
@@ -91,7 +104,7 @@ pub(super) fn check_entry(
         "macos-arm64" => check_mach(MACH_ARM64, length, read)?,
         _ => bail!("Unknown target {target}"),
     }
-    Ok(binary)
+    Ok(())
 }
 
 fn check_pe(

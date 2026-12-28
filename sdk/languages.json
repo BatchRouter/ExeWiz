@@ -1,0 +1,1412 @@
+{
+  "linguist_revision": "ebda35ed17a8c60935e25f0a9845507b1417e479",
+  "source_sha256": "bd94f41e98cbba24ccd0aa4349fa785a908e0a00dafdca878b14ba3d14f2b0ef",
+  "languages": {
+    "ada": {
+      "name": "Ada",
+      "category": "programming",
+      "id": 11,
+      "extensions": [
+        ".adb",
+        ".ada",
+        ".ads"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/Fabien-Chouteau/raylib-ada"
+      }
+    },
+    "apl": {
+      "name": "APL",
+      "category": "programming",
+      "id": 6,
+      "extensions": [
+        ".apl",
+        ".dyalog"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/Brian-ED/raylib-apl"
+      }
+    },
+    "assembly": {
+      "name": "Assembly",
+      "category": "programming",
+      "id": 24,
+      "extensions": [
+        ".asm",
+        ".a51",
+        ".i",
+        ".inc",
+        ".nas",
+        ".nasm",
+        ".s"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/gAndy50/ASMRay"
+      }
+    },
+    "beef": {
+      "name": "Beef",
+      "category": "programming",
+      "id": 545626333,
+      "extensions": [
+        ".bf"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/Starpelly/raylib-beef"
+      }
+    },
+    "blitzmax": {
+      "name": "BlitzMax",
+      "category": "programming",
+      "id": 35,
+      "extensions": [
+        ".bmx"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "BlitzMax GLMax2D",
+        "url": "https://blitzmax.org/docs/en/api/brl/brl.glmax2d/"
+      }
+    },
+    "bqn": {
+      "name": "BQN",
+      "category": "programming",
+      "id": 330386870,
+      "extensions": [
+        ".bqn"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/Brian-ED/raylib-bqn"
+      }
+    },
+    "c": {
+      "name": "C",
+      "category": "programming",
+      "id": 41,
+      "extensions": [
+        ".c",
+        ".cats",
+        ".h",
+        ".h.in",
+        ".idc"
+      ],
+      "filenames": [],
+      "status": "Shared renderer",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/raysan5/raylib"
+      }
+    },
+    "c3": {
+      "name": "C3",
+      "category": "programming",
+      "id": 769248603,
+      "extensions": [
+        ".c3"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/c3lang/vendor/tree/main/libraries/raylib6.c3l"
+      }
+    },
+    "clojure": {
+      "name": "Clojure",
+      "category": "programming",
+      "id": 62,
+      "extensions": [
+        ".clj",
+        ".bb",
+        ".boot",
+        ".cl2",
+        ".cljc",
+        ".cljs",
+        ".cljs.hl",
+        ".cljscm",
+        ".cljx",
+        ".hic"
+      ],
+      "filenames": [
+        "riemann.config"
+      ],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "LWJGL on the JVM",
+        "url": "https://www.lwjgl.org/"
+      }
+    },
+    "cobol": {
+      "name": "COBOL",
+      "category": "programming",
+      "id": 48,
+      "extensions": [
+        ".cob",
+        ".cbl",
+        ".ccp",
+        ".cobol",
+        ".cpy"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://codeberg.org/glowiak/raylib-cobol"
+      }
+    },
+    "common-lisp": {
+      "name": "Common Lisp",
+      "category": "programming",
+      "id": 66,
+      "extensions": [
+        ".lisp",
+        ".asd",
+        ".cl",
+        ".l",
+        ".lsp",
+        ".ny",
+        ".podsl",
+        ".sexp"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/longlene/cl-raylib"
+      }
+    },
+    "cpp": {
+      "name": "C++",
+      "category": "programming",
+      "id": 43,
+      "extensions": [
+        ".cpp",
+        ".c++",
+        ".cc",
+        ".cp",
+        ".cppm",
+        ".cxx",
+        ".h",
+        ".h++",
+        ".hh",
+        ".hpp",
+        ".hxx",
+        ".inc",
+        ".inl",
+        ".ino",
+        ".ipp",
+        ".ixx",
+        ".re",
+        ".tcc",
+        ".tpp",
+        ".txx"
+      ],
+      "filenames": [],
+      "status": "Shared renderer",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/raysan5/raylib"
+      }
+    },
+    "crystal": {
+      "name": "Crystal",
+      "category": "programming",
+      "id": 72,
+      "extensions": [
+        ".cr"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/sol-vin/raylib-cr"
+      }
+    },
+    "csharp": {
+      "name": "C#",
+      "category": "programming",
+      "id": 42,
+      "extensions": [
+        ".cs",
+        ".cake",
+        ".cs.pp",
+        ".csx",
+        ".linq"
+      ],
+      "filenames": [],
+      "status": "Shared renderer",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/raylib-cs/raylib-cs"
+      }
+    },
+    "d": {
+      "name": "D",
+      "category": "programming",
+      "id": 80,
+      "extensions": [
+        ".d",
+        ".di"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/o3o/bindbc-raylib3"
+      }
+    },
+    "dart": {
+      "name": "Dart",
+      "category": "programming",
+      "id": 87,
+      "extensions": [
+        ".dart"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://gitlab.com/wolfenrain/dart-raylib"
+      }
+    },
+    "delphi": {
+      "name": "Delphi",
+      "category": "additional",
+      "id": null,
+      "extensions": [],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/turborium/TurboRaylib"
+      }
+    },
+    "elixir": {
+      "name": "Elixir",
+      "category": "programming",
+      "id": 100,
+      "extensions": [
+        ".ex",
+        ".exs"
+      ],
+      "filenames": [
+        "mix.lock"
+      ],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/shiryel/rayex"
+      }
+    },
+    "erlang": {
+      "name": "Erlang",
+      "category": "programming",
+      "id": 104,
+      "extensions": [
+        ".erl",
+        ".app",
+        ".app.src",
+        ".es",
+        ".escript",
+        ".hrl",
+        ".xrl",
+        ".yrl"
+      ],
+      "filenames": [
+        "Emakefile",
+        "rebar.config",
+        "rebar.config.lock",
+        "rebar.lock"
+      ],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "Erlang wxGLCanvas",
+        "url": "https://www.erlang.org/doc/apps/wx/wxglcanvas.html"
+      }
+    },
+    "euphoria": {
+      "name": "Euphoria",
+      "category": "programming",
+      "id": 880693982,
+      "extensions": [
+        ".e",
+        ".ex"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/gAndy50/EuRaylib6"
+      }
+    },
+    "factor": {
+      "name": "Factor",
+      "category": "programming",
+      "id": 108,
+      "extensions": [
+        ".factor"
+      ],
+      "filenames": [
+        ".factor-boot-rc",
+        ".factor-rc"
+      ],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/factor/factor/blob/master/extra/raylib/raylib.factor"
+      }
+    },
+    "fennel": {
+      "name": "Fennel",
+      "category": "programming",
+      "id": 239946126,
+      "extensions": [
+        ".fnl"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/0riginaln0/fnl-raylib"
+      }
+    },
+    "forth": {
+      "name": "Forth",
+      "category": "programming",
+      "id": 114,
+      "extensions": [
+        ".fth",
+        ".4th",
+        ".f",
+        ".for",
+        ".forth",
+        ".fr",
+        ".frt",
+        ".fs"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/cthulhuology/raylib.f"
+      }
+    },
+    "fortran": {
+      "name": "Fortran",
+      "category": "programming",
+      "id": 107,
+      "extensions": [
+        ".f",
+        ".f77",
+        ".for",
+        ".fpp"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/interkosmos/fortran-raylib"
+      }
+    },
+    "freebasic": {
+      "name": "FreeBASIC",
+      "category": "programming",
+      "id": 472896659,
+      "extensions": [
+        ".bi",
+        ".bas"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://codeberg.org/mudhairless/raylib4fb"
+      }
+    },
+    "fsharp": {
+      "name": "F#",
+      "category": "programming",
+      "id": 105,
+      "extensions": [
+        ".fs",
+        ".fsi",
+        ".fsx"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "OpenTK on .NET",
+        "url": "https://opentk.net/"
+      }
+    },
+    "game-maker-language": {
+      "name": "Game Maker Language",
+      "category": "programming",
+      "id": 125,
+      "extensions": [
+        ".gml"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "GameMaker shader API",
+        "url": "https://manual.gamemaker.io/monthly/en/GameMaker_Language/GML_Reference/Asset_Management/Shaders/Shaders.htm"
+      }
+    },
+    "gdscript": {
+      "name": "GDScript",
+      "category": "programming",
+      "id": 123,
+      "extensions": [
+        ".gd"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "Godot shader and input APIs",
+        "url": "https://docs.godotengine.org/en/stable/tutorials/shaders/introduction_to_shaders.html"
+      }
+    },
+    "gleam": {
+      "name": "Gleam",
+      "category": "programming",
+      "id": 1054258749,
+      "extensions": [
+        ".gleam"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "Erlang interop with wxGLCanvas",
+        "url": "https://www.erlang.org/doc/apps/wx/wxglcanvas.html"
+      }
+    },
+    "go": {
+      "name": "Go",
+      "category": "programming",
+      "id": 132,
+      "extensions": [
+        ".go"
+      ],
+      "filenames": [],
+      "status": "Shared renderer",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/gen2brain/raylib-go"
+      }
+    },
+    "goose": {
+      "name": "Goose",
+      "category": "programming",
+      "id": 897293049,
+      "extensions": [
+        ".goose"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/lamweilun/raygoose"
+      }
+    },
+    "groovy": {
+      "name": "Groovy",
+      "category": "programming",
+      "id": 142,
+      "extensions": [
+        ".groovy",
+        ".grt",
+        ".gtpl",
+        ".gvy"
+      ],
+      "filenames": [
+        "Jenkinsfile"
+      ],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "LWJGL on the JVM",
+        "url": "https://www.lwjgl.org/"
+      }
+    },
+    "hare": {
+      "name": "Hare",
+      "category": "programming",
+      "id": 463518941,
+      "extensions": [
+        ".ha"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://git.sr.ht/~evantj/hare-raylib"
+      }
+    },
+    "haskell": {
+      "name": "Haskell",
+      "category": "programming",
+      "id": 157,
+      "extensions": [
+        ".hs",
+        ".hs-boot",
+        ".hsc"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/Anut-py/h-raylib"
+      }
+    },
+    "haxe": {
+      "name": "Haxe",
+      "category": "programming",
+      "id": 158,
+      "extensions": [
+        ".hx",
+        ".hxsl"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "Heaps graphics framework",
+        "url": "https://heaps.io/"
+      }
+    },
+    "jai": {
+      "name": "Jai",
+      "category": "programming",
+      "id": 70127133,
+      "extensions": [
+        ".jai"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/ahmedqarmout2/raylib-jai"
+      }
+    },
+    "janet": {
+      "name": "Janet",
+      "category": "programming",
+      "id": 1028705371,
+      "extensions": [
+        ".janet"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/janet-lang/jaylib"
+      }
+    },
+    "java": {
+      "name": "Java",
+      "category": "programming",
+      "id": 181,
+      "extensions": [
+        ".java",
+        ".jav",
+        ".jsh"
+      ],
+      "filenames": [],
+      "status": "Shared renderer",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/electronstudio/jaylib/"
+      }
+    },
+    "js": {
+      "name": "JavaScript",
+      "category": "programming",
+      "id": 183,
+      "extensions": [
+        ".js",
+        "._js",
+        ".bones",
+        ".cjs",
+        ".es",
+        ".es6",
+        ".frag",
+        ".gs",
+        ".jake",
+        ".javascript",
+        ".jsb",
+        ".jscad",
+        ".jsfl",
+        ".jslib",
+        ".jsm",
+        ".jspre",
+        ".jss",
+        ".jsx",
+        ".mjs",
+        ".njs",
+        ".pac",
+        ".sjs",
+        ".ssjs",
+        ".xsjs",
+        ".xsjslib"
+      ],
+      "filenames": [
+        "Jakefile"
+      ],
+      "status": "Shared renderer",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/RobLoach/node-raylib"
+      }
+    },
+    "julia": {
+      "name": "Julia",
+      "category": "programming",
+      "id": 184,
+      "extensions": [
+        ".jl"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/chengchingwen/Raylib.jl"
+      }
+    },
+    "kotlin": {
+      "name": "Kotlin",
+      "category": "programming",
+      "id": 189,
+      "extensions": [
+        ".kt",
+        ".ktm",
+        ".kts"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://codeberg.org/Kenta/KaylibKit"
+      }
+    },
+    "lean-4": {
+      "name": "Lean 4",
+      "category": "programming",
+      "id": 455147478,
+      "extensions": [
+        ".lean"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/KislyjKisel/Raylib.lean"
+      }
+    },
+    "lua": {
+      "name": "Lua",
+      "category": "programming",
+      "id": 213,
+      "extensions": [
+        ".lua",
+        ".fcgi",
+        ".nse",
+        ".p8",
+        ".pd_lua",
+        ".rbxs",
+        ".rockspec",
+        ".wlua"
+      ],
+      "filenames": [
+        ".luacheckrc"
+      ],
+      "status": "Example only",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/TSnake41/raylib-lua"
+      }
+    },
+    "luau": {
+      "name": "Luau",
+      "category": "programming",
+      "id": 365050359,
+      "extensions": [
+        ".luau"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "Luau embedded in a C++ graphics host",
+        "url": "https://luau.org/getting-started/"
+      }
+    },
+    "matlab": {
+      "name": "MATLAB",
+      "category": "programming",
+      "id": 225,
+      "extensions": [
+        ".matlab",
+        ".m"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "Psychtoolbox OpenGL interface",
+        "url": "https://psychtoolbox.org/docs/InitializeMatlabOpenGL"
+      }
+    },
+    "modula-2": {
+      "name": "Modula-2",
+      "category": "programming",
+      "id": 234,
+      "extensions": [
+        ".mod"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/RobertFlexx/raymod"
+      }
+    },
+    "mojo": {
+      "name": "Mojo",
+      "category": "programming",
+      "id": 1045019587,
+      "extensions": [
+        ".mojo"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/willGuimont/raylib_mojo"
+      }
+    },
+    "nim": {
+      "name": "Nim",
+      "category": "programming",
+      "id": 249,
+      "extensions": [
+        ".nim",
+        ".nim.cfg",
+        ".nimble",
+        ".nimrod",
+        ".nims"
+      ],
+      "filenames": [
+        "nim.cfg"
+      ],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "Nim bindings for OpenGL",
+        "url": "https://github.com/nim-lang/opengl"
+      }
+    },
+    "oberon": {
+      "name": "Oberon",
+      "category": "programming",
+      "id": 677210597,
+      "extensions": [
+        ".ob2"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/RobertFlexx/Rayberon"
+      }
+    },
+    "objective-c": {
+      "name": "Objective-C",
+      "category": "programming",
+      "id": 257,
+      "extensions": [
+        ".m",
+        ".h"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "SDL through the C interface",
+        "url": "https://wiki.libsdl.org/SDL3/SDL_GL_CreateContext"
+      }
+    },
+    "objective-cpp": {
+      "name": "Objective-C++",
+      "category": "programming",
+      "id": 258,
+      "extensions": [
+        ".mm"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "SDL through the C interface",
+        "url": "https://wiki.libsdl.org/SDL3/SDL_GL_CreateContext"
+      }
+    },
+    "ocaml": {
+      "name": "OCaml",
+      "category": "programming",
+      "id": 255,
+      "extensions": [
+        ".ml",
+        ".eliom",
+        ".eliomi",
+        ".ml4",
+        ".mli",
+        ".mll",
+        ".mly"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/tjammer/raylib-ocaml"
+      }
+    },
+    "octave": {
+      "name": "Octave",
+      "category": "additional",
+      "id": null,
+      "extensions": [],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "Psychtoolbox OpenGL interface",
+        "url": "https://psychtoolbox.org/docs/InitializeMatlabOpenGL"
+      }
+    },
+    "odin": {
+      "name": "Odin",
+      "category": "programming",
+      "id": 889244082,
+      "extensions": [
+        ".odin"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/odin-lang/Odin/tree/master/vendor/raylib"
+      }
+    },
+    "pascal": {
+      "name": "Pascal",
+      "category": "programming",
+      "id": 281,
+      "extensions": [
+        ".pas",
+        ".dfm",
+        ".dpr",
+        ".inc",
+        ".lpr",
+        ".pascal",
+        ".pp"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/GuvaCode/Ray4Laz"
+      }
+    },
+    "perl": {
+      "name": "Perl",
+      "category": "programming",
+      "id": 282,
+      "extensions": [
+        ".pl",
+        ".al",
+        ".cgi",
+        ".fcgi",
+        ".perl",
+        ".ph",
+        ".plx",
+        ".pm",
+        ".psgi",
+        ".t"
+      ],
+      "filenames": [
+        ".latexmkrc",
+        "Makefile.PL",
+        "Rexfile",
+        "ack",
+        "cpanfile",
+        "latexmkrc"
+      ],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "Perl OpenGL bindings",
+        "url": "https://metacpan.org/pod/OpenGL"
+      }
+    },
+    "php": {
+      "name": "PHP",
+      "category": "programming",
+      "id": 272,
+      "extensions": [
+        ".php",
+        ".aw",
+        ".ctp",
+        ".fcgi",
+        ".inc",
+        ".php3",
+        ".php4",
+        ".php5",
+        ".phps",
+        ".phpt"
+      ],
+      "filenames": [
+        ".php",
+        ".php_cs",
+        ".php_cs.dist",
+        "Phakefile"
+      ],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/joseph-montanez/raylib-php"
+      }
+    },
+    "processing": {
+      "name": "Processing",
+      "category": "programming",
+      "id": 294,
+      "extensions": [
+        ".pde"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "Processing P3D and PShader",
+        "url": "https://processing.org/reference/PShader.html"
+      }
+    },
+    "purebasic": {
+      "name": "PureBasic",
+      "category": "programming",
+      "id": 301,
+      "extensions": [
+        ".pb",
+        ".pbi"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "OpenGLGadget",
+        "url": "https://www.purebasic.com/documentation/gadget/openglgadget.html"
+      }
+    },
+    "python": {
+      "name": "Python",
+      "category": "programming",
+      "id": 303,
+      "extensions": [
+        ".py",
+        ".cgi",
+        ".fcgi",
+        ".gyp",
+        ".gypi",
+        ".lmi",
+        ".py3",
+        ".pyde",
+        ".pyi",
+        ".pyp",
+        ".pyt",
+        ".pyw",
+        ".rpy",
+        ".spec",
+        ".tac",
+        ".vpy",
+        ".wsgi",
+        ".xpy"
+      ],
+      "filenames": [
+        ".gclient",
+        "DEPS",
+        "SConscript",
+        "SConstruct",
+        "wscript"
+      ],
+      "status": "Shared renderer",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/electronstudio/raylib-python-cffi"
+      }
+    },
+    "r": {
+      "name": "R",
+      "category": "programming",
+      "id": 307,
+      "extensions": [
+        ".r",
+        ".rd",
+        ".rhistory",
+        ".rsx"
+      ],
+      "filenames": [
+        ".Rapp.history",
+        ".Rhistory",
+        ".Rprofile",
+        "expr-dist"
+      ],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/jeroenjanssens/raylibr"
+      }
+    },
+    "racket": {
+      "name": "Racket",
+      "category": "programming",
+      "id": 316,
+      "extensions": [
+        ".rkt",
+        ".rktd",
+        ".rktl",
+        ".scrbl"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/eutro/racket-raylib"
+      }
+    },
+    "raku": {
+      "name": "Raku",
+      "category": "programming",
+      "id": 283,
+      "extensions": [
+        ".6pl",
+        ".6pm",
+        ".nqp",
+        ".p6",
+        ".p6l",
+        ".p6m",
+        ".pl",
+        ".pl6",
+        ".pm",
+        ".pm6",
+        ".raku",
+        ".rakumod",
+        ".t"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/vushu/raylib-raku"
+      }
+    },
+    "reason": {
+      "name": "Reason",
+      "category": "programming",
+      "id": 869538413,
+      "extensions": [
+        ".re",
+        ".rei"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "OCaml OpenGL bindings via Tgls",
+        "url": "https://erratique.ch/software/tgls"
+      }
+    },
+    "ruby": {
+      "name": "Ruby",
+      "category": "programming",
+      "id": 326,
+      "extensions": [
+        ".rb",
+        ".builder",
+        ".eye",
+        ".fcgi",
+        ".gemspec",
+        ".god",
+        ".jbuilder",
+        ".mspec",
+        ".pluginspec",
+        ".podspec",
+        ".prawn",
+        ".rabl",
+        ".rake",
+        ".rbi",
+        ".rbuild",
+        ".rbw",
+        ".rbx",
+        ".ru",
+        ".ruby",
+        ".spec",
+        ".thor",
+        ".watchr"
+      ],
+      "filenames": [
+        ".irbrc",
+        ".pryrc",
+        ".simplecov",
+        "Appraisals",
+        "Berksfile",
+        "Brewfile",
+        "Buildfile",
+        "Capfile",
+        "Dangerfile",
+        "Deliverfile",
+        "Fastfile",
+        "Gemfile",
+        "Guardfile",
+        "Jarfile",
+        "Mavenfile",
+        "Podfile",
+        "Puppetfile",
+        "Rakefile",
+        "Snapfile",
+        "Steepfile",
+        "Thorfile",
+        "Vagrantfile",
+        "buildfile"
+      ],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/vaiorabbit/raylib-bindings"
+      }
+    },
+    "rust": {
+      "name": "Rust",
+      "category": "programming",
+      "id": 327,
+      "extensions": [
+        ".rs",
+        ".rs.in"
+      ],
+      "filenames": [],
+      "status": "Shared renderer",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/ewpratten/raylib-ffi"
+      }
+    },
+    "scala": {
+      "name": "Scala",
+      "category": "programming",
+      "id": 341,
+      "extensions": [
+        ".scala",
+        ".kojo",
+        ".mill",
+        ".sbt",
+        ".sc"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/RobertFlexx/rayscal"
+      }
+    },
+    "scheme": {
+      "name": "Scheme",
+      "category": "programming",
+      "id": 343,
+      "extensions": [
+        ".scm",
+        ".sch",
+        ".sld",
+        ".sls",
+        ".sps",
+        ".ss"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/meowstr/chicken-raylib"
+      }
+    },
+    "squirrel": {
+      "name": "Squirrel",
+      "category": "programming",
+      "id": 355,
+      "extensions": [
+        ".nut"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "Squirrel embedded in an SDL host",
+        "url": "https://squirrel-lang.org/"
+      }
+    },
+    "swift": {
+      "name": "Swift",
+      "category": "programming",
+      "id": 362,
+      "extensions": [
+        ".swift"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/STREGAsGate/Raylib"
+      }
+    },
+    "tcl": {
+      "name": "Tcl",
+      "category": "programming",
+      "id": 367,
+      "extensions": [
+        ".tcl",
+        ".adp",
+        ".sdc",
+        ".tcl.in",
+        ".tm",
+        ".xdc"
+      ],
+      "filenames": [
+        "owh",
+        "starfield"
+      ],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "Togl for Tk",
+        "url": "https://togl.sourceforge.net/"
+      }
+    },
+    "typescript": {
+      "name": "TypeScript",
+      "category": "programming",
+      "id": 378,
+      "extensions": [
+        ".ts",
+        ".cts",
+        ".mts"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/JJLDonley/Deno-Raylib"
+      }
+    },
+    "uiua": {
+      "name": "Uiua",
+      "category": "programming",
+      "id": 52486065,
+      "extensions": [
+        ".ua"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/uiua-lang/rayua"
+      }
+    },
+    "unrealscript": {
+      "name": "UnrealScript",
+      "category": "programming",
+      "id": 382,
+      "extensions": [
+        ".uc"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "Unreal scripting and material parameters in a matching engine",
+        "url": "https://docs.unrealengine.com/udk/Three/UnrealScriptReference.html"
+      }
+    },
+    "v": {
+      "name": "V",
+      "category": "programming",
+      "id": 603371597,
+      "extensions": [
+        ".v"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/vlang/raylib"
+      }
+    },
+    "vala": {
+      "name": "Vala",
+      "category": "programming",
+      "id": 386,
+      "extensions": [
+        ".vala",
+        ".vapi"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/lxmcf/raylib-vapi"
+      }
+    },
+    "vbnet": {
+      "name": "Visual Basic .NET",
+      "category": "programming",
+      "id": 389,
+      "extensions": [
+        ".vb",
+        ".vbhtml"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "OpenTK on .NET",
+        "url": "https://opentk.net/"
+      }
+    },
+    "wren": {
+      "name": "Wren",
+      "category": "programming",
+      "id": 713580619,
+      "extensions": [
+        ".wren"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/TSnake41/raylib-wren"
+      }
+    },
+    "zig": {
+      "name": "Zig",
+      "category": "programming",
+      "id": 646424281,
+      "extensions": [
+        ".zig",
+        ".zig.zon"
+      ],
+      "filenames": [],
+      "status": "Proposed",
+      "graphics_trial": {
+        "name": "raylib",
+        "url": "https://github.com/raylib-zig/raylib-zig"
+      }
+    }
+  }
+}

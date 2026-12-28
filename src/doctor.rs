@@ -144,9 +144,7 @@ fn safe(value: &str) -> String {
     value
         .chars()
         .map(|c| {
-            if c.is_control() && c != '\n'
-                || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
-            {
+            if c != '\n' && crate::package::misleading(c) {
                 '�'
             } else {
                 c

@@ -1,0 +1,46 @@
+{
+  "target": "linux/amd64",
+  "os": "Linux",
+  "results": {
+    "rs": {
+      "package_sha256": "aef35ef30f661148d52117b03cdd96a3b435f899a78d0f023d82bd8fa80a7333",
+      "package_bytes": 1341,
+      "executable_sha256": "4a037440ec0542fc93ce6b4f9d7749b89f561766a441f62fcd1261bf46ebd64e",
+      "direct_sha256": "4a037440ec0542fc93ce6b4f9d7749b89f561766a441f62fcd1261bf46ebd64e",
+      "executable_bytes": 4523104,
+      "vectors_per_binary": 25,
+      "foreground_checks": 3,
+      "diagnostic": true
+    },
+    "c": {
+      "package_sha256": "acfc5deebcbfcb7d744021496446b9c401a2e511d61fa0dac33a28206c20fd3c",
+      "package_bytes": 1767,
+      "executable_sha256": "65c0fbaedbe32cf2873c57dfd21be70a8919b883ac0419bca1512da1db45822c",
+      "direct_sha256": "65c0fbaedbe32cf2873c57dfd21be70a8919b883ac0419bca1512da1db45822c",
+      "executable_bytes": 16360,
+      "vectors_per_binary": 25,
+      "foreground_checks": 3,
+      "diagnostic": true
+    },
+    "cpp": {
+      "package_sha256": "cb09a2191e2f0dd23f6cb2946c483febceec6061ae3cc6d9479b89bd6fd0807e",
+      "package_bytes": 1701,
+      "executable_sha256": "7908789e168fbd2a2c9fb3152f49c7df91d9dc9fd1b410258bb423628c10ad0d",
+      "direct_sha256": "7908789e168fbd2a2c9fb3152f49c7df91d9dc9fd1b410258bb423628c10ad0d",
+      "executable_bytes": 17080,
+      "vectors_per_binary": 25,
+      "foreground_checks": 3,
+      "diagnostic": true
+    },
+    "go": {
+      "package_sha256": "cc34ce103adee222b7df4fcfbd358cbb735555fc0263b1bb9132bea862283c0e",
+      "package_bytes": 1087,
+      "executable_sha256": "d21098b164e2598aff64513cf8e61c64fd4891eef9ae5e3ee50f59050996fdee",
+      "direct_sha256": "d21098b164e2598aff64513cf8e61c64fd4891eef9ae5e3ee50f59050996fdee",
+      "executable_bytes": 2374100,
+      "vectors_per_binary": 25,
+      "foreground_checks": 3,
+      "diagnostic": true
+    }
+  }
+}

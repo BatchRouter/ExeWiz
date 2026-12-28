@@ -10,6 +10,8 @@ use crate::Entry;
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(any(target_os = "macos", target_os = "windows", test))]
+mod menu;
 #[cfg(target_os = "windows")]
 mod windows;
 
@@ -113,6 +115,24 @@ pub fn propagate_origin(package: &Path, entry: &Entry, downloaded: bool) -> Resu
     copy_origin(package, &entry.path, downloaded)
 }
 
+/// Bytes this account may still write to the disk that holds a folder.
+pub(crate) fn free_space(folder: &Path) -> Result<u64> {
+    #[cfg(unix)]
+    {
+        let disk = rustix::fs::statvfs(folder)?;
+        Ok(disk.f_bavail.saturating_mul(disk.f_frsize))
+    }
+    #[cfg(windows)]
+    os::free_space(folder)
+}
+
+/// Where the default browser can read a page, if it cannot read the ExeWiz
+/// profile. Browsers from a Snap or Flatpak store only see their own folders.
+#[cfg(target_os = "linux")]
+pub(crate) fn browser_folder() -> Option<PathBuf> {
+    os::browser_folder()
+}
+
 fn validate_id(id: &str) -> Result<()> {
     ensure!(
         !id.is_empty()
@@ -160,17 +180,12 @@ fn install_launcher() -> Result<PathBuf> {
     Ok(path)
 }
 
-#[cfg(target_os = "linux")]
 fn write(path: &Path, contents: &[u8]) -> Result<()> {
-    use std::io::Write;
     let parent = path
         .parent()
         .context("Integration file has no parent directory")?;
     fs::create_dir_all(parent)?;
-    let mut temp = tempfile::NamedTempFile::new_in(parent)?;
-    temp.write_all(contents)?;
-    temp.as_file().sync_all()?;
-    temp.persist(path)?;
+    wiz_base::save::replace(path, contents)?;
     Ok(())
 }
 

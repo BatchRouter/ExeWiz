@@ -1,0 +1,17 @@
+{
+  "target": "linux/amd64",
+  "os": "Linux",
+  "results": {
+    "cs": {
+      "package_sha256": "351eb2ea5da7cedafd462a0368c2aebe76b09ef8dd600386f2a42c02f71b6eb8",
+      "package_bytes": 1785,
+      "executable_sha256": "0af1f6675ff7e2a358632aefb11d55f6f1b663e51771b0388232a7097e69808e",
+      "direct_sha256": "94809b425f70f388a9a65cf9972780f393f6321e7819a87a03f677c533209693",
+      "image_comparison": "other-difference",
+      "executable_bytes": 1324592,
+      "vectors_per_binary": 25,
+      "foreground_checks": 3,
+      "diagnostic": true
+    }
+  }
+}

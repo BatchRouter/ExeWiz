@@ -36,6 +36,12 @@ try {
     $cli = Join-Path $bin 'ewiz.exe'
     $version = ((& $cli --version) -split ' ')[-1]
     if ($LASTEXITCODE -or $version -notmatch '^\d+\.\d+\.\d+[-+.\w]*$') { throw 'Unexpected CLI version' }
+    foreach ($exe in 'ExeWiz.exe', 'ewiz.exe') {
+        $path = Join-Path $bin $exe
+        if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($path)) -match 'vcruntime') {
+            throw "$exe needs the Visual C++ runtime, which a fresh Windows does not have. See .cargo/config.toml."
+        }
+    }
     if (-not $OutputDirectory) { $OutputDirectory = 'dist' }
     $output = (New-Item -ItemType Directory -Force -Path $OutputDirectory).FullName
     $destination = Join-Path $output "ExeWiz-$version-windows-$arch.zip"
@@ -43,46 +49,24 @@ try {
 
     $stage = (New-Item -ItemType Directory -Path (Join-Path $output ('.stage-' + [guid]::NewGuid().ToString('N')))).FullName
     $archive = Join-Path $stage 'kit.zip'
-    $play = Join-Path $stage 'Orbit.ewz'
-    $install = Join-Path $stage 'Orbit-Setup.ewz'
-    $manualFile = Join-Path $stage 'ExeWiz-Manual.html'
-    $counter = Join-Path $stage 'VisitCounter.ewz'
-    $hello = Join-Path $stage 'HelloWasi.ewz'
+    $manualFile = Join-Path $output 'ExeWiz-Manual.html'
     try {
-        Invoke-PreviewTool $cli @('build','examples/portable/Counter','--name','Visit Counter','--id','org.exewiz.counter','-o',$counter,'--test')
-        Invoke-PreviewTool $cli @('build','examples/portable/Greeting/main.wat','--name','Hello WASI','--id','org.exewiz.greeting','-o',$hello,'--test')
-        Invoke-PreviewTool $cli @('pack','examples/orbit.json','-o',$play,'--test')
-        Invoke-PreviewTool $cli @('quick','examples/Orbit','--name','Orbit','--id','org.exewiz.orbit','--install','-o',$install,'--test')
-        $files = @('-a','-cf',$archive,'-C',$bin,'ExeWiz.exe','ewiz.exe','-C',$stage,'Orbit.ewz','Orbit-Setup.ewz','VisitCounter.ewz','HelloWasi.ewz')
+        # The kit carries only the two programs, the README and the licences they need.
+        # Examples, guides and SDKs stay in the repository; the manual is a separate download.
         if ($Manual -or $env:EXEWIZ_BUILD_MANUAL -eq '1') {
             Invoke-PreviewTool 'python' @('scripts/build_manual.py','--output',$manualFile)
-            $files += 'ExeWiz-Manual.html'
         }
-        $files += @('-C',$sourceRoot,'README.md','TERMINAL.md','ARCHITECTURE.md','packaging/README.md','packaging/macos/smoke.sh',
-            'docs/packaging.md','docs/updates.md','docs/macos-testing.md','docs/troubleshooting.md',
-            'docs/compression.md','docs/dotnet.md','site/assets/exewiz.svg',
+        $files = @('-a','-cf',$archive,'-C',$bin,'ExeWiz.exe','ewiz.exe',
+            '-C',$sourceRoot,'README.md',
             'LICENSE','NOTICE','notices/README.md','notices/dependency-versions.txt',
             'notices/dependency-licenses.txt','notices/upstream-license-addenda.txt',
-            'notices/ZipWiz/LICENSE','notices/ZipWiz/NOTICE',
-            'examples/Orbit/index.html','examples/orbit.json','examples/zipwiz.json',
-            'examples/dotnet/HelloWiz/HelloWiz.csproj','examples/dotnet/HelloWiz/Program.cs',
-            'examples/dotnet/Info.plist','examples/dotnet/recipe.json')
-        $files += @('docs/build.md','docs/doctor.md','docs/portable.md',
-            'docs/sdk.md','docs/storage.md','docs/engines.md',
-            'docs/distributed.md','examples/portable/Counter/main.lua','examples/portable/Greeting/main.wat',
-            'sdk/c/exewiz_sdk.h','sdk/cpp/exewiz_sdk.hpp','sdk/csharp/ExeWizSdk.cs',
-            'sdk/go/exewizsdk.go','sdk/java/ExeWizSdk.java','sdk/js/exewiz-sdk.mjs',
-            'sdk/lua/main.lua','sdk/python/exewiz_sdk.py','sdk/rust/exewiz_sdk.rs',
-            'integrations/stage_export.py','integrations/github/actionlint.yaml','integrations/github/universal.yml',
-            'integrations/godot/addons/exewiz/plugin.cfg','integrations/godot/addons/exewiz/plugin.gd','integrations/unity/Assets/Editor/ExeWizExport.cs')
+            'notices/ZipWiz/LICENSE','notices/ZipWiz/NOTICE')
         Invoke-PreviewTool 'tar.exe' $files
         Invoke-PreviewTool 'tar.exe' @('-tf',$archive) | Out-Null
         [IO.File]::Move($archive,$destination)
         Write-Output "Created $destination"
     } finally {
-        foreach ($file in @($archive,$play,$install,$counter,$hello,$manualFile)) {
-            if (Test-Path -LiteralPath $file -PathType Leaf) { Remove-Item -LiteralPath $file }
-        }
+        if (Test-Path -LiteralPath $archive -PathType Leaf) { Remove-Item -LiteralPath $archive }
         [IO.Directory]::Delete($stage,$false)
     }
 } finally {

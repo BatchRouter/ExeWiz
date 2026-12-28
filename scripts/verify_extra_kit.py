@@ -10,7 +10,8 @@ import tempfile
 import tomllib
 
 KITS = ("windows-arm64", "linux-arm64", "macos-arm64", "macos-x64")
-EXAMPLES = ("Orbit.ewz", "Orbit-Setup.ewz", "VisitCounter.ewz", "HelloWasi.ewz")
+# The kit ships no sample packages, so prove its CLI by building one from the repository.
+SAMPLE = ("build", "examples/portable/Counter", "--name", "Counter", "--id", "org.exewiz.counter")
 
 
 def verify_arm64_header(path, platform):
@@ -49,8 +50,8 @@ def main():
             shutil.unpack_archive(archive, kit, filter="data")
         cli = kit / f"ewiz{exe_suffix}"
         gui = kit / ("ExeWiz.app/Contents/MacOS/ExeWiz-ui" if mac else f"ExeWiz{exe_suffix}")
-        manual = kit / "ExeWiz-Manual.html"
-        for file in (cli, gui, manual, kit / "LICENSE", kit / "NOTICE"):
+        manual = dist / "ExeWiz-Manual.html"
+        for file in (cli, gui, kit / "LICENSE", kit / "NOTICE"):
             if not file.is_file() or file.stat().st_size == 0:
                 raise SystemExit(f"Missing or empty kit file: {file.relative_to(kit)}")
 
@@ -72,9 +73,10 @@ def main():
         output = subprocess.check_output([cli, "--version"], cwd=kit, env=env, text=True)
         if output.split()[-1:] != [version]:
             raise SystemExit(f"Expected CLI version {version}, got {output.strip()!r}")
-        for example in EXAMPLES:
-            subprocess.run([cli, "test", example], cwd=kit, env=env, check=True)
-        shutil.copyfile(manual, dist / manual.name)
+        if not manual.is_file() or manual.stat().st_size == 0:
+            raise SystemExit("Missing or empty standalone manual: dist/ExeWiz-Manual.html")
+        sample = root / "Counter.ewz"
+        subprocess.run([cli, *SAMPLE, "-o", sample, "--test"], env=env, check=True)
 
     with archive.open("rb") as file:
         digest = hashlib.file_digest(file, "sha256").hexdigest()
