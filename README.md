@@ -68,6 +68,8 @@ Approve your own example to see a count that survives closing and reopening the 
 
 ## Features
 
+In builds with DesignWiz 0.9 or later, settings groups have borders by default. To hide them in ExeWiz and other compatible Wiz apps, turn off **Show settings borders** in [ShellWiz](https://batchrouter.github.io/ShellWiz/) under **Themes**.
+
 ### Where to start
 
 Download `ExeWiz-Manual.html` from the release page and open it in a browser to read the entire handbook offline. Search by heading or use the browser's Find command to search the text. The example sources are included in the handbook and in the `examples` folder of this repository.
