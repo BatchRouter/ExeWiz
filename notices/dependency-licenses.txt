@@ -694,7 +694,7 @@ wast 264.0.0 (LICENSE-APACHE)
 wat 1.264.0 (LICENSE-APACHE)
 weezl 0.1.12 (LICENSE-APACHE)
 wiz-base 0.4.0 (LICENSE)
-wiz-ui 0.8.0 (LICENSE)
+wiz-ui 0.9.0 (LICENSE)
 zipwiz-formats 0.3.6 (LICENSE)
 zipwiz-model 0.3.6 (LICENSE)
 
@@ -17342,7 +17342,7 @@ The initial source consolidates helpers from these Wiz projects:
 The CoreWiz distribution of Wiz Base is licensed under Apache License 2.0.
 
 ========================================================================
-wiz-ui 0.8.0 (NOTICE)
+wiz-ui 0.9.0 (NOTICE)
 
 Wiz UI
 Copyright (c) SpaceWiz contributors
@@ -17358,7 +17358,7 @@ Wiz UI is licensed under Apache License 2.0.
 Dependencies are distributed separately under their own licenses.
 
 ========================================================================
-wiz-ui 0.8.0 (Inter-LICENSE.txt)
+wiz-ui 0.9.0 (Inter-LICENSE.txt)
 
 Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
 
