@@ -161,6 +161,7 @@ The syntax below uses `ewiz` for the executable. If the kit is outside your comm
 | `ewiz run COPY [--remember] [--updates] [--yes]` | Requests a launch. `--remember` saves direct-launch permission. `--updates` enables signed checks on opening. Existing preferences still apply when flags are omitted. |
 | `ewiz install FILE [--updates] [--yes]` | Installs a verified managed copy and authorizes direct launch for it. Automatic checks start off unless requested. |
 | `ewiz list` | Prints a JSON array with `info`, `path`, `approved`, `installed` and `updates` for each healthy managed copy. Warnings about damaged files go to standard error. |
+| `ewiz list --inventory` | Shows the name, version and path with the package metadata for each installed app. This display list omits launch approval and update permissions. A failed check stops the scan. Use the regular list for a full review. |
 | `ewiz update COPY` | Checks and applies a signed replacement once. It can change the selected file. |
 | `ewiz updates COPY on` or `ewiz updates COPY off` | Changes the automatic preference for that copy. The source must support signed updates to enable it. |
 | `ewiz forget COPY` | Clears direct-launch permission and automatic update checks. |

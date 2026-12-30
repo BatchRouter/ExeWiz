@@ -284,6 +284,90 @@ pub fn library() -> Result<Vec<App>> {
     Ok(apps)
 }
 
+/// Display only. Unlike App, an inventory entry has no authority to run,
+/// remove or update a package and contains no receipt permissions.
+#[derive(Serialize)]
+pub struct InventoryEntry {
+    info: Info,
+    path: PathBuf,
+    installed: bool,
+}
+
+fn inventory_entry(path: &Path) -> Result<InventoryEntry> {
+    ensure!(path.canonicalize()? == path, "Redirected package");
+    // Receipt data is only a hint. Never trust paths, identities or version
+    // numbers from a cache, even when the file size and timestamps match.
+    let expected = receipt_path(path)
+        .ok()
+        .and_then(|receipt| package::open_regular(&receipt).ok())
+        .and_then(|file| serde_json::from_reader::<_, Receipt>(file.take(4096)).ok())
+        .map(|record| record.digest)
+        .filter(|digest| digest.len() == 64 && digest.bytes().all(|b| b.is_ascii_hexdigit()));
+    let info = package::inventory(path, expected.as_deref())?;
+    ensure!(
+        path == installed_path(&info.id)?,
+        "Unexpected package at {}",
+        path.display()
+    );
+    Ok(InventoryEntry {
+        info,
+        path: path.to_owned(),
+        installed: true,
+    })
+}
+
+/// A failed read is not an empty library. Propagate errors to the store
+/// instead of showing Install for a package we could not account for.
+pub fn inventory() -> Result<Vec<InventoryEntry>> {
+    let mut paths = Vec::new();
+    for file in fs::read_dir(folder("apps")?)? {
+        let file = file?;
+        if package::is_package(&file.path()) {
+            ensure!(
+                file.file_type()?.is_file(),
+                "Unexpected package link or directory"
+            );
+            paths.push(file.path());
+        }
+    }
+    // Bound disk and memory pressure, and share work dynamically so one big
+    // package doesn't hold up every small one in its chunk.
+    let workers = std::thread::available_parallelism()
+        .map_or(1, usize::from)
+        .min(3)
+        .min(paths.len());
+    let pending = std::sync::Mutex::new(paths.iter());
+    let mut apps = std::thread::scope(|scope| -> Result<Vec<InventoryEntry>> {
+        let mut jobs = Vec::new();
+        for _ in 0..workers {
+            jobs.push(
+                std::thread::Builder::new().spawn_scoped(scope, || -> Result<Vec<_>> {
+                    let mut entries = Vec::new();
+                    loop {
+                        let Some(path) = pending.lock().expect("inventory queue").next() else {
+                            return Ok(entries);
+                        };
+                        entries.push(
+                            inventory_entry(path)
+                                .with_context(|| format!("Cannot check {}", path.display()))?,
+                        );
+                    }
+                })?,
+            );
+        }
+        let mut entries = Vec::new();
+        for job in jobs {
+            entries.extend(
+                job.join()
+                    .map_err(|_| anyhow::anyhow!("Inventory worker failed"))??,
+            );
+        }
+        Ok(entries)
+    })?;
+    apps.sort_by_cached_key(|app| (app.info.name.to_lowercase(), app.info.id.clone()));
+    Ok(apps)
+}
+
 /// Register explicitly, then add menu entries for packages installed earlier.
 pub fn register_launcher() -> Result<String> {
     let _guard = lock()?;

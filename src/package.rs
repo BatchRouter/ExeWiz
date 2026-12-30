@@ -451,6 +451,17 @@ pub fn inspect(path: &Path) -> Result<Info> {
     Ok(manifest.into_info(digest))
 }
 
+/// Read-only inventory never authorizes a launch or a change. Without an
+/// exact receipt match, inspect the complete payload as for a new file.
+pub(crate) fn inventory(path: &Path, expected: Option<&str>) -> Result<Info> {
+    if let Some(expected) = expected
+        && let Ok(manifest) = container::inventory_manifest(path, expected)
+    {
+        return Ok(manifest.into_info(expected.to_owned()));
+    }
+    inspect(path)
+}
+
 /// The details of a package that was inspected before, if its bytes are still
 /// the same. Saves unpacking every file again.
 pub(crate) fn unchanged(path: &Path, digest: &str) -> Result<Info> {
