@@ -83,6 +83,42 @@ impl Lab {
 }
 
 #[test]
+fn inventory_tracks_receipt_changes_and_never_grants_permissions() {
+    let lab = Lab::new();
+    let inventory = || -> Vec<serde_json::Value> {
+        serde_json::from_slice(&lab.ok(&["list", "--inventory"])).unwrap()
+    };
+    assert!(inventory().is_empty());
+    lab.release("user", "1.0.0", "original.ewz");
+    lab.ok(&["install", "original.ewz", "--yes"]);
+    let full = lab.library().pop().unwrap();
+    let expected = serde_json::json!({
+        "info": full.info, "path": full.path, "installed": true
+    });
+    assert_eq!(inventory().as_slice(), std::slice::from_ref(&expected));
+    // Missing or malformed receipts must not hide a valid installed app.
+    let receipt = fs::read_dir(lab.path().join("user/receipts"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let saved = fs::read(&receipt).unwrap();
+    fs::write(&receipt, b"broken").unwrap();
+    assert_eq!(inventory().as_slice(), std::slice::from_ref(&expected));
+    fs::remove_file(&receipt).unwrap();
+    assert_eq!(inventory(), [expected]);
+    fs::write(&receipt, saved).unwrap();
+    lab.release("user", "2.0.0", "new.ewz");
+    fs::copy(lab.path().join("new.ewz"), &full.path).unwrap();
+    assert_eq!(inventory()[0]["info"]["version"], "2.0.0");
+    assert!(!lab.library()[0].approved);
+    // A broken managed file must fail the inventory, never become Install.
+    fs::write(&full.path, b"not a package").unwrap();
+    lab.fails(&["list", "--inventory"], "Cannot check");
+}
+
+#[test]
 fn zipwiz_cli_compares_complete_packages_and_can_update_installed_apps() {
     let lab = Lab::new();
     let fallback = lab.ok(&[
