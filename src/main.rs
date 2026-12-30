@@ -157,7 +157,11 @@ enum Operation {
         yes: bool,
     },
     /// List managed copies and paths.
-    List,
+    List {
+        /// Display installed versions without unpacking unchanged packages. Omits permissions.
+        #[arg(long)]
+        inventory: bool,
+    },
     /// Explicitly check and apply a signed update to a file or managed app ID.
     Update { package: PathBuf },
     /// Set automatic signed updates on launch for a file or managed ID.
@@ -630,7 +634,12 @@ fn main() -> Result<ExitCode> {
             )?;
             println!("{}", exewiz::install(&app, updates)?);
         }
-        Operation::List => println!("{}", serde_json::to_string_pretty(&exewiz::library()?)?),
+        Operation::List { inventory: true } => {
+            println!("{}", serde_json::to_string(&exewiz::inventory()?)?)
+        }
+        Operation::List { inventory: false } => {
+            println!("{}", serde_json::to_string_pretty(&exewiz::library()?)?)
+        }
         Operation::Update { package } => println!("{}", exewiz::update(&resolve(&package)?)?),
         Operation::Updates { package, choice } => {
             let app = resolve(&package)?;
