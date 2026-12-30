@@ -8,6 +8,21 @@ from collect_suite_reports import verify_graphics
 RESULTS = Path(__file__).resolve().parents[1] / "research/results"
 
 
+class GraphicsDependencies(unittest.TestCase):
+    def test_python_example_requires_verified_wheels(self):
+        project = Path(__file__).resolve().parents[1] / "tests/graphics/python"
+        lock = (project / "requirements.txt").read_text(encoding="utf-8")
+        lines = [line.strip() for line in lock.replace("\\\n", " ").splitlines()
+                 if line.strip() and not line.startswith("#")]
+        self.assertIn("--only-binary :all:", lines)
+        lines.remove("--only-binary :all:")
+        self.assertEqual({line.split("==")[0] for line in lines}, {"pygame-ce", "moderngl", "glcontext"})
+        for line in lines:
+            self.assertRegex(line, r"^[\w-]+==\d+\.\d+\.\d+(?:\s+--hash=sha256:[0-9a-f]{64})+$")
+        self.assertIn("pip install --require-hashes -r requirements.txt",
+                      (project / "README.md").read_text(encoding="utf-8"))
+
+
 def report(file="linux-x64-js-delayed.json"):
     row = json.loads((RESULTS / file).read_bytes())
     return row["graphics"], {case["id"]: case["status"] for case in row["cases"]}
