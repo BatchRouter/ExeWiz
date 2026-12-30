@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install the latest ExeWiz on Linux or macOS:
 #   curl -fsSL https://github.com/BatchRouter/ExeWiz/releases/latest/download/install.sh | sh
-# Add "-s -- --version v0.5.5" or set EXEWIZ_VERSION=0.5.5 to pick a version.
+# Add "-s -- --version v0.5.6" or set EXEWIZ_VERSION=0.5.6 to pick a version.
 set -eu
 
 # The shell reads all of this before it runs a line, so half a download does nothing.

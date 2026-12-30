@@ -4,29 +4,29 @@
 
 ExeWiz combines your existing desktop builds, runs portable Lua and WebAssembly commands, or opens a browser game from one `.ewz` file. Recipients install ExeWiz once, then double-click an `.ewz` file to run it like any program. Authors keep their own interface, engine and build tools.
 
-**[Download the 0.5.5 developer preview](https://github.com/BatchRouter/ExeWiz/releases/tag/v0.5.5)** · [Website](https://batchrouter.github.io/ExeWiz/) · [BatchRouter](https://batchrouter.com)
+**[Download the 0.5.6 developer preview](https://github.com/BatchRouter/ExeWiz/releases/tag/v0.5.6)** · [Website](https://batchrouter.github.io/ExeWiz/) · [BatchRouter](https://batchrouter.com)
 
 ## Install
 
-Choose the kit for your computer. Each download contains only the desktop launcher, the terminal builder, this README and the licence notices. The offline handbook is a separate download on the release page. You can try it without administrator rights or a background service. Windows and Linux preview binaries are unsigned. The macOS apps are ad-hoc signed, and Gatekeeper may block the downloads. Interactive Finder launch and file association still need review on both Mac architectures. Check the [release checksums](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.5/SHA256SUMS) before opening any kit and keep your system's security checks enabled.
+Choose the kit for your computer. Each download contains only the desktop launcher, the terminal builder, this README and the licence notices. The offline handbook is a separate download on the release page. You can try it without administrator rights or a background service. Windows and Linux preview binaries are unsigned. The macOS apps are ad-hoc signed, and Gatekeeper may block the downloads. Interactive Finder launch and file association still need review on both Mac architectures. Check the [release checksums](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.6/SHA256SUMS) before opening any kit and keep your system's security checks enabled.
 
 | Operating system | Preview downloads |
 |---|---|
-| Windows | [x64 ZIP](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.5/ExeWiz-0.5.5-windows-x64.zip) · [ARM64 ZIP](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.5/ExeWiz-0.5.5-windows-arm64.zip) |
-| Linux | [x64 tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.5/ExeWiz-0.5.5-linux-x64.tar.gz) · [ARM64 tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.5/ExeWiz-0.5.5-linux-arm64.tar.gz) |
-| macOS 13 or later | [Intel tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.5/ExeWiz-0.5.5-macos-x64.tar.gz) · [Apple silicon tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.5/ExeWiz-0.5.5-macos-arm64.tar.gz) |
+| Windows | [x64 ZIP](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.6/ExeWiz-0.5.6-windows-x64.zip) · [ARM64 ZIP](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.6/ExeWiz-0.5.6-windows-arm64.zip) |
+| Linux | [x64 tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.6/ExeWiz-0.5.6-linux-x64.tar.gz) · [ARM64 tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.6/ExeWiz-0.5.6-linux-arm64.tar.gz) |
+| macOS 13 or later | [Intel tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.6/ExeWiz-0.5.6-macos-x64.tar.gz) · [Apple silicon tarball](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.6/ExeWiz-0.5.6-macos-arm64.tar.gz) |
 
 **Windows**. Open PowerShell in your download folder. Substitute your archive name in the commands if you downloaded the ARM64 kit. Compare the hash with its entry in `SHA256SUMS`.
 
 ```powershell
-Get-FileHash .\ExeWiz-0.5.5-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\ExeWiz-0.5.6-windows-x64.zip -Algorithm SHA256
 ```
 
 Extract the ZIP to a new folder and launch the desktop app.
 
 ```powershell
-Expand-Archive .\ExeWiz-0.5.5-windows-x64.zip -DestinationPath .\ExeWiz-0.5.5
-Set-Location .\ExeWiz-0.5.5
+Expand-Archive .\ExeWiz-0.5.6-windows-x64.zip -DestinationPath .\ExeWiz-0.5.6
+Set-Location .\ExeWiz-0.5.6
 .\ewiz.exe --version
 .\ExeWiz.exe
 ```
@@ -34,10 +34,10 @@ Set-Location .\ExeWiz-0.5.5
 **Linux**. In Bash, download the tarball and `SHA256SUMS` to the same folder. Substitute your archive name in the commands if you downloaded the ARM64 kit. The desktop launcher requires a graphical session.
 
 ```sh
-grep -F '  ExeWiz-0.5.5-linux-x64.tar.gz' SHA256SUMS | sha256sum --check - &&
-  mkdir ExeWiz-0.5.5 &&
-  tar -xzf ExeWiz-0.5.5-linux-x64.tar.gz -C ExeWiz-0.5.5 &&
-  cd ExeWiz-0.5.5 &&
+grep -F '  ExeWiz-0.5.6-linux-x64.tar.gz' SHA256SUMS | sha256sum --check - &&
+  mkdir ExeWiz-0.5.6 &&
+  tar -xzf ExeWiz-0.5.6-linux-x64.tar.gz -C ExeWiz-0.5.6 &&
+  cd ExeWiz-0.5.6 &&
   ./ewiz --version &&
   ./ExeWiz
 ```
@@ -129,6 +129,10 @@ On a first open, ExeWiz asks once before running the package. Answer **Yes** onl
 #### Keep an installed copy
 
 Most packages need no installation: double-clicking runs them. To keep a managed copy with a menu shortcut, open ExeWiz, choose **Open package**, select a package built with `--install` and choose **Install**. A package built in install mode, such as a vendor's `*-Setup.ewz`, also runs directly on a double-click: its own setup program starts after the same one-time question.
+
+Use `ewiz list --inventory` to show installed versions. It checks each archive’s SHA-256 against its installation receipt, validates the manifest and checks any signature. An unchanged archive does not need to be unpacked. Missing or stale receipts trigger full inspection. A damaged package stops the inventory so a store cannot mistake it for an absent app.
+
+Inventory results omit execution and update permissions. Use `ewiz list` for a full review of installed copies.
 
 | Action | What changes |
 |---|---|

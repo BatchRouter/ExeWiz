@@ -31,16 +31,31 @@ pub(super) fn manifest_for_digest(path: &Path, expected: &str) -> Result<Manifes
     Ok(manifest)
 }
 
+/// Inventory checks the signed manifest and the digest of the *whole*
+/// container on the same handle. It deliberately cannot produce an App.
+pub(super) fn inventory_manifest(path: &Path, expected: &str) -> Result<Manifest> {
+    let file = open_regular(path)?;
+    let size = file.metadata()?.len();
+    ensure!(size <= MAX_ARCHIVE, "Package exceeds the 1 TiB size limit");
+    let mut reader = BufReader::new(file);
+    let layout = layout::preflight(&mut reader, size)?;
+    let (manifest, zip) = checked_manifest(reader, &layout, size)?;
+    let mut reader = zip.into_inner();
+    reader.rewind()?;
+    ensure!(
+        stream(&mut reader, size, &mut io::sink())? == expected,
+        "Package changed since installation"
+    );
+    Ok(manifest)
+}
+
 pub(super) enum Mode<'a> {
     Inspect,
     Extract(&'a str, &'a str, &'a Path),
     Test(&'a str, &'a mut dyn FnMut(&Path, Entry) -> Result<()>),
 }
 
-pub(super) fn verify(
-    path: &Path,
-    mut mode: Mode<'_>,
-) -> Result<(Manifest, String, Option<String>)> {
+pub(super) fn verify(path: &Path, mode: Mode<'_>) -> Result<(Manifest, String, Option<String>)> {
     let file = open_regular(path)?;
     let size = file.metadata()?.len();
     ensure!(size <= MAX_ARCHIVE, "Package exceeds the 1 TiB size limit");
@@ -52,6 +67,15 @@ pub(super) fn verify(
         ensure!(digest == *expected, "Package digest changed since review");
     }
 
+    let (manifest, zip) = checked_manifest(reader, &layout, size)?;
+    verify_payload(manifest, mode, zip, size, digest)
+}
+
+fn checked_manifest(
+    reader: BufReader<File>,
+    layout: &Layout,
+    size: u64,
+) -> Result<(Manifest, Archive)> {
     let mut zip = ZipArchive::new(reader).context("Open ExeWiz ZIP")?;
     ensure!(
         zip.central_directory_start() == layout.central
@@ -64,7 +88,7 @@ pub(super) fn verify(
 
     let bytes = read_member(&mut zip, MANIFEST, MAX_MANIFEST)?;
     let manifest: Manifest = serde_json::from_slice(&bytes).context("Invalid ExeWiz manifest")?;
-    validate_format(&manifest, &layout, size, bytes.len() as u64)?;
+    validate_format(&manifest, layout, size, bytes.len() as u64)?;
     if let Some(key) = &manifest.signer {
         let key = parse_hex::<32>(key).context("Invalid Ed25519 public key")?;
         let key = VerifyingKey::from_bytes(&key)?;
@@ -106,6 +130,16 @@ pub(super) fn verify(
         "ZIP members do not match the manifest"
     );
 
+    Ok((manifest, zip))
+}
+
+fn verify_payload(
+    manifest: Manifest,
+    mut mode: Mode<'_>,
+    mut zip: Archive,
+    size: u64,
+    digest: String,
+) -> Result<(Manifest, String, Option<String>)> {
     let mut entry = None;
     let mut verified = BTreeSet::new();
     for build in &manifest.builds {
