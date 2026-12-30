@@ -6,6 +6,8 @@ ExeWiz combines your existing desktop builds, runs portable Lua and WebAssembly 
 
 **[Download the 0.5.5 developer preview](https://github.com/BatchRouter/ExeWiz/releases/tag/v0.5.5)** · [Website](https://batchrouter.github.io/ExeWiz/) · [BatchRouter](https://batchrouter.com)
 
+The Linux desktop uses `zbus` 5.19.2 and `zvariant` 5.15.2 for accessibility over D-Bus. These versions include the fixes for [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html), [RUSTSEC-2026-0740](https://rustsec.org/advisories/RUSTSEC-2026-0740.html) and [RUSTSEC-2026-0741](https://rustsec.org/advisories/RUSTSEC-2026-0741.html).
+
 ## Install
 
 Choose the kit for your computer. Each download contains only the desktop launcher, the terminal builder, this README and the licence notices. The offline handbook is a separate download on the release page. You can try it without administrator rights or a background service. Windows and Linux preview binaries are unsigned. The macOS apps are ad-hoc signed, and Gatekeeper may block the downloads. Interactive Finder launch and file association still need review on both Mac architectures. Check the [release checksums](https://github.com/BatchRouter/ExeWiz/releases/download/v0.5.5/SHA256SUMS) before opening any kit and keep your system's security checks enabled.
