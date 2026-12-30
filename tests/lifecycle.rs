@@ -95,7 +95,7 @@ fn inventory_tracks_receipt_changes_and_never_grants_permissions() {
     let expected = serde_json::json!({
         "info": full.info, "path": full.path, "installed": true
     });
-    assert_eq!(inventory(), [expected.clone()]);
+    assert_eq!(inventory().as_slice(), std::slice::from_ref(&expected));
     // Missing or malformed receipts must not hide a valid installed app.
     let receipt = fs::read_dir(lab.path().join("user/receipts"))
         .unwrap()
@@ -105,7 +105,7 @@ fn inventory_tracks_receipt_changes_and_never_grants_permissions() {
         .path();
     let saved = fs::read(&receipt).unwrap();
     fs::write(&receipt, b"broken").unwrap();
-    assert_eq!(inventory(), [expected.clone()]);
+    assert_eq!(inventory().as_slice(), std::slice::from_ref(&expected));
     fs::remove_file(&receipt).unwrap();
     assert_eq!(inventory(), [expected]);
     fs::write(&receipt, saved).unwrap();
