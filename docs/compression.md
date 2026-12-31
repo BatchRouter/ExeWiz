@@ -4,18 +4,18 @@ Choose **ZipWiz** when download size matters and everyone opening the file can u
 
 ## Try it on your project
 
-From an extracted kit, run these commands to build the same installer twice. Use an empty output folder or new names. Run `./ewiz.exe` in PowerShell if needed.
+From the root of an ExeWiz source checkout, run these commands to build the same installer twice. The sample in `examples/Orbit` comes with the source. Use `ewiz` on your PATH or substitute the full path to your kit executable. Choose fresh output filenames.
 
 ```sh
-./ewiz quick examples/Orbit --install -o Original.ewz --test
-./ewiz quick examples/Orbit --install -o Compact.ewz --compression zipwiz --test
+ewiz quick examples/Orbit --install -o Original.ewz --test
+ewiz quick examples/Orbit --install -o Compact.ewz --compression zipwiz --test
 ```
 
 For a project with an existing [recipe](packaging.md#recipe-reference), use the same option with `pack`. The recipe controls the opening action. Add `--sign` to use your publisher key.
 
 ```sh
-./ewiz pack recipe.json -o Release.ewz --compression zipwiz --test
-./ewiz test Release.ewz --json
+ewiz pack recipe.json -o Release.ewz --compression zipwiz --test
+ewiz test Release.ewz --json
 ```
 
 - In the desktop **Pack** screen, select **Try ZipWiz compression** before creating the file.
