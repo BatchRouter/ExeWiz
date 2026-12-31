@@ -27,7 +27,7 @@ The [.NET runtime identifier](https://learn.microsoft.com/en-us/dotnet/core/rid-
 
 The helper starts the SDK in the project directory so that a project-level `global.json` can select the SDK. It requires a single executable project that publishes with `dotnet publish -c Release`. Projects that need multiple target framework choices, workload-specific options or a custom bundle layout should use their own build jobs and supply the resulting folders to `ewiz pack`.
 
-ExeWiz 0.3.0 can run `dotnet publish` and prepare a six-target recipe for a conventional executable project. Run it from the ExeWiz checkout or an extracted kit containing the example, with the .NET SDK and `ewiz` available. Use a project you own and trust, since normal MSBuild targets and project build hooks can execute during publishing. The destination directory must be new and outside the project source.
+ExeWiz 0.3.0 can run `dotnet publish` and prepare a six-target recipe for a conventional executable project. Run it from the root of the ExeWiz source checkout containing the example, with the .NET SDK and `ewiz` available. Use a project you own and trust, since normal MSBuild targets and project build hooks can execute during publishing. The destination directory must be new and outside the project source.
 
 ```sh
 ewiz dotnet examples/dotnet/HelloWiz/HelloWiz.csproj -o dist/hello-publish --id org.exewiz.hellowiz
@@ -38,7 +38,7 @@ The helper writes the runtime-specific folders, two Mac preview bundles and `dis
 
 ## Publish the sample
 
-Use these manual steps if you already have platform-specific build jobs or want to see exactly what gets packaged. The [HelloWiz project](../examples/dotnet/HelloWiz/HelloWiz.csproj) is a small .NET 10 console app with no extra NuGet dependencies. It prints the operating system and process architecture. Use a .NET SDK that supports `net10.0` to build the sample. For an existing app, use the SDK and workloads that match its target frameworks. Run the commands from the ExeWiz checkout or an extracted kit containing the example, and start with fresh output directories. Each Windows or Linux output folder below contains the complete publish result for that target.
+Use these manual steps if you already have platform-specific build jobs or want to see exactly what gets packaged. The [HelloWiz project](../examples/dotnet/HelloWiz/HelloWiz.csproj) is a small .NET 10 console app with no extra NuGet dependencies. It prints the operating system and process architecture. Use a .NET SDK that supports `net10.0` to build the sample. For an existing app, use the SDK and workloads that match its target frameworks. Run the commands from the root of the ExeWiz source checkout containing the example, and start with fresh output directories. Each Windows or Linux output folder below contains the complete publish result for that target.
 
 Every command explicitly requests `--self-contained true`. Starting with projects targeting .NET 8, selecting a RID alone leaves the app framework-dependent by default. Keep the native app host enabled. ExeWiz needs the matching executable entry, rather than a managed `.dll` that would be opened through a separately installed `dotnet`. [Microsoft's publish command reference](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-publish) · [Self-contained deployment behavior in .NET 8 and later](https://learn.microsoft.com/en-us/dotnet/core/compatibility/sdk/8.0/runtimespecific-app-default)
 
