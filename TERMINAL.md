@@ -2,6 +2,8 @@
 
 Use **ewiz.exe** on Windows or **ewiz** on Linux and macOS. The same binary offers an interactive builder and commands for scripts. You can package a game without installing ExeWiz as your file handler. The short `.ewz` and original `.ewiz` extensions have the same contents.
 
+The examples assume `ewiz` is on your PATH. Check with `ewiz --version`. In an extracted kit, use `./ewiz` or `.\ewiz.exe` in PowerShell. For commands that use `examples/`, work from the root of an ExeWiz source checkout and use the full path to the kit executable if needed.
+
 ## Run a native app in the foreground
 
 Use `ewiz Tool.ewz -- --help` or `ewiz exec Tool.ewz -- --help`. Double-click the same file to open the desktop entry. ExeWiz 0.5.1 and older only have the `ewiz run` launch command.
@@ -21,10 +23,10 @@ The development build accepts one Rust, C, C++ or Go source file with `ewiz lab 
 Use a project you trust. The commands below create a starter, inspect its inputs, run a local preview and create a distribution. Only the local preview runs the example.
 
 ```sh
-./ewiz new Counter --language lua
-./ewiz doctor Counter
-./ewiz dev Counter
-./ewiz build Counter -o Counter.ewz --test
+ewiz new Counter --language lua
+ewiz doctor Counter
+ewiz dev Counter
+ewiz build Counter -o Counter.ewz --test
 ```
 
 | Command | Result |
@@ -41,21 +43,21 @@ With no project argument, Doctor, Dev, Stage and Build use the working directory
 
 ## Try it with Orbit
 
-Open a terminal in the source checkout containing `examples/Orbit`. Use the path to your built `ewiz` executable in the following command.
+Open a terminal in the source checkout containing `examples/Orbit`.
 
 ```sh
-./ewiz tui examples/Orbit
+ewiz tui examples/Orbit
 ```
 
 1. The builder fills in the name, version and HTML entry. Press **C** to check the folder. To make an installer, move to **Default action** and press **Enter** to switch from Run to Install.
 2. Select **Output file**, press **Enter**, clear the field with **Ctrl+U**, type `MyOrbit.ewz` and press **Enter**. Keep the output outside the source folder.
 3. Optionally select **ZipWiz compression** and press **Enter** or **Space**. Press **S** to save a JSON recipe. The compression choice stays local to this build. **B** builds the file and tests every payload. On the report, **T** repeats the test.
 4. **R** asks to launch this exact version once. **I** asks to install a copy in your library and approve direct launch. **Y** confirms either action. **Enter**, **N** or **Esc** cancels. Only run or install software you trust.
-5. Press **Esc** to return to the project and **Q** to exit. Open the finished file again with `./ewiz tui MyOrbit.ewz`.
+5. Press **Esc** to return to the project and **Q** to exit. Open the finished file again with `ewiz tui MyOrbit.ewz`.
 
 ## Start with your own software
 
-Run `./ewiz` or `./ewiz tui` for the start screen. Use the arrow keys and **Enter** or the numbered shortcuts. On Windows, double-clicking **ewiz.exe** also starts the terminal interface.
+Run `ewiz` or `ewiz tui` for the start screen. Use the arrow keys and **Enter** or the numbered shortcuts. On Windows, double-clicking **ewiz.exe** also starts the terminal interface.
 
 | Start | What it does |
 |---|---|
@@ -78,15 +80,15 @@ Use **F2** in a source folder, recipe or package prompt to browse. Open a direct
 Run one command per step, or add `--test` to `quick` or `pack` to test the newly created file. Use a fresh output name each time.
 
 ```sh
-./ewiz quick examples/Orbit -o Game.ewz --test
-./ewiz quick examples/Orbit --install -o Setup.ewz --test
-./ewiz check examples/orbit.json
-./ewiz pack examples/orbit.json -o Release.ewz --test
-./ewiz inspect Release.ewz
-./ewiz test Release.ewz --json
+ewiz quick examples/Orbit -o Game.ewz --test
+ewiz quick examples/Orbit --install -o Setup.ewz --test
+ewiz check examples/orbit.json
+ewiz pack examples/orbit.json -o Release.ewz --test
+ewiz inspect Release.ewz
+ewiz test Release.ewz --json
 ```
 
-To configure native builds, use `./ewiz init native.json --native`, then `./ewiz tui native.json` or edit the JSON in a text editor. See the [six-build sample](examples/zipwiz.json). Opening a folder directly in the terminal builder means a browser app.
+To configure native builds, use `ewiz init native.json --native`, then `ewiz tui native.json` or edit the JSON in a text editor. See the [six-build sample](examples/zipwiz.json). Opening a folder directly in the terminal builder means a browser app.
 
 | Command | What it checks |
 |---|---|
@@ -102,22 +104,22 @@ Testing does not run code, install anything, check for updates or save trust. It
 ## Manage installations and updates
 
 ```sh
-./ewiz install Release.ewz
-./ewiz list
-./ewiz run org.exewiz.orbit
-./ewiz remove org.exewiz.orbit
+ewiz install Release.ewz
+ewiz list
+ewiz run org.exewiz.orbit
+ewiz remove org.exewiz.orbit
 ```
 
 Use the following commands on a package with a **signed update source**. Orbit ships unsigned, so the update commands below use an example name.
 
 ```sh
-./ewiz updates MyApp.ewz on
-./ewiz update MyApp.ewz
-./ewiz updates MyApp.ewz off
-./ewiz forget MyApp.ewz
+ewiz updates MyApp.ewz on
+ewiz update MyApp.ewz
+ewiz updates MyApp.ewz off
+ewiz forget MyApp.ewz
 ```
 
-Use the installed ID in place of the path to configure that copy independently. See the [publishing guide](README.md#optional-updates) for signing and update hosting. Run `./ewiz --help` or `./ewiz quick --help` for all options.
+Use the installed ID in place of the path to configure that copy independently. See the [publishing guide](README.md#optional-updates) for signing and update hosting. Run `ewiz --help` or `ewiz quick --help` for all options.
 
 ## Command reference
 
@@ -171,12 +173,12 @@ The syntax below uses `ewiz` for the executable. If the kit is outside your comm
 
 ## Automate a package test
 
-Use the exit code to stop a failed release. On success, check the reported app ID and version against the intended release as well. These examples test an `Orbit.ewz` built from this repository with `./ewiz pack examples/orbit.json -o Orbit.ewz`, without launching or installing it.
+Use the exit code to stop a failed release. On success, check the reported app ID and version against the intended release as well. These examples test an `Orbit.ewz` built from this repository with `ewiz pack examples/orbit.json -o Orbit.ewz`, without launching or installing it.
 
 ### PowerShell
 
 ```powershell
-$raw = & .\ewiz.exe test .\Orbit.ewz --json
+$raw = & ewiz.exe test .\Orbit.ewz --json
 if ($LASTEXITCODE -ne 0) { throw ($raw -join [Environment]::NewLine) }
 $result = ($raw -join [Environment]::NewLine) | ConvertFrom-Json
 if (-not $result.ok -or $result.executed -or
@@ -192,7 +194,7 @@ The following example uses Python 3 to read the JSON. ExeWiz itself has no Pytho
 ```sh
 (
   set -eu
-  report=$(./ewiz test ./Orbit.ewz --json)
+  report=$(ewiz test ./Orbit.ewz --json)
   printf '%s\n' "$report" | python3 -c '
 import json, sys
 r = json.load(sys.stdin)

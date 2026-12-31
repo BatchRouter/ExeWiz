@@ -52,19 +52,19 @@ The kits leave file associations alone. Open `ExeWiz` with no file and choose **
 
 ### Build your first portable app
 
-ExeWiz ships no sample apps, so make your own. After the one-line install, `ewiz` is on your PATH; in an extracted kit, use `./ewiz` instead.
+Open a terminal in a writable folder and run `ewiz --version` to check that the command is on your PATH. If you extracted a portable kit, open the terminal in the kit folder and replace `ewiz` with `./ewiz` or, in Windows PowerShell, `.\ewiz.exe`.
 
-Open a terminal in any folder and run the following. On Windows you can use `./ewiz.exe`. The built-in Lua example needs no separate compiler. Use new names if you have tried the example before.
+The kit includes a built-in Lua starter. It needs no separate compiler. Use new names if you have tried the example before.
 
 ```sh
-./ewiz new Counter --language lua
-./ewiz doctor Counter
-./ewiz dev Counter
-./ewiz build Counter --universal -o Counter.ewz --test
-./ewiz run Counter.ewz
+ewiz new Counter --language lua
+ewiz doctor Counter
+ewiz dev Counter
+ewiz build Counter --universal -o Counter.ewz --test
+ewiz run Counter.ewz
 ```
 
-Approve your own example to see a count that survives closing and reopening the same file. The development run uses a separate preview. For a graphical game, try `./ewiz new Arcade --language web` and `./ewiz build Arcade -o Arcade.ewz --test`.
+Approve your own example to see a count that survives closing and reopening the same file. The development run uses a separate preview. For a graphical game, try `ewiz new Arcade --language web` and `ewiz build Arcade -o Arcade.ewz --test`.
 
 **Trust boundary.** Only use `build`, `dev`, `stage` and `dotnet` on projects you trust. Build systems can download dependencies and execute project scripts. Doctor and package tests do not run the app. A successful static report cannot certify runtime compatibility on a different machine.
 
@@ -153,15 +153,15 @@ Choose the input that matches your app. A browser project contains a local HTML 
 
 #### Fastest route from a terminal
 
-In a clone of this repository, which has the sample sources under `examples/`, run these commands from PowerShell, Bash or Zsh. Use a fresh output filename each time.
+Run these commands from the root of an ExeWiz source checkout in PowerShell, Bash or Zsh. The checkout contains the `examples/` folder. Use `ewiz` on your PATH or substitute the full path to the executable from your kit. Use a fresh output filename each time.
 
 ```sh
-./ewiz quick examples/Orbit --id org.example.myorbit -o MyOrbit.ewz --test
-./ewiz quick examples/Orbit --id org.example.myorbit --install -o MyOrbit-Setup.ewz --test
-./ewiz test MyOrbit.ewz --json
+ewiz quick examples/Orbit --id org.example.myorbit -o MyOrbit.ewz --test
+ewiz quick examples/Orbit --id org.example.myorbit --install -o MyOrbit-Setup.ewz --test
+ewiz test MyOrbit.ewz --json
 ```
 
-The first command makes a run-first file, the second makes an install-first file, and the third produces a machine-readable report. The Orbit sample game has one web entry, `index.html`. A successful report has `"ok": true`, `"executed": false` and a `web` result. To actually play the copy you just made, use `./ewiz run MyOrbit.ewz` and approve the prompt.
+The first command makes a run-first file, the second makes an install-first file, and the third produces a machine-readable report. The Orbit sample game has one web entry, `index.html`. A successful report has `"ok": true`, `"executed": false` and a `web` result. To actually play the copy you just made, use `ewiz run MyOrbit.ewz` and approve the prompt.
 
 #### Smaller downloads
 
@@ -172,13 +172,13 @@ ExeWiz shares identical assets across platform builds automatically. For extra c
 Any language or engine can use the [native recipe](docs/packaging.md#package-native-builds) with its published binaries. No ExeWiz SDK is required. The optional [C# helper](docs/dotnet.md) calls the .NET SDK for each target, prepares unsigned Mac preview bundles and leaves a recipe for review. Only publish projects you trust, as MSBuild can execute project code.
 
 ```sh
-./ewiz dotnet examples/dotnet/HelloWiz/HelloWiz.csproj -o dist/hello-publish --id org.exewiz.hellowiz --install
-./ewiz pack dist/hello-publish/recipe.json -o dist/HelloWiz.ewz --compression zipwiz --test
+ewiz dotnet examples/dotnet/HelloWiz/HelloWiz.csproj -o dist/hello-publish --id org.exewiz.hellowiz --install
+ewiz pack dist/hello-publish/recipe.json -o dist/HelloWiz.ewz --compression zipwiz --test
 ```
 
 #### Guided terminal builder
 
-Start `./ewiz` or double-click `ewiz.exe` in Windows Explorer. To open the example directly, use `./ewiz tui examples/Orbit`.
+Start `ewiz` or double-click `ewiz.exe` in Windows Explorer. To open the example directly, use `ewiz tui examples/Orbit`.
 
 1. Choose **Browser game or app** or **Native application**. Use **F2** in a folder field to browse.
 2. Move between fields with the arrow keys or **Tab**. Press **Enter** to edit a field or switch the default action. **Ctrl+U** clears a text field.
